@@ -1309,7 +1309,14 @@ class MCPAlgorithmTools {
     Mapping mapping,
   ) async {
     final isEnum = parameter.unit == 1;
-    final isString = ParameterEditorRegistry.isStringTypeUnit(parameter.unit);
+    final isString = ParameterUnits.isEditableTextUnit(
+      parameter.unit,
+      ParameterUnits.schemeFor(
+        _distingCubit.state is DistingStateSynchronized
+            ? (_distingCubit.state as DistingStateSynchronized).firmwareVersion
+            : null,
+      ),
+    );
 
     final paramJson = <String, dynamic>{
       'parameter_number': parameter.parameterNumber,
@@ -1321,12 +1328,10 @@ class MCPAlgorithmTools {
       // A text parameter's numeric value carries no information; report the
       // text itself so a rename (mixer channel name, Notes line) is readable.
       paramJson['is_string'] = true;
-      paramJson['value'] =
-          await _controller.getParameterStringValue(
-            slotIndex,
-            parameter.parameterNumber,
-          ) ??
-          '';
+      paramJson['value'] = await _controller.getParameterStringValue(
+        slotIndex,
+        parameter.parameterNumber,
+      );
     } else if (isEnum) {
       final strings = await _controller.getParameterEnumStrings(
         slotIndex,
@@ -1374,7 +1379,14 @@ class MCPAlgorithmTools {
     Mapping mapping,
   ) async {
     final isEnum = parameter.unit == 1;
-    final isString = ParameterEditorRegistry.isStringTypeUnit(parameter.unit);
+    final isString = ParameterUnits.isEditableTextUnit(
+      parameter.unit,
+      ParameterUnits.schemeFor(
+        _distingCubit.state is DistingStateSynchronized
+            ? (_distingCubit.state as DistingStateSynchronized).firmwareVersion
+            : null,
+      ),
+    );
 
     final paramJson = <String, dynamic>{
       'parameter_number': parameterNumber,
@@ -1385,12 +1397,10 @@ class MCPAlgorithmTools {
 
     if (isString) {
       paramJson['is_string'] = true;
-      paramJson['value'] =
-          await _controller.getParameterStringValue(
-            slotIndex,
-            parameterNumber,
-          ) ??
-          '';
+      paramJson['value'] = await _controller.getParameterStringValue(
+        slotIndex,
+        parameterNumber,
+      );
       paramJson['max_length'] = 31;
     } else if (isEnum) {
       final strings = await _controller.getParameterEnumStrings(

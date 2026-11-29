@@ -897,7 +897,9 @@ class ToolRegistry {
                       },
                       'value': {
                         'description':
-                            'Parameter value. For enum parameters, use one of the exact strings from valid_enum_values. For numeric parameters, use a number.',
+                            'Parameter value. For enums, use an exact valid_enum_values string. '
+                            'Numeric parameters, including display-string catalogues, use a number. '
+                            'Editable text uses printable ASCII, at most 31 characters; empty text is allowed.',
                       },
                       'mapping': {
                         'type': 'object',
@@ -949,7 +951,10 @@ class ToolRegistry {
             },
             'value': {
               'description':
-                  'Parameter value. For enum parameters, use one of the exact strings from valid_enum_values. For numeric parameters, use a number. If omitted, mapping must be provided.',
+                  'Parameter value. For enums, use an exact valid_enum_values string. '
+                  'Numeric parameters, including display-string catalogues, use a number. '
+                  'Editable text uses printable ASCII, at most 31 characters; empty text is allowed. '
+                  'If omitted, mapping must be provided.',
             },
             'mapping': {
               'type': 'object',

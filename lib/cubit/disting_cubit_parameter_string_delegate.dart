@@ -110,6 +110,7 @@ class _ParameterStringDelegate {
     required int algorithmIndex,
     required int parameterNumber,
     required String value,
+    bool requireConfirmation = false,
   }) async {
     // Acquire semaphore to block retry queue during user parameter string updates
     _cubit._parameterFetchDelegate.acquireCommandSemaphore();
@@ -119,6 +120,11 @@ class _ParameterStringDelegate {
         case DistingStateInitial():
         case DistingStateSelectDevice():
         case DistingStateConnected():
+          if (requireConfirmation) {
+            throw StateError(
+              'Device disconnected before text could be confirmed.',
+            );
+          }
           break;
         case DistingStateSynchronized syncState:
           final shouldRefreshEntireSlot =
@@ -141,6 +147,17 @@ class _ParameterStringDelegate {
             algorithmIndex,
             parameterNumber,
           );
+
+          if (requireConfirmation &&
+              (newValueString == null ||
+                  newValueString.algorithmIndex != algorithmIndex ||
+                  newValueString.parameterNumber != parameterNumber ||
+                  newValueString.value != value)) {
+            throw StateError(
+              'Text write was sent but readback did not confirm it; '
+              'the preset has not been saved.',
+            );
+          }
 
           if (shouldRefreshEntireSlot) {
             await _refreshSlotAfterNameCommit(
