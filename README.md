@@ -71,8 +71,7 @@ fvm flutter build macos --release --no-pub
 To make this SDK the shell default, run `fvm global 3.50.1` and ensure
 `$HOME/fvm/default/bin` precedes other Flutter/Dart SDK directories in `PATH`.
 Verify both `flutter --version` and `dart --version` resolve through that FVM
-installation. See [current platform support and patch validation](docs/flutter-3.50.1-support.md)
-for framework versus packaged OS minima and startup-triage caveats. The
+installation. The
 [earlier upgrade review](docs/flutter-3.50-upgrade.md) records dependency
 migrations and intentionally held versions.
 

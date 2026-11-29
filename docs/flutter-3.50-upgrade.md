@@ -1,8 +1,5 @@
 # Flutter 3.50 and dependency upgrade review
 
-Historical **3.50.0** migration record. For the current **3.50.1** pin,
-platform-support evidence and validation, see [the patch audit](flutter-3.50.1-support.md).
-
 ## Toolchain
 
 Discovered with `fvm releases`: latest stable is **3.50.0** (11 November 2026).
