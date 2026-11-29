@@ -262,7 +262,9 @@ end
           for (final send in channel.sends) ?send.parameterNumber,
         ],
       ],
-      AlgorithmControllerCanvas(:final targets) => [
+      AlgorithmControllerCanvas(:final targets, :final plotToggles) => [
+        for (final item in plotToggles)
+          if (item.toggle case final toggle?) toggle.parameterNumber,
         for (final target in targets) ...[
           if (target.xAxis case final axis?) axis.parameterNumber,
           if (target.yAxis case final axis?) axis.parameterNumber,
@@ -467,13 +469,7 @@ final class _AlgorithmControllerDocumentParser {
         parameterNumber: _integer(node['parameter'], '$path.parameter'),
         enabled: _optionalBoolean(node['enabled'], '$path.enabled') ?? true,
       ),
-      'toggle' => AlgorithmControllerToggle(
-        label: _string(node['label'], '$path.label'),
-        parameterNumber: _integer(node['parameter'], '$path.parameter'),
-        onValue: _optionalInteger(node['on_value'], '$path.on_value') ?? 1,
-        offValue: _optionalInteger(node['off_value'], '$path.off_value') ?? 0,
-        enabled: _optionalBoolean(node['enabled'], '$path.enabled') ?? true,
-      ),
+      'toggle' => _toggle(node, path),
       'button' => AlgorithmControllerButton(
         label: _string(node['label'], '$path.label'),
         action: _action(node['action'], '$path.action'),
@@ -757,6 +753,16 @@ final class _AlgorithmControllerDocumentParser {
     };
   }
 
+  AlgorithmControllerToggle _toggle(Map<Object, Object?> node, String path) {
+    return AlgorithmControllerToggle(
+      label: _string(node['label'], '$path.label'),
+      parameterNumber: _integer(node['parameter'], '$path.parameter'),
+      onValue: _optionalInteger(node['on_value'], '$path.on_value') ?? 1,
+      offValue: _optionalInteger(node['off_value'], '$path.off_value') ?? 0,
+      enabled: _optionalBoolean(node['enabled'], '$path.enabled') ?? true,
+    );
+  }
+
   AlgorithmControllerCanvas _canvas(Map<Object, Object?> node, String path) {
     final dragThreshold =
         _optionalNumber(node['drag_threshold'], '$path.drag_threshold') ?? 4;
@@ -792,6 +798,15 @@ final class _AlgorithmControllerDocumentParser {
     final plotFrame = rawPlotFrame == null
         ? null
         : _canvasPlotFrame(rawPlotFrame, '$path.plot_frame');
+    final rawPlotToggles = node['plot_toggles'];
+    final plotToggles = rawPlotToggles == null
+        ? const <AlgorithmControllerCanvasPlotToggle>[]
+        : _canvasPlotToggles(rawPlotToggles, '$path.plot_toggles');
+    if (plotToggles.isNotEmpty && plotFrame == null) {
+      throw LuaAlgorithmControllerException(
+        '$path.plot_toggles requires a plot frame',
+      );
+    }
     return AlgorithmControllerCanvas(
       semanticsLabel: _string(node['semantics_label'], '$path.semantics_label'),
       aspectRatio:
@@ -827,6 +842,39 @@ final class _AlgorithmControllerDocumentParser {
       choiceRail: choiceRail,
       selectionSlider: selectionSlider,
       plotFrame: plotFrame,
+      plotToggles: plotToggles,
+    );
+  }
+
+  List<AlgorithmControllerCanvasPlotToggle> _canvasPlotToggles(
+    Object? value,
+    String path,
+  ) {
+    final items = _list(value, path);
+    if (items.length > 4) {
+      throw LuaAlgorithmControllerException(
+        '$path supports up to four toggles',
+      );
+    }
+    return List.unmodifiable([
+      for (var index = 0; index < items.length; index++)
+        _canvasPlotToggle(items[index], '$path[$index]'),
+    ]);
+  }
+
+  AlgorithmControllerCanvasPlotToggle _canvasPlotToggle(
+    Object? value,
+    String path,
+  ) {
+    final entry = _map(value, path);
+    final toggle = entry['toggle'];
+    return AlgorithmControllerCanvasPlotToggle(
+      targetId: _nonEmptyString(entry['target_id'], '$path.target_id'),
+      badge: _nonEmptyString(entry['badge'], '$path.badge'),
+      label: _nonEmptyString(entry['label'], '$path.label'),
+      toggle: toggle == null
+          ? null
+          : _toggle(_map(toggle, '$path.toggle'), '$path.toggle'),
     );
   }
 

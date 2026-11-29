@@ -199,6 +199,7 @@ ResolvedPlotFrameLayout resolvePlotFrameLayout({
   required TextTheme textTheme,
   required TextScaler textScaler,
   required TextDirection textDirection,
+  bool fitWidth = false,
 }) {
   final safeWidth = maxWidth.isFinite && maxWidth > 0 ? maxWidth : 720.0;
   final safeAspect = aspectRatio.clamp(0.25, 20.0);
@@ -250,7 +251,8 @@ ResolvedPlotFrameLayout resolvePlotFrameLayout({
   final leftGutterWidth = plotFrame.yTicks.isEmpty
       ? 0.0
       : math.min(safeWidth * 0.44, maxYLabelWidth.ceilToDouble() + yLabelGap);
-  final plotWidth = math.max(80.0, safeWidth - leftGutterWidth);
+  final availableWidth = safeWidth - leftGutterWidth;
+  final plotWidth = fitWidth ? availableWidth : math.max(80.0, availableWidth);
   // Preserve prior preview plot height (safeWidth / aspectRatio) so handles
   // stay equally usable at compact widths after adding the left axis gutter,
   // while capping height relative to plotWidth so edge handles stay inside.
@@ -427,11 +429,13 @@ final class AlgorithmControllerCanvasPlotFrameView extends StatelessWidget {
     required this.plotFrame,
     required this.aspectRatio,
     required this.surfaceChild,
+    this.trailing,
   });
 
   final AlgorithmControllerCanvasPlotFrame plotFrame;
   final double aspectRatio;
   final Widget surfaceChild;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -440,7 +444,7 @@ final class AlgorithmControllerCanvasPlotFrameView extends StatelessWidget {
     final textScaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.of(context);
 
-    return LayoutBuilder(
+    final frame = LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = constraints.maxWidth.isFinite
             ? constraints.maxWidth
@@ -452,6 +456,7 @@ final class AlgorithmControllerCanvasPlotFrameView extends StatelessWidget {
           textTheme: theme.textTheme,
           textScaler: textScaler,
           textDirection: textDirection,
+          fitWidth: trailing != null,
         );
 
         return SizedBox(
@@ -489,6 +494,17 @@ final class AlgorithmControllerCanvasPlotFrameView extends StatelessWidget {
           ),
         );
       },
+    );
+    final gutter = trailing;
+    if (gutter == null) return frame;
+    return Row(
+      textDirection: TextDirection.ltr,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: frame),
+        const SizedBox(width: 6),
+        gutter,
+      ],
     );
   }
 }

@@ -304,6 +304,14 @@ local function gain_axis_bounds(gain_parameter)
   return PLOT_Y_MIN, PLOT_Y_MAX
 end
 
+local function band_id(channel, number)
+  return "eq-ch" .. channel .. "-band" .. number
+end
+
+local function band_label(channel, number)
+  return "Channel " .. channel .. " · Band " .. number
+end
+
 -- Per-band handle targets positioned strictly from individual band settings
 -- and plot axes, completely independent of curve sampling.
 local function band_targets(channel, bands)
@@ -316,8 +324,8 @@ local function band_targets(channel, bands)
         plot_y_for_db(engineering_value(band.gain)) or 0.5
 
       local target = {
-        id = "eq-ch" .. channel .. "-band" .. band.number,
-        label = "Channel " .. channel .. " · Band " .. band.number,
+        id = band_id(channel, band.number),
+        label = band_label(channel, band.number),
         badge = tostring(band.number),
         detail_parameter = band.filter_type.number,
         choice_parameter = band.filter_type.number,
@@ -454,6 +462,28 @@ for _, channel in ipairs(nt.channels()) do
   end
 
   if width ~= nil and #bands > 0 then
+    local enable_toggles = {}
+    for _, band in ipairs(bands) do
+      if band.enabled.io_flags == 0 then
+        enable_toggles[band.number] = ui.toggle {
+          label = "Enabled",
+          parameter = band.enabled.number,
+          enabled = not band.enabled.disabled and
+            band.enabled.minimum == 0 and band.enabled.maximum == 1
+        }
+      end
+    end
+
+    local plot_toggles = {}
+    for number = 1, 4 do
+      plot_toggles[number] = {
+        target_id = band_id(channel, number),
+        badge = tostring(number),
+        label = band_label(channel, number) .. " Enable",
+        toggle = enable_toggles[number]
+      }
+    end
+
     local children = {
       ui.canvas {
         semantics_label = response_description(channel, bands),
@@ -472,6 +502,7 @@ for _, channel in ipairs(nt.channels()) do
           unavailable_label = "N/A"
         },
         plot_frame = plot_frame_for_channel(bands),
+        plot_toggles = plot_toggles,
         shapes = response_shapes(bands),
         targets = band_targets(channel, bands)
       },
@@ -482,20 +513,18 @@ for _, channel in ipairs(nt.channels()) do
     }
 
     for _, band in ipairs(bands) do
-      local band_children = {
-        ui.toggle {
-          label = "Enabled",
-          parameter = band.enabled.number
-        },
-        ui.choice {
-          label = "Type",
-          parameter = band.filter_type.number
-        },
-        ui.slider {
-          label = "Frequency",
-          parameter = band.frequency.number
-        }
-      }
+      local band_children = {}
+      if enable_toggles[band.number] ~= nil then
+        table.insert(band_children, enable_toggles[band.number])
+      end
+      table.insert(band_children, ui.choice {
+        label = "Type",
+        parameter = band.filter_type.number
+      })
+      table.insert(band_children, ui.slider {
+        label = "Frequency",
+        parameter = band.frequency.number
+      })
       if supports_q(band.filter_type.value) then
         table.insert(band_children, ui.slider {
           label = "Q",

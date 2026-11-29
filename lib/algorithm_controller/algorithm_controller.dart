@@ -585,6 +585,20 @@ final class AlgorithmControllerCanvasInteractionEvent {
   final AlgorithmControllerCanvasCancelReason? cancelReason;
 }
 
+final class AlgorithmControllerCanvasPlotToggle {
+  const AlgorithmControllerCanvasPlotToggle({
+    required this.targetId,
+    required this.badge,
+    required this.label,
+    this.toggle,
+  });
+
+  final String targetId;
+  final String badge;
+  final String label;
+  final AlgorithmControllerToggle? toggle;
+}
+
 final class AlgorithmControllerCanvas extends AlgorithmControllerNode {
   const AlgorithmControllerCanvas({
     required this.semanticsLabel,
@@ -601,6 +615,7 @@ final class AlgorithmControllerCanvas extends AlgorithmControllerNode {
     this.choiceRail,
     this.selectionSlider,
     this.plotFrame,
+    this.plotToggles = const [],
   });
 
   final String semanticsLabel;
@@ -617,6 +632,7 @@ final class AlgorithmControllerCanvas extends AlgorithmControllerNode {
   final AlgorithmControllerCanvasChoiceRail? choiceRail;
   final AlgorithmControllerCanvasSelectionSlider? selectionSlider;
   final AlgorithmControllerCanvasPlotFrame? plotFrame;
+  final List<AlgorithmControllerCanvasPlotToggle> plotToggles;
 
   bool get isInteractive => targets.isNotEmpty;
   bool get usesInteractiveCanvas =>

@@ -317,6 +317,12 @@ Optional canvas-level fields:
   reference and the normalized `0%..100%` Frequency parameter sweep until
   verified firmware Hz conversion math is available, keeping the illustrative
   meaning in `semantics_label`).
+- `plot_toggles` — optional list of up to four controls in a reserved right
+  gutter beside a scientific plot. Each entry gives a `badge`, accessible
+  `label`, and matching canvas `target_id`. Supply a `toggle` with the same
+  binding as a regular `ui.toggle` to read and write the bound parameter,
+  or omit it for an inert badge. A selected target can return to the same
+  selection after its toggle hides it and shows it again.
 
 Each entry in `targets` binds directly to live parameters (never I/O
 parameters) and uses normalized canvas coordinates (`0..1`):

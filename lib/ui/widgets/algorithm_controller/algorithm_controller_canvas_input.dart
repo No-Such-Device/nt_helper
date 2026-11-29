@@ -632,6 +632,7 @@ final class InteractiveAlgorithmControllerCanvas extends StatefulWidget {
     required this.onWriteParameter,
     this.units = const [],
     this.onInteraction,
+    this.plotTrailing,
   });
 
   final AlgorithmControllerCanvas node;
@@ -642,6 +643,7 @@ final class InteractiveAlgorithmControllerCanvas extends StatefulWidget {
   final AlgorithmControllerCanvasWriteCallback onWriteParameter;
   final List<String> units;
   final ValueChanged<AlgorithmControllerCanvasInteractionEvent>? onInteraction;
+  final Widget? plotTrailing;
 
   @override
   State<InteractiveAlgorithmControllerCanvas> createState() =>
@@ -1036,10 +1038,26 @@ final class _InteractiveAlgorithmControllerCanvasState
 
     if (_selectedTargetId != null) {
       final selected = _findTargetById(_selectedTargetId!);
-      if (selected == null ||
-          !selected.enabled ||
-          !selected.selectable ||
-          !isCanvasTargetValid(selected)) {
+      final selectionTemporarilyHidden =
+          selected == null &&
+          widget.node.plotToggles.any((item) {
+            final toggle = item.toggle;
+            if (item.targetId != _selectedTargetId || toggle == null) {
+              return false;
+            }
+            final value = widget.slot.values.byParameterNumber(
+              toggle.parameterNumber,
+            );
+            final info = widget.slot.parameters.byParameterNumber(
+              toggle.parameterNumber,
+            );
+            return (value?.value ?? info?.defaultValue) == toggle.offValue;
+          });
+      if (!selectionTemporarilyHidden &&
+          (selected == null ||
+              !selected.enabled ||
+              !selected.selectable ||
+              !isCanvasTargetValid(selected))) {
         _selectedTargetId = null;
         _invalidateSelectionSliderSession();
       }
@@ -3630,6 +3648,7 @@ final class _InteractiveAlgorithmControllerCanvasState
       final plotFrame? => AlgorithmControllerCanvasPlotFrameView(
         plotFrame: plotFrame,
         aspectRatio: widget.node.aspectRatio.clamp(0.25, 20),
+        trailing: widget.plotTrailing,
         surfaceChild: KeyedSubtree(
           key: const ValueKey('algorithm-controller-canvas-surface'),
           child: interactiveSurface,
