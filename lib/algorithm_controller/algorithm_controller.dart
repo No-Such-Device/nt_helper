@@ -483,6 +483,60 @@ final class AlgorithmControllerNoteMask extends AlgorithmControllerNode {
   final bool enabled;
 }
 
+enum AlgorithmControllerMixerVariant { mono, stereo }
+
+final class AlgorithmControllerMixerSend {
+  const AlgorithmControllerMixerSend({
+    required this.sendNumber,
+    required this.label,
+    this.parameterNumber,
+  });
+
+  final int sendNumber;
+  final String label;
+  final int? parameterNumber;
+}
+
+final class AlgorithmControllerMixerChannel {
+  const AlgorithmControllerMixerChannel({
+    required this.channelNumber,
+    required this.code,
+    required this.name,
+    this.nameParameterNumber,
+    this.gainParameterNumber,
+    this.panParameterNumber,
+    this.muteParameterNumber,
+    this.soloParameterNumber,
+    this.sends = const [],
+  });
+
+  final int channelNumber;
+  final String code;
+  final String name;
+  final int? nameParameterNumber;
+  final int? gainParameterNumber;
+  final int? panParameterNumber;
+  final int? muteParameterNumber;
+  final int? soloParameterNumber;
+  final List<AlgorithmControllerMixerSend> sends;
+}
+
+final class AlgorithmControllerMixerStrip extends AlgorithmControllerNode {
+  const AlgorithmControllerMixerStrip({
+    required this.semanticsLabel,
+    required this.variant,
+    required this.channels,
+    this.sendLabels = const [],
+    this.caption,
+  });
+
+  final String semanticsLabel;
+  final AlgorithmControllerMixerVariant variant;
+  final List<AlgorithmControllerMixerChannel> channels;
+  final List<String> sendLabels;
+  final String? caption;
+}
+
 final class AlgorithmControllerDocument {
   const AlgorithmControllerDocument({
     required this.version,

@@ -19,9 +19,8 @@ void main() {
   late AppDatabase database;
 
   setUpAll(() async {
-    final source = await File(
-      'assets/metadata/full_metadata.json',
-    ).readAsString();
+    final source = await File('assets/metadata/full_metadata.json')
+        .readAsString();
     final bundle = jsonDecode(source) as Map<String, dynamic>;
     database = AppDatabase.forTesting(NativeDatabase.memory());
     expect(
@@ -188,11 +187,6 @@ void main() {
           asset: 'assets/algorithm_controllers/parametric_eq.lua',
         ),
         (
-          guid: 'mix2',
-          name: 'Mixer Stereo',
-          asset: 'assets/algorithm_controllers/mixer_stereo.lua',
-        ),
-        (
           guid: 'fbnk',
           name: 'Filter bank',
           asset: 'assets/algorithm_controllers/filter_bank.lua',
@@ -219,6 +213,18 @@ void main() {
           reason: '${testCase.guid} should provide an illustrative preview',
         );
       }
+
+      final stereoMixer = await nodesFor(
+        'mix2',
+        'Mixer Stereo',
+        'assets/algorithm_controllers/mixer_stereo.lua',
+      );
+      final stereoStrip = stereoMixer
+          .whereType<AlgorithmControllerMixerStrip>()
+          .single;
+      expect(stereoStrip.variant, AlgorithmControllerMixerVariant.stereo);
+      expect(stereoStrip.channels, isNotEmpty);
+      expect(stereoStrip.semanticsLabel, contains('not live signal meters'));
 
       final quantizer = await nodesFor(
         'quan',
@@ -348,10 +354,15 @@ void main() {
       'Main mix',
       'Aux sends',
     ]);
+    final monoStrip = monoMixer
+        .whereType<AlgorithmControllerMixerStrip>()
+        .single;
+    expect(monoStrip.variant, AlgorithmControllerMixerVariant.mono);
     expect(
-      monoMixer.whereType<AlgorithmControllerCanvas>().single.semanticsLabel,
-      contains('not live signal meters'),
+      monoStrip.channels.every((channel) => channel.panParameterNumber == null),
+      isTrue,
     );
+    expect(monoStrip.semanticsLabel, contains('not live signal meters'));
 
     for (final testCase in const [
       (
@@ -659,9 +670,8 @@ void main() {
       Map<String, int> values = const {},
     }) async {
       final document = engine.evaluate(
-        source: await File(
-          'assets/algorithm_controllers/dream_machine.lua',
-        ).readAsString(),
+        source: await File('assets/algorithm_controllers/dream_machine.lua')
+            .readAsString(),
         slot: await _slotFromMetadata(
           tables,
           guid: 'drea',
@@ -684,9 +694,8 @@ void main() {
       'Tone 4\n114.72 Hz\n63/32\nGate Off',
     ]);
     expect(
-      (await readouts(
-        values: const {'Numerator 1': 48},
-      )).map((node) => node.text),
+      (await readouts(values: const {'Numerator 1': 48}))
+          .map((node) => node.text),
       contains('Tone 1\n87.41 Hz\n3/2\nGate Off'),
     );
     expect(
@@ -710,9 +719,8 @@ void main() {
         Map<String, int> values = const {},
       }) async {
         final document = engine.evaluate(
-          source: await File(
-            'assets/algorithm_controllers/filter_bank.lua',
-          ).readAsString(),
+          source: await File('assets/algorithm_controllers/filter_bank.lua')
+              .readAsString(),
           slot: await _slotFromMetadata(
             tables,
             guid: 'fbnk',
@@ -722,9 +730,9 @@ void main() {
           slotIndex: 7,
           units: const [],
         );
-        return _flatten(
-          document.root,
-        ).whereType<AlgorithmControllerCanvas>().single;
+        return _flatten(document.root)
+            .whereType<AlgorithmControllerCanvas>()
+            .single;
       }
 
       final configured = await chart(
@@ -774,9 +782,8 @@ void main() {
     'Quantizer maps scale degrees and excludes all routing controls',
     () async {
       final document = engine.evaluate(
-        source: await File(
-          'assets/algorithm_controllers/quantizer.lua',
-        ).readAsString(),
+        source: await File('assets/algorithm_controllers/quantizer.lua')
+            .readAsString(),
         slot: await _slotFromMetadata(
           tables,
           guid: 'quan',
@@ -1031,6 +1038,7 @@ List<AlgorithmControllerNode> _flatten(AlgorithmControllerNode root) {
       case AlgorithmControllerCanvas():
       case AlgorithmControllerXYPad():
       case AlgorithmControllerNoteMask():
+      case AlgorithmControllerMixerStrip():
         break;
     }
   }
@@ -1053,6 +1061,15 @@ Set<int> _boundParameterNumbers(Iterable<AlgorithmControllerNode> nodes) => {
         [xParameterNumber, yParameterNumber],
       AlgorithmControllerNoteMask(:final notes) => [
         for (final note in notes) note.parameterNumber,
+      ],
+      AlgorithmControllerMixerStrip(:final channels) => [
+        for (final channel in channels) ...[
+          ?channel.gainParameterNumber,
+          ?channel.panParameterNumber,
+          ?channel.muteParameterNumber,
+          ?channel.soloParameterNumber,
+          for (final send in channel.sends) ?send.parameterNumber,
+        ],
       ],
       _ => const <int>[],
     },
