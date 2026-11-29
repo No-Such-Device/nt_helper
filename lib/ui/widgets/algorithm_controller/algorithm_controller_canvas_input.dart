@@ -16,6 +16,7 @@ import 'package:nt_helper/ui/parameter_editor_registry.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_choice_rail.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_plot_frame.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_selection_slider.dart';
+import 'package:nt_helper/ui/widgets/algorithm_controller/parametric_eq_q_readout.dart';
 import 'package:nt_helper/ui/widgets/parameter_numeric_editing.dart';
 import 'package:nt_helper/util/ui_helpers.dart';
 
@@ -3186,10 +3187,11 @@ final class _InteractiveAlgorithmControllerCanvasState
     int parameterNumber,
     int value,
   ) {
-    // Slot strings carry no raw value or provenance tying them to this edit.
-    if (target.unavailableReadoutParameterNumber == parameterNumber) return '—';
     final frequency = target.frequencyReadout;
-    if (frequency == null || frequency.parameterNumber != parameterNumber) {
+    final qReadout =
+        target.parametricEqQReadoutParameterNumber == parameterNumber;
+    final frequencyReadout = frequency?.parameterNumber == parameterNumber;
+    if (!qReadout && !frequencyReadout) {
       return formatCanvasParameterValue(
         slot: slot,
         parameterNumber: parameterNumber,
@@ -3212,8 +3214,22 @@ final class _InteractiveAlgorithmControllerCanvasState
       return '—';
     }
 
+    // The EQ readouts use the active raw value. Slot strings carry no raw value.
+    if (qReadout) {
+      if (slot.algorithm.guid != 'eqpa' ||
+          !info.name.endsWith(':Q') ||
+          info.ioFlags != 0) {
+        return '—';
+      }
+      return formatParametricEqQReadout(
+        value,
+        minimum: info.min,
+        maximum: info.max,
+      );
+    }
+
     final position = (value - info.min) / (info.max - info.min);
-    final minimumLog = math.log(frequency.minimumHz);
+    final minimumLog = math.log(frequency!.minimumHz);
     final hz = math.exp(
       minimumLog + position * (math.log(frequency.maximumHz) - minimumLog),
     );
@@ -3353,7 +3369,7 @@ final class _InteractiveAlgorithmControllerCanvasState
     }
     final wheelParameter =
         target.wheel?.parameterNumber ??
-        target.unavailableReadoutParameterNumber;
+        target.parametricEqQReadoutParameterNumber;
     if (wheelParameter != null) appendParam(wheelParameter);
 
     String? wheelHint;
@@ -3872,7 +3888,11 @@ final class _InteractiveAlgorithmControllerCanvasState
       isDraggingCanvas: isDragging,
       units: widget.units,
       effectiveValueOverride: effectiveValue,
-      formatValue: formatValue,
+      formatValue: (value) => formatValue(
+        target?.parametricEqQReadoutParameterNumber == binding?.parameterNumber
+            ? effectiveValue ?? value
+            : value,
+      ),
       wheelShortcutEligible: wheelEligible,
     );
 

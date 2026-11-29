@@ -374,7 +374,7 @@ local function band_targets(channel, bands)
           minimum_hz = DISPLAY_FREQ_MIN_HZ,
           maximum_hz = DISPLAY_FREQ_MAX_HZ
         },
-        unavailable_readout_parameter =
+        parametric_eq_q_readout_parameter =
           supports_q(filter_type) and band.q.number or nil,
         choice_parameter = band.filter_type.number,
         guard_parameters = {

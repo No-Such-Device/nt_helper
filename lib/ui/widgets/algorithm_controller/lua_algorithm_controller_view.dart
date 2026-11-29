@@ -13,6 +13,7 @@ import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_c
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_plot_frame.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_section_controller.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/mixer_top_strip_view.dart';
+import 'package:nt_helper/ui/widgets/algorithm_controller/parametric_eq_q_readout.dart';
 import 'package:nt_helper/ui/widgets/parameter_numeric_editing.dart';
 import 'package:nt_helper/util/ui_helpers.dart';
 
@@ -518,7 +519,10 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
     final divisions = validRange && maximum - minimum <= 256
         ? maximum - minimum
         : null;
-    final displayValue = _formattedValue(binding, value);
+    final displayValue = _formattedValue(
+      binding,
+      _isParametricEqQ(binding) ? binding.value : value,
+    );
     final defaultValue = binding.defaultValue.clamp(
       binding.minimum,
       binding.maximum,
@@ -1171,10 +1175,20 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
     );
   }
 
+  bool _isParametricEqQ(_AlgorithmControllerParameterBinding binding) =>
+      slot.algorithm.guid == 'eqpa' && binding.name.endsWith(':Q');
+
   String _formattedValue(
     _AlgorithmControllerParameterBinding binding,
     int value,
   ) {
+    if (_isParametricEqQ(binding)) {
+      return formatParametricEqQReadout(
+        value,
+        minimum: binding.minimum,
+        maximum: binding.maximum,
+      );
+    }
     if (value == binding.value && binding.displayValue.isNotEmpty) {
       return binding.displayValue;
     }

@@ -444,7 +444,7 @@ final class AlgorithmControllerCanvasTarget {
     this.choiceParameterNumber,
     this.guardParameterNumbers = const [],
     this.frequencyReadout,
-    this.unavailableReadoutParameterNumber,
+    this.parametricEqQReadoutParameterNumber,
   });
 
   final String id;
@@ -462,7 +462,7 @@ final class AlgorithmControllerCanvasTarget {
   final int? choiceParameterNumber;
   final List<int> guardParameterNumbers;
   final AlgorithmControllerFrequencyReadout? frequencyReadout;
-  final int? unavailableReadoutParameterNumber;
+  final int? parametricEqQReadoutParameterNumber;
 }
 
 enum AlgorithmControllerCanvasChoiceGlyph {

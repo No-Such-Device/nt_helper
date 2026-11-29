@@ -1271,9 +1271,9 @@ final class _AlgorithmControllerDocumentParser {
         target['frequency_readout'],
         '$path.frequency_readout',
       ),
-      unavailableReadoutParameterNumber: _optionalInteger(
-        target['unavailable_readout_parameter'],
-        '$path.unavailable_readout_parameter',
+      parametricEqQReadoutParameterNumber: _optionalInteger(
+        target['parametric_eq_q_readout_parameter'],
+        '$path.parametric_eq_q_readout_parameter',
       ),
     );
   }
