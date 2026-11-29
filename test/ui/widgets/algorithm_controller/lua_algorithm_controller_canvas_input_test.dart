@@ -1400,16 +1400,12 @@ return {
     );
 
     testWidgets(
-      'bundled eqpa and visual-only fbnk render as paint-only canvases with scroll pass-through',
+      'bundled visual-only fbnk renders a paint-only canvas with scroll pass-through',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(1000, 500));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         const cases = [
-          (
-            guid: 'eqpa',
-            asset: 'assets/algorithm_controllers/parametric_eq.lua',
-          ),
           (guid: 'fbnk', asset: 'assets/algorithm_controllers/filter_bank.lua'),
         ];
 

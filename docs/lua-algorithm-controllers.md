@@ -43,6 +43,7 @@ Every script returns one table:
 return {
   version = 1,
   title = "My controller",
+  header_top_spacing = 0, -- optional non-negative extra top spacing above title
   root = ui.column {
     children = {
       ui.text { text = algorithm.name },
@@ -112,7 +113,7 @@ Layout and content:
 
 - `ui.column { children, gap, padding }`
 - `ui.row { children, gap }` — a wrapping horizontal flow
-- `ui.section { title, subtitle, children }` — individually collapsible
+- `ui.section { title, subtitle, initially_expanded, children }` — individually collapsible
 - `ui.text { text, style, align }`
 - `ui.divider {}`
 - `ui.spacer { size }`
@@ -225,9 +226,13 @@ ui.canvas {
 
 Theme tokens include `primary`, `on_primary`, `secondary`, `tertiary`,
 `surface`, `surface_container`, `surface_container_highest`, `on_surface`,
-`on_surface_variant`, `outline`, `error`, and `transparent`. Hex colors are
-accepted, but theme tokens should be preferred. Every canvas requires a useful
-`semantics_label`; paint-only canvases omit `targets` and keep shapes
+`on_surface_variant`, `outline`, `error`, `transparent`, and opt-in
+scientific-plot tokens `plot_trace` and `plot_fill`. `ui.polyline { points,
+stroke, stroke_width, fill, fill_baseline_y }` draws a joined normalized curve
+(2–256 `{ x, y }` points) with an optional translucent fill to a normalized
+horizontal baseline (`fill_baseline_y`). Hex colors are accepted, but theme
+tokens should be preferred. Every canvas requires a useful `semantics_label`;
+paint-only canvases omit `targets` and `plot_frame` and keep shapes
 non-focusable with normal parent scrolling.
 
 ### Opt-in canvas input targets
@@ -242,12 +247,76 @@ Optional canvas-level fields:
 - `drag_threshold` — finite non-negative movement distance in logical pixels
   before a drag begins (defaults to `4`). No parameter write occurs before
   movement reaches `drag_threshold`.
-- `cycle_overlapping_selection` — when `true`, repeated primary mouse clicks on
-  overlapping selectable targets cycle selection and focus in deterministic
-  order without writing parameters, and dragging an overlap captures the
-  currently selected hit (or the highest-priority hit if none is selected).
-  When `false` (the default), both click selection and drag capture at an
-  overlap always resolve to the single highest-priority hit in declared order.
+- `cycle_overlapping_selection` — when `true`, the first primary mouse click on
+  a new overlapping stack or distinct spot selects and confirms the visually
+  frontmost target, and repeated clicks on the same stack within `5` logical
+  pixels advance selection and focus in deterministic target order with wrap
+  without writing parameters; dragging an overlap captures the keyboard-focused
+  overlapping hit when eligible (else the selected hit or highest-priority hit)
+  and resets repeat cycling. When `false` (the default), both click selection
+  and drag capture at an overlap always resolve to the single highest-priority
+  hit in declared order.
+- `dim_other_targets_on_drag` — when `true` (defaults to `false`), non-dragged
+  badge targets on that canvas subtly dim while keeping their text readable
+  during an active drag and restore immediately on release or cancel without
+  waiting for parameter readback. Click selection never dims siblings, and other
+  canvases are unaffected.
+- `preserve_grab_offset` — when `true` (defaults to `false`), dragging freezes
+  the live value-mapped start for each eligible axis and the pointer origin at
+  pointer-down, and maps subsequent move and release positions by pointer
+  displacement from that grab point without jumping to the pointer offset or
+  re-anchoring after optimistic rebuilds or readback. Unchanged axes are not
+  written. When `false`, drag continues to map absolute pointer coordinates.
+- `show_readout` — when `true` (defaults to `false`), renders a layout-stable
+  active-target readout bar above the plot showing the active target's label,
+  live formatted `detail_parameter` (if set), bound axis/wheel values, and
+  `Editing` during an active drag (remaining neutral after release, wheel,
+  keyboard, or cancellation). Without authoritative backend readback
+  correlation, the host does not claim `Synced`, `Adjusted`, or `Sent` solely
+  from optimistic Cubit updates, value equality, state rebuilds, or timers;
+  edited string-backed parameters display an explicit `<value> (raw)` label
+  rather than reusing stale device strings, while metadata-backed units and
+  enums format directly. Subsequent Cubit state updates are followed without
+  implying device confirmation, and edit tracking clears on slot, preset, or
+  session changes.
+- `readout_top_spacing` — optional non-negative extra top spacing in logical
+  pixels placed directly above the canvas readout bar when `show_readout` is
+  `true` (defaults to `0`).
+- `idle_readout` — optional non-empty fallback text displayed in the readout bar
+  when `show_readout` is `true` and no target is active.
+- `choice_rail` — optional fixed-order grouped choice rail rendered directly
+  below the canvas for the active selected target's `choice_parameter`. Each
+  family declares a fixed `label`, `tone` (`"low_cut"`, `"shape"`,
+  `"high_cut"`), and ordered `options` (`id`, `label`, `match`, `glyph`,
+  optional `order_badge`). The host resolves every option against the live
+  descriptor's enum strings rather than assuming button indices, disables
+  unsupported/ambiguous/idle/dragging choices without shifting layout, and
+  writes committed changes (`changing: false`) strictly when session, slot,
+  active target, guards, descriptor, and current value still match.
+- `selection_slider` — optional layout-stable native horizontal slider row
+  rendered directly below the canvas/choice rail (e.g., immediately above a
+  channel's `Bus width` slider) and bound strictly to that canvas's currently
+  selected target's `selection_slider` binding (`parameter`, optional
+  `minimum`/`maximum`, `step`, `enabled`). Declares `label` and optional
+  `idle_hint` / `unavailable_label`. Reserves its row height and renders
+  inactive with a truthful indication when no target is selected, when the
+  selected target does not bind a slider, or when the live descriptor or
+  session is unavailable; never defaults to another target or channel, and
+  fences active slider drags across band, Type/Enable guard, descriptor, slot,
+  and session changes.
+- `plot_frame` — optional typed scientific plot frame (`style = "scientific"`,
+  `x_ticks`, `y_ticks`, each up to 16 ticks with `position` in `[0, 1]`,
+  `label`, non-negative integer `priority`, and optional `emphasized`). The
+  host reserves measured left and bottom gutters, renders a muted instrument
+  plot field, fine gridlines, dashed emphasized reference lines, restrained 1px
+  frame, and non-interactive tabular axis labels with real-text collision
+  thinning that keeps underlying gridlines fixed. Paint, hit-testing, inverse
+  drag mapping, and semantics all share the single inner plot rectangle. Only
+  label substantiated coordinate domains (for example, `parametric_eq.lua`
+  labels the proven `±12 dB` settings-derived vertical projection with `0 dB`
+  reference and the normalized `0%..100%` Frequency parameter sweep until
+  verified firmware Hz conversion math is available, keeping the illustrative
+  meaning in `semantics_label`).
 
 Each entry in `targets` binds directly to live parameters (never I/O
 parameters) and uses normalized canvas coordinates (`0..1`):
@@ -258,11 +327,17 @@ ui.canvas {
   aspect_ratio = 4,
   drag_threshold = 4,
   cycle_overlapping_selection = true,
+  dim_other_targets_on_drag = true,
+  show_readout = true,
+  idle_readout = "Select or drag a handle",
   shapes = { ... },
   targets = {
     {
       id = "point-1",
       label = "Point 1",
+      badge = "1",                -- optional short handle text (<= 6 chars)
+      detail_parameter = 1,       -- optional read-only mode/type parameter for readout
+      guard_parameters = { 1 },   -- optional live parameters (<= 8) that cancel drag on change
       shape = "circle", -- center (x, y); radius scales by min(width, height)
       x = 0.5,
       y = 0.5,
@@ -297,7 +372,8 @@ ui.canvas {
         maximum = nil,  -- optional int override intersected with live range
         step = 1,       -- integer >= 1, defaults to 1
         invert = false, -- defaults to false (wheel up increases by step)
-        enabled = true  -- defaults to true
+        enabled = true, -- defaults to true
+        accept_pan_zoom = false -- optional opt-in for phased continuous scroll (e.g. macOS Magic Mouse / trackpad)
       }
     }
   }
@@ -360,7 +436,17 @@ Hit geometry, mapping, and pointer rules:
   crossing the floor and retaining only the unused sub-floor remainder after a
   sub-floor step. Precise versus discrete mouse devices cannot always be
   distinguished at the Flutter event surface; trackpad-kind scroll and pan/zoom
-  gestures remain pass-through. Batched events within a frame progress from
+  gestures remain pass-through by default. When a target explicitly opts in via
+  `accept_pan_zoom = true` (used by Parametric EQ Q handles), vertical phased
+  `PointerPanZoom` gestures (such as macOS Magic Mouse or trackpad scrolling)
+  starting over that single unambiguous enabled writable target enter the
+  gesture arena ahead of ancestor `Scrollable`s once vertical intent crosses a
+  `4`-logical-pixel slop, reject horizontal/pinch/rotate/outside/ambiguous
+  gestures, accumulate using a `12`-logical-pixel fine step quantum (also used
+  for sub-floor `PointerScrollEvent`s on opted-in targets while keeping single
+  `>= 40` px wheel events at one step), and clear residuals on gesture end,
+  reversals, idle timeouts (`500 ms`), and session/guard invalidation without
+  emitting post-end momentum. Batched events within a frame progress from
   the latest valid local or live value and reconcile immediately on fresh
   readback. Direction reversal, switching targets, scrolling off-target, or
   session/binding invalidation clears unused accumulation. At the clamped

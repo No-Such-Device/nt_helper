@@ -1,3 +1,80 @@
+local PLOT_X_MIN = 0.04
+local PLOT_X_MAX = 0.96
+local PLOT_Y_MIN = 0.08
+local PLOT_Y_MAX = 0.92
+local HANDLE_RADIUS = 0.072
+
+local FILTER_TYPE_RAIL = {
+  label = "Type",
+  idle_label = "Select a band · Type",
+  families = {
+    {
+      label = "Low cut",
+      tone = "low_cut",
+      options = {
+        {
+          id = "hp1",
+          label = "High pass · 1st order",
+          match = "High pass (1st)",
+          glyph = "high_pass_1st",
+          order_badge = "1"
+        },
+        {
+          id = "hp2",
+          label = "High pass · 2nd order",
+          match = "High pass (2nd)",
+          glyph = "high_pass_2nd",
+          order_badge = "2"
+        }
+      }
+    },
+    {
+      label = "Shape",
+      tone = "shape",
+      options = {
+        {
+          id = "ls",
+          label = "Low shelf",
+          match = "Low shelf",
+          glyph = "low_shelf"
+        },
+        {
+          id = "pk",
+          label = "Peak",
+          match = "Peak",
+          glyph = "peak"
+        },
+        {
+          id = "hs",
+          label = "High shelf",
+          match = "High shelf",
+          glyph = "high_shelf"
+        }
+      }
+    },
+    {
+      label = "High cut",
+      tone = "high_cut",
+      options = {
+        {
+          id = "lp1",
+          label = "Low pass · 1st order",
+          match = "Low pass (1st)",
+          glyph = "low_pass_1st",
+          order_badge = "1"
+        },
+        {
+          id = "lp2",
+          label = "Low pass · 2nd order",
+          match = "Low pass (2nd)",
+          glyph = "low_pass_2nd",
+          order_badge = "2"
+        }
+      }
+    }
+  }
+}
+
 local function parameter_text(parameter)
   if parameter == nil then return "Unavailable" end
   local enum = parameter.enum_values[parameter.value + 1]
@@ -21,6 +98,21 @@ end
 local function engineering_value(parameter)
   if parameter == nil then return 0 end
   return parameter.value * (10 ^ parameter.power_of_ten)
+end
+
+local function supports_gain(filter_type)
+  return filter_type == 4 or filter_type == 5 or filter_type == 6
+end
+
+local function supports_q(filter_type)
+  return filter_type == 2 or filter_type == 3 or filter_type == 6
+end
+
+local function is_writable(parameter)
+  return parameter ~= nil and
+    not parameter.disabled and
+    parameter.io_flags == 0 and
+    parameter.maximum > parameter.minimum
 end
 
 local function band_parameter(channel, band, name)
@@ -51,6 +143,53 @@ local function discover_bands(channel)
   return bands
 end
 
+-- Shared plot axis projections (normalized frequency sweep -> plot X,
+-- settings-derived dB -> plot Y). Independent of the replaceable illustrative
+-- curve math evaluator below.
+local function plot_x_for_position(position)
+  return PLOT_X_MIN +
+    math.max(0, math.min(1, position)) * (PLOT_X_MAX - PLOT_X_MIN)
+end
+
+local function plot_y_for_db(db)
+  return math.max(PLOT_Y_MIN, math.min(PLOT_Y_MAX, 0.5 - db / 36))
+end
+
+local function format_signed_db_label(db)
+  local rounded = math.floor(db + 0.5)
+  if math.abs(db - rounded) < 0.000001 then
+    if rounded > 0 then
+      return "+" .. tostring(rounded) .. " dB"
+    end
+    return tostring(rounded) .. " dB"
+  end
+  if db > 0 then
+    return string.format("+%.1f dB", db)
+  end
+  return string.format("%.1f dB", db)
+end
+
+local function channel_gain_tick_bounds(bands)
+  local min_db = nil
+  local max_db = nil
+  for _, band in ipairs(bands) do
+    local scale = 10 ^ band.gain.power_of_ten
+    local band_min = band.gain.minimum * scale
+    local band_max = band.gain.maximum * scale
+    if band_min < band_max then
+      if min_db == nil or band_min < min_db then min_db = band_min end
+      if max_db == nil or band_max > max_db then max_db = band_max end
+    end
+  end
+  if min_db == nil or max_db == nil then
+    return -12, 12
+  end
+  local unclamped_limit = (0.5 - PLOT_Y_MIN) * 36 - 0.12
+  return math.max(-unclamped_limit, min_db), math.min(unclamped_limit, max_db)
+end
+
+-- Illustrative curve calculation (kept isolated and unmodified mathematically
+-- from handle placement, hit-testing, gestures, and parameter writes).
 local function response_for_band(band, position)
   if band.enabled.value == 0 then return 0 end
 
@@ -88,76 +227,170 @@ local function total_response(bands, position)
   return response
 end
 
-local function response_y(response)
-  return math.max(0.08, math.min(0.92, 0.5 - response / 36))
+local function calculate_curve_samples(bands)
+  local samples = {}
+  for sample = 0, 56 do
+    local position = sample / 56
+    table.insert(samples, {
+      x = plot_x_for_position(position),
+      y = plot_y_for_db(total_response(bands, position))
+    })
+  end
+  return samples
 end
 
 local function response_shapes(bands)
-  local shapes = {
-    ui.rect {
-      x = 0,
-      y = 0.04,
-      width = 1,
-      height = 0.92,
-      radius = 0.08,
-      fill = "surface_container_highest"
-    },
-    ui.line {
-      x1 = 0.04,
-      y1 = 0.5,
-      x2 = 0.96,
-      y2 = 0.5,
-      stroke = "outline"
+  return {
+    ui.polyline {
+      points = calculate_curve_samples(bands),
+      stroke = "plot_trace",
+      stroke_width = 2.2,
+      fill = "plot_fill",
+      fill_baseline_y = plot_y_for_db(0)
     }
   }
+end
 
-  for division = 1, 3 do
-    local x = 0.04 + (division / 4) * 0.92
-    table.insert(shapes, ui.line {
-      x1 = x,
-      y1 = 0.1,
-      x2 = x,
-      y2 = 0.9,
-      stroke = "outline",
-      stroke_width = 1
+-- Axes reuse the exact plot_x_for_position and plot_y_for_db projections.
+-- Horizontal ticks stay on the proven 0%..100% Frequency sweep until verified
+-- firmware Hz conversion math arrives; vertical ticks reflect the channel's
+-- live Gain dB domain within plot_y_for_db's unclamped span.
+local function plot_frame_for_channel(bands)
+  local min_db, max_db = channel_gain_tick_bounds(bands)
+  local y_ticks = {}
+  if max_db > 0 then
+    table.insert(y_ticks, {
+      position = plot_y_for_db(max_db),
+      label = format_signed_db_label(max_db),
+      priority = 0
+    })
+  end
+  table.insert(y_ticks, {
+    position = plot_y_for_db(0),
+    label = "0 dB",
+    priority = 0,
+    emphasized = true
+  })
+  if min_db < 0 then
+    table.insert(y_ticks, {
+      position = plot_y_for_db(min_db),
+      label = format_signed_db_label(min_db),
+      priority = 0
     })
   end
 
-  local previous = nil
-  for sample = 0, 56 do
-    local position = sample / 56
-    local point = {
-      x = 0.04 + position * 0.92,
-      y = response_y(total_response(bands, position))
-    }
-    if previous ~= nil then
-      table.insert(shapes, ui.line {
-        x1 = previous.x,
-        y1 = previous.y,
-        x2 = point.x,
-        y2 = point.y,
-        stroke = "primary",
-        stroke_width = 3
-      })
-    end
-    previous = point
-  end
+  return {
+    style = "scientific",
+    x_ticks = {
+      { position = plot_x_for_position(0.0), label = "0%", priority = 0 },
+      { position = plot_x_for_position(0.25), label = "25%", priority = 2 },
+      { position = plot_x_for_position(0.5), label = "50%", priority = 1 },
+      { position = plot_x_for_position(0.75), label = "75%", priority = 2 },
+      { position = plot_x_for_position(1.0), label = "100%", priority = 0 }
+    },
+    y_ticks = y_ticks
+  }
+end
 
-  local colours = { "primary", "secondary", "tertiary" }
-  for index, band in ipairs(bands) do
+local function gain_axis_bounds(gain_parameter)
+  local scale = 10 ^ gain_parameter.power_of_ten
+  local min_db = gain_parameter.minimum * scale
+  local max_db = gain_parameter.maximum * scale
+  local from = plot_y_for_db(max_db)
+  local to = plot_y_for_db(min_db)
+  if from < to then
+    return from, to
+  end
+  return PLOT_Y_MIN, PLOT_Y_MAX
+end
+
+-- Per-band handle targets positioned strictly from individual band settings
+-- and plot axes, completely independent of curve sampling.
+local function band_targets(channel, bands)
+  local targets = {}
+  for _, band in ipairs(bands) do
     if band.enabled.value ~= 0 then
-      local position = normalized_value(band.frequency)
-      table.insert(shapes, ui.circle {
-        x = 0.04 + position * 0.92,
-        y = response_y(total_response(bands, position)),
-        radius = 0.025,
-        fill = colours[((index - 1) % #colours) + 1],
-        stroke = "surface"
-      })
+      local filter_type = band.filter_type.value
+      local handle_x = plot_x_for_position(normalized_value(band.frequency))
+      local handle_y = supports_gain(filter_type) and
+        plot_y_for_db(engineering_value(band.gain)) or 0.5
+
+      local target = {
+        id = "eq-ch" .. channel .. "-band" .. band.number,
+        label = "Channel " .. channel .. " · Band " .. band.number,
+        badge = tostring(band.number),
+        detail_parameter = band.filter_type.number,
+        choice_parameter = band.filter_type.number,
+        guard_parameters = {
+          band.enabled.number,
+          band.filter_type.number
+        },
+        shape = "circle",
+        x = handle_x,
+        y = handle_y,
+        radius = HANDLE_RADIUS,
+        selectable = true,
+        order = band.number,
+        enabled = true
+      }
+
+      if is_writable(band.frequency) then
+        target.x_axis = {
+          parameter = band.frequency.number,
+          from = PLOT_X_MIN,
+          to = PLOT_X_MAX,
+          step = 1,
+          invert = false
+        }
+      end
+
+      if supports_gain(filter_type) and is_writable(band.gain) then
+        local gain_from, gain_to = gain_axis_bounds(band.gain)
+        target.y_axis = {
+          parameter = band.gain.number,
+          from = gain_from,
+          to = gain_to,
+          step = 1,
+          invert = true
+        }
+      end
+
+      if supports_q(filter_type) and is_writable(band.q) then
+        target.wheel = {
+          parameter = band.q.number,
+          step = 1,
+          invert = false,
+          accept_pan_zoom = true
+        }
+      end
+
+      if supports_q(filter_type) and band.q.io_flags == 0 then
+        target.selection_slider = {
+          parameter = band.q.number,
+          step = 1,
+          enabled = is_writable(band.q)
+        }
+      end
+
+      table.insert(targets, target)
     end
   end
+  return targets
+end
 
-  return shapes
+local function idle_readout_text(channel, bands)
+  local enabled_count = 0
+  for _, band in ipairs(bands) do
+    if band.enabled.value ~= 0 then
+      enabled_count = enabled_count + 1
+    end
+  end
+  if enabled_count == 0 then
+    return "Channel " .. channel ..
+      " · All bands disabled · Illustrative preview"
+  end
+  return "Channel " .. channel ..
+    " · Select or drag a numbered band · Illustrative preview"
 end
 
 local function response_description(channel, bands)
@@ -167,24 +400,31 @@ local function response_description(channel, bands)
       local text = "band " .. band.number .. " " ..
         parameter_text(band.filter_type) .. " at " ..
         parameter_text(band.frequency)
-      if band.filter_type.value >= 4 then
+      if supports_gain(band.filter_type.value) then
         text = text .. ", gain " .. parameter_text(band.gain)
       end
-      if band.filter_type.value == 2 or band.filter_type.value == 3 or
-          band.filter_type.value == 6 then
+      if supports_q(band.filter_type.value) then
         text = text .. ", Q " .. parameter_text(band.q)
       end
       table.insert(descriptions, text)
     end
   end
 
+  local min_db, max_db = channel_gain_tick_bounds(bands)
+  local scale_summary =
+    "Horizontal scale marks 0% to 100% of the Frequency parameter sweep; " ..
+    "vertical scale spans " .. format_signed_db_label(min_db) .. " to " ..
+    format_signed_db_label(max_db) .. " around 0 dB."
+
   if #descriptions == 0 then
     return "Illustrative flat EQ preview for channel " .. channel ..
-      " because every band is disabled. This is not a measured response."
+      " because every band is disabled. " .. scale_summary ..
+      " This is not a measured response."
   end
   return "Illustrative combined EQ preview for channel " .. channel .. ": " ..
-    table.concat(descriptions, "; ") ..
-    ". This is a stylized curve, not a measured response."
+    table.concat(descriptions, "; ") .. ". " .. scale_summary ..
+    " Numbered handles show individual band settings. " ..
+    "This is a stylized curve, not a measured response."
 end
 
 local channel_sections = {}
@@ -217,8 +457,23 @@ for _, channel in ipairs(nt.channels()) do
     local children = {
       ui.canvas {
         semantics_label = response_description(channel, bands),
-        aspect_ratio = 5.2,
-        shapes = response_shapes(bands)
+        aspect_ratio = 3.0,
+        drag_threshold = 4,
+        cycle_overlapping_selection = true,
+        dim_other_targets_on_drag = true,
+        preserve_grab_offset = true,
+        show_readout = true,
+        readout_top_spacing = 16,
+        idle_readout = idle_readout_text(channel, bands),
+        choice_rail = FILTER_TYPE_RAIL,
+        selection_slider = {
+          label = "Q",
+          idle_hint = "Select band",
+          unavailable_label = "N/A"
+        },
+        plot_frame = plot_frame_for_channel(bands),
+        shapes = response_shapes(bands),
+        targets = band_targets(channel, bands)
       },
       ui.slider {
         label = "Bus width",
@@ -241,14 +496,13 @@ for _, channel in ipairs(nt.channels()) do
           parameter = band.frequency.number
         }
       }
-      if band.filter_type.value == 2 or band.filter_type.value == 3 or
-          band.filter_type.value == 6 then
+      if supports_q(band.filter_type.value) then
         table.insert(band_children, ui.slider {
           label = "Q",
           parameter = band.q.number
         })
       end
-      if band.filter_type.value >= 4 then
+      if supports_gain(band.filter_type.value) then
         table.insert(band_children, ui.slider {
           label = "Gain",
           parameter = band.gain.number
@@ -257,7 +511,7 @@ for _, channel in ipairs(nt.channels()) do
 
       local subtitle = parameter_text(band.filter_type) .. " · " ..
         parameter_text(band.frequency)
-      if band.filter_type.value >= 4 then
+      if supports_gain(band.filter_type.value) then
         subtitle = subtitle .. " · " .. parameter_text(band.gain)
       end
       table.insert(children, ui.section {
@@ -270,6 +524,7 @@ for _, channel in ipairs(nt.channels()) do
     table.insert(channel_sections, ui.section {
       title = "Channel " .. channel,
       subtitle = #bands .. " bands · width " .. parameter_text(width),
+      initially_expanded = #channel_sections == 0,
       children = children
     })
   end

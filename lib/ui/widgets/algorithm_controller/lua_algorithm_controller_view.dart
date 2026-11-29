@@ -10,6 +10,7 @@ import 'package:nt_helper/algorithm_controller/lua_algorithm_controller_engine.d
 import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/domain/parameter_number_lookup.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_input.dart';
+import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_plot_frame.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_section_controller.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/mixer_top_strip_view.dart';
 import 'package:nt_helper/ui/widgets/parameter_numeric_editing.dart';
@@ -264,8 +265,16 @@ class _AlgorithmControllerDocumentViewState
             sections: sections,
           );
         }
-      case AlgorithmControllerSection(:final title, :final children):
-        sections.add((path: path, title: title));
+      case AlgorithmControllerSection(
+        :final title,
+        :final initiallyExpanded,
+        :final children,
+      ):
+        sections.add((
+          path: path,
+          title: title,
+          initiallyExpanded: initiallyExpanded,
+        ));
         for (var index = 0; index < children.length; index++) {
           _collectSections(
             children[index],
@@ -330,7 +339,12 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              12 + document.headerTopSpacing,
+              16,
+              0,
+            ),
             child: Semantics(
               header: true,
               child: Text(
@@ -712,7 +726,7 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
       shapes: node.shapes,
       colorScheme: colorScheme,
     );
-    if (!node.isInteractive) {
+    if (!node.usesInteractiveCanvas) {
       return Align(
         alignment: AlignmentDirectional.centerStart,
         child: ConstrainedBox(
@@ -733,32 +747,38 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
       );
     }
 
+    final interactive = InteractiveAlgorithmControllerCanvas(
+      key: ValueKey('algorithm-controller-canvas:$path'),
+      node: node,
+      slot: slot,
+      slotIndex: slotIndex,
+      units: units,
+      documentGeneration: documentGeneration,
+      painter: painter,
+      onWriteParameter: (parameterNumber, value, {required changing}) =>
+          _writeParameter(context, parameterNumber, value, changing: changing),
+      onInteraction: onCanvasInteraction,
+    );
+
+    if (node.selectionSlider != null) {
+      return interactive;
+    }
+
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           maxWidth: _algorithmControllerCanvasWidth,
         ),
-        child: AspectRatio(
-          aspectRatio: node.aspectRatio.clamp(0.25, 20),
-          child: InteractiveAlgorithmControllerCanvas(
-            key: ValueKey('algorithm-controller-canvas:$path'),
-            node: node,
-            slot: slot,
-            slotIndex: slotIndex,
-            units: units,
-            documentGeneration: documentGeneration,
-            painter: painter,
-            onWriteParameter: (parameterNumber, value, {required changing}) =>
-                _writeParameter(
-                  context,
-                  parameterNumber,
-                  value,
-                  changing: changing,
-                ),
-            onInteraction: onCanvasInteraction,
-          ),
-        ),
+        child:
+            (node.showReadout ||
+                node.choiceRail != null ||
+                node.plotFrame != null)
+            ? interactive
+            : AspectRatio(
+                aspectRatio: node.aspectRatio.clamp(0.25, 20),
+                child: interactive,
+              ),
       ),
     );
   }
@@ -1696,6 +1716,48 @@ final class _AlgorithmControllerCanvasPainter extends CustomPainter {
             stroke: shape.stroke,
             strokeWidth: shape.strokeWidth,
           );
+        case AlgorithmControllerPolyline shape:
+          if (shape.points.length < 2) break;
+          final linePath = Path()
+            ..moveTo(
+              shape.points.first.x * size.width,
+              shape.points.first.y * size.height,
+            );
+          for (var i = 1; i < shape.points.length; i++) {
+            linePath.lineTo(
+              shape.points[i].x * size.width,
+              shape.points[i].y * size.height,
+            );
+          }
+          if (shape.fill case final fillToken?
+              when shape.fillBaselineY != null) {
+            final baselineY = shape.fillBaselineY! * size.height;
+            final fillPath = Path()
+              ..moveTo(shape.points.first.x * size.width, baselineY);
+            for (final point in shape.points) {
+              fillPath.lineTo(point.x * size.width, point.y * size.height);
+            }
+            fillPath
+              ..lineTo(shape.points.last.x * size.width, baselineY)
+              ..close();
+            canvas.drawPath(
+              fillPath,
+              Paint()
+                ..color = _color(fillToken)
+                ..style = PaintingStyle.fill,
+            );
+          }
+          if (shape.strokeWidth > 0) {
+            canvas.drawPath(
+              linePath,
+              Paint()
+                ..color = _color(shape.stroke)
+                ..style = PaintingStyle.stroke
+                ..strokeCap = StrokeCap.round
+                ..strokeJoin = StrokeJoin.round
+                ..strokeWidth = shape.strokeWidth,
+            );
+          }
       }
     }
   }
@@ -1740,6 +1802,8 @@ final class _AlgorithmControllerCanvasPainter extends CustomPainter {
       'outline' => colorScheme.outline,
       'error' => colorScheme.error,
       'transparent' => Colors.transparent,
+      'plot_trace' => ScientificPlotPalette.fromColorScheme(colorScheme).trace,
+      'plot_fill' => ScientificPlotPalette.fromColorScheme(colorScheme).fill,
       _ => _hexColor(token) ?? colorScheme.outline,
     };
   }

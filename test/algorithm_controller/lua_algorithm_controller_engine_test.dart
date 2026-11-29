@@ -81,6 +81,77 @@ return {
     expect(choice.parameterNumber, 1);
   });
 
+  test('parses optional boolean initially_expanded on ui.section', () {
+    const source = r'''
+return {
+  version = 1,
+  title = "Sections",
+  root = ui.column {
+    children = {
+      ui.section {
+        title = "First",
+        initially_expanded = true,
+        children = { ui.text { text = "One" } }
+      },
+      ui.section {
+        title = "Second",
+        initially_expanded = false,
+        children = { ui.text { text = "Two" } }
+      },
+      ui.section {
+        title = "Default",
+        children = { ui.text { text = "Three" } }
+      }
+    }
+  }
+}
+''';
+
+    final document = engine.evaluate(
+      source: source,
+      slot: _euclideanSlot(),
+      slotIndex: 2,
+      units: const [],
+    );
+
+    final column = document.root as AlgorithmControllerColumn;
+    final sections = column.children
+        .cast<AlgorithmControllerSection>()
+        .toList();
+    expect(sections[0].initiallyExpanded, isTrue);
+    expect(sections[1].initiallyExpanded, isFalse);
+    expect(sections[2].initiallyExpanded, isNull);
+
+    for (final invalid in ['"yes"', '1', '{}']) {
+      expect(
+        () => engine.evaluate(
+          source:
+              '''
+return {
+  version = 1,
+  title = "Bad section",
+  root = ui.section {
+    title = "Invalid",
+    initially_expanded = $invalid,
+    children = { ui.text { text = "Oops" } }
+  }
+}
+''',
+          slot: _euclideanSlot(),
+          slotIndex: 2,
+          units: const [],
+        ),
+        throwsA(
+          isA<LuaAlgorithmControllerException>().having(
+            (e) => e.message,
+            'message',
+            contains('initially_expanded must be a boolean'),
+          ),
+        ),
+      );
+    }
+  });
+
   test('looks up live parameters by number from a named page', () {
     const source = r'''
 local page = nt.page("Patterns")
@@ -689,9 +760,15 @@ return {
       expect(canvas.isInteractive, isTrue);
       expect(canvas.dragThreshold, 6.5);
       expect(canvas.cycleOverlappingSelection, isTrue);
+      expect(canvas.dimOtherTargetsOnDrag, isFalse);
+      expect(canvas.showReadout, isFalse);
+      expect(canvas.idleReadout, isNull);
       expect(canvas.targets, hasLength(2));
 
       final circleTarget = canvas.targets[0];
+      expect(circleTarget.badge, isNull);
+      expect(circleTarget.detailParameterNumber, isNull);
+      expect(circleTarget.guardParameterNumbers, isEmpty);
       expect(circleTarget.id, 'handle-1');
       expect(circleTarget.label, 'Handle 1');
       expect(
@@ -737,6 +814,7 @@ return {
           step: 2,
           invert: true,
           enabled: true,
+          acceptPanZoom: false,
         ),
       );
 
@@ -756,6 +834,51 @@ return {
       expect(rectTarget.yAxis?.invert, isTrue);
       expect(rectTarget.xAxis, isNull);
       expect(rectTarget.wheel, isNull);
+    });
+
+    test('parses optional accept_pan_zoom on canvas wheel bindings', () {
+      const source = r'''
+return {
+  version = 1,
+  title = "PanZoom Wheel Opt-In",
+  root = ui.canvas {
+    semantics_label = "Opt-in wheel canvas",
+    shapes = {},
+    targets = {
+      {
+        id = "q-handle",
+        label = "Q Handle",
+        shape = "circle",
+        x = 0.5,
+        y = 0.5,
+        radius = 0.08,
+        wheel = {
+          parameter = nt.parameter("1:Rotation").number,
+          step = 1,
+          accept_pan_zoom = true
+        }
+      }
+    }
+  }
+}
+''';
+      final document = engine.evaluate(
+        source: source,
+        slot: _euclideanSlot(),
+        slotIndex: 2,
+        units: const [],
+      );
+      final canvas = document.root as AlgorithmControllerCanvas;
+      expect(
+        canvas.targets.single.wheel,
+        const AlgorithmControllerCanvasWheelBinding(
+          parameterNumber: 4,
+          step: 1,
+          invert: false,
+          enabled: true,
+          acceptPanZoom: true,
+        ),
+      );
     });
 
     test(
@@ -939,6 +1062,486 @@ return {
             ),
           ),
           reason: binding,
+        );
+      }
+    });
+
+    test('parses and validates opt-in badge, readout, detail, and guard parameters', () {
+      const validSource = r'''
+return {
+  version = 1,
+  title = "Badge readout canvas",
+  root = ui.canvas {
+    semantics_label = "Badge canvas",
+    dim_other_targets_on_drag = true,
+    preserve_grab_offset = true,
+    show_readout = true,
+    idle_readout = "Select a numbered band",
+    shapes = {},
+    targets = {
+      {
+        id = "b1",
+        label = "Channel 1 · Band 1",
+        badge = "1",
+        detail_parameter = 1,
+        guard_parameters = { 1, 2 },
+        shape = "circle",
+        x = 0.5,
+        y = 0.5,
+        radius = 0.08,
+        selectable = true,
+        order = 1,
+        x_axis = { parameter = 3 }
+      }
+    }
+  }
+}
+''';
+      final doc = engine.evaluate(
+        source: validSource,
+        slot: _euclideanSlot(),
+        slotIndex: 2,
+        units: const [],
+      );
+      expect(doc.headerTopSpacing, 0);
+      final canvas = doc.root as AlgorithmControllerCanvas;
+      expect(canvas.dimOtherTargetsOnDrag, isTrue);
+      expect(canvas.preserveGrabOffset, isTrue);
+      expect(canvas.showReadout, isTrue);
+      expect(canvas.idleReadout, 'Select a numbered band');
+      expect(canvas.targets.single.badge, '1');
+      expect(canvas.targets.single.detailParameterNumber, 1);
+      expect(canvas.targets.single.guardParameterNumbers, [1, 2]);
+
+      const spacedSource = r'''
+return {
+  version = 1,
+  title = "Spaced document",
+  header_top_spacing = 16,
+  root = ui.column { children = {} }
+}
+''';
+      final spacedDoc = engine.evaluate(
+        source: spacedSource,
+        slot: _euclideanSlot(),
+        slotIndex: 2,
+        units: const [],
+      );
+      expect(spacedDoc.headerTopSpacing, 16);
+
+      for (final badSpacing in const ['-1', '"16"']) {
+        expect(
+          () => engine.evaluate(
+            source:
+                '''
+return {
+  version = 1,
+  title = "Invalid spacing",
+  header_top_spacing = $badSpacing,
+  root = ui.column { children = {} }
+}
+''',
+            slot: _euclideanSlot(),
+            slotIndex: 2,
+            units: const [],
+          ),
+          throwsA(isA<LuaAlgorithmControllerException>()),
+          reason: 'header_top_spacing = $badSpacing must be rejected',
+        );
+      }
+
+      const invalidCases = [
+        (
+          name: 'non-boolean preserve_grab_offset',
+          canvasExtra: 'preserve_grab_offset = "yes",',
+          targetExtra: '',
+        ),
+        (
+          name: 'blank idle_readout',
+          canvasExtra: 'idle_readout = "   ",',
+          targetExtra: '',
+        ),
+        (name: 'blank badge', canvasExtra: '', targetExtra: 'badge = "  ",'),
+        (
+          name: 'overlong badge',
+          canvasExtra: '',
+          targetExtra: 'badge = "1234567",',
+        ),
+        (
+          name: 'non-int detail_parameter',
+          canvasExtra: '',
+          targetExtra: 'detail_parameter = "Peak",',
+        ),
+        (
+          name: 'duplicate guard_parameters',
+          canvasExtra: '',
+          targetExtra: 'guard_parameters = { 1, 1 },',
+        ),
+        (
+          name: 'too many guard_parameters',
+          canvasExtra: '',
+          targetExtra: 'guard_parameters = { 1, 2, 3, 4, 5, 6, 7, 8, 9 },',
+        ),
+      ];
+
+      for (final invalid in invalidCases) {
+        final badSource =
+            '''
+return {
+  version = 1,
+  title = "Invalid opt-in",
+  root = ui.canvas {
+    semantics_label = "Bad",
+    ${invalid.canvasExtra}
+    shapes = {},
+    targets = {
+      {
+        id = "b1",
+        label = "Band 1",
+        ${invalid.targetExtra}
+        shape = "circle",
+        x = 0.5,
+        y = 0.5,
+        radius = 0.08
+      }
+    }
+  }
+}
+''';
+        expect(
+          () => engine.evaluate(
+            source: badSource,
+            slot: _euclideanSlot(),
+            slotIndex: 2,
+            units: const [],
+          ),
+          throwsA(isA<LuaAlgorithmControllerException>()),
+          reason: invalid.name,
+        );
+      }
+    });
+
+    test('parses and validates opt-in readout_top_spacing, choice_rail, and choice_parameter (including I/O rejection)', () {
+      const validSource = r'''
+return {
+  version = 1,
+  title = "Choice rail canvas",
+  root = ui.canvas {
+    semantics_label = "EQ canvas",
+    show_readout = true,
+    readout_top_spacing = 16,
+    choice_rail = {
+      label = "Type",
+      idle_label = "Select a band · Type",
+      families = {
+        {
+          label = "Low cut",
+          tone = "low_cut",
+          options = {
+            { id = "hp1", label = "High pass · 1st order", match = "High pass (1st)", glyph = "high_pass_1st", order_badge = "1" },
+            { id = "hp2", label = "High pass · 2nd order", match = "High pass (2nd)", glyph = "high_pass_2nd", order_badge = "2" }
+          }
+        },
+        {
+          label = "Shape",
+          tone = "shape",
+          options = {
+            { id = "ls", label = "Low shelf", match = "Low shelf", glyph = "low_shelf" },
+            { id = "pk", label = "Peak", match = "Peak", glyph = "peak" },
+            { id = "hs", label = "High shelf", match = "High shelf", glyph = "high_shelf" }
+          }
+        },
+        {
+          label = "High cut",
+          tone = "high_cut",
+          options = {
+            { id = "lp1", label = "Low pass · 1st order", match = "Low pass (1st)", glyph = "low_pass_1st", order_badge = "1" },
+            { id = "lp2", label = "Low pass · 2nd order", match = "Low pass (2nd)", glyph = "low_pass_2nd", order_badge = "2" }
+          }
+        }
+      }
+    },
+    shapes = {},
+    targets = {
+      {
+        id = "b1",
+        label = "Band 1",
+        badge = "1",
+        choice_parameter = 1,
+        shape = "circle",
+        x = 0.5,
+        y = 0.5,
+        radius = 0.08,
+        selectable = true
+      }
+    }
+  }
+}
+''';
+      final doc = engine.evaluate(
+        source: validSource,
+        slot: _euclideanSlot(),
+        slotIndex: 2,
+        units: const [],
+      );
+      final canvas = doc.root as AlgorithmControllerCanvas;
+      expect(canvas.readoutTopSpacing, 16);
+      expect(canvas.choiceRail, isNotNull);
+      expect(canvas.choiceRail!.label, 'Type');
+      expect(canvas.choiceRail!.idleLabel, 'Select a band · Type');
+      expect(canvas.choiceRail!.families.map((f) => f.label), [
+        'Low cut',
+        'Shape',
+        'High cut',
+      ]);
+      expect(
+        canvas.choiceRail!.families
+            .expand((f) => f.options)
+            .map((o) => o.id)
+            .toList(),
+        ['hp1', 'hp2', 'ls', 'pk', 'hs', 'lp1', 'lp2'],
+      );
+      expect(canvas.targets.single.choiceParameterNumber, 1);
+
+      // I/O parameter on choice_parameter must be rejected.
+      final ioChoiceSource = validSource.replaceFirst(
+        'choice_parameter = 1,',
+        'choice_parameter = 2,',
+      );
+      expect(
+        () => engine.evaluate(
+          source: ioChoiceSource,
+          slot: _slotWithIoParameter(),
+          slotIndex: 2,
+          units: const [],
+        ),
+        throwsA(
+          isA<LuaAlgorithmControllerException>().having(
+            (e) => e.message,
+            'message',
+            contains('cannot bind I/O parameter 2'),
+          ),
+        ),
+      );
+
+      // Invalid readout_top_spacing / choice_rail configurations must be rejected.
+      for (final bad in [
+        validSource.replaceFirst(
+          'readout_top_spacing = 16,',
+          'readout_top_spacing = -4,',
+        ),
+        validSource.replaceFirst('tone = "low_cut",', 'tone = "unknown",'),
+        validSource.replaceFirst('glyph = "peak"', 'glyph = "notch"'),
+        validSource.replaceFirst('order_badge = "1"', 'order_badge = "12345"'),
+        validSource.replaceFirst('id = "hp2",', 'id = "hp1",'),
+        validSource.replaceFirst(
+          'choice_parameter = 1,',
+          'choice_parameter = "Type",',
+        ),
+      ]) {
+        expect(
+          () => engine.evaluate(
+            source: bad,
+            slot: _euclideanSlot(),
+            slotIndex: 2,
+            units: const [],
+          ),
+          throwsA(isA<LuaAlgorithmControllerException>()),
+        );
+      }
+    });
+
+    test(
+      'parses opt-in ui.polyline and plot_frame and rejects invalid values',
+      () {
+        const validSource = '''
+return {
+  version = 1,
+  title = "Scientific Plot",
+  root = ui.canvas {
+    semantics_label = "Scientific EQ plot",
+    aspect_ratio = 3.0,
+    plot_frame = {
+      style = "scientific",
+      x_ticks = {
+        { position = 0.04, label = "0%", priority = 0 },
+        { position = 0.50, label = "50%", priority = 1 },
+        { position = 0.96, label = "100%", priority = 0 }
+      },
+      y_ticks = {
+        { position = 0.1666667, label = "+12 dB", priority = 0 },
+        { position = 0.5, label = "0 dB", priority = 0, emphasized = true },
+        { position = 0.8333333, label = "-12 dB", priority = 0 }
+      }
+    },
+    shapes = {
+      ui.polyline {
+        points = {
+          { x = 0.04, y = 0.5 },
+          { x = 0.50, y = 0.25 },
+          { x = 0.96, y = 0.5 }
+        },
+        stroke = "plot_trace",
+        stroke_width = 2.2,
+        fill = "plot_fill",
+        fill_baseline_y = 0.5
+      }
+    }
+  }
+}
+''';
+        final doc = engine.evaluate(
+          source: validSource,
+          slot: _euclideanSlot(),
+          slotIndex: 2,
+          units: const [],
+        );
+        final canvas = doc.root as AlgorithmControllerCanvas;
+        expect(canvas.plotFrame, isNotNull);
+        expect(
+          canvas.plotFrame!.style,
+          AlgorithmControllerCanvasPlotStyle.scientific,
+        );
+        expect(canvas.plotFrame!.xTicks.map((t) => t.label), [
+          '0%',
+          '50%',
+          '100%',
+        ]);
+        expect(canvas.plotFrame!.yTicks.map((t) => t.label), [
+          '+12 dB',
+          '0 dB',
+          '-12 dB',
+        ]);
+        expect(canvas.plotFrame!.yTicks[1].emphasized, isTrue);
+
+        final poly = canvas.shapes.single as AlgorithmControllerPolyline;
+        expect(poly.points, hasLength(3));
+        expect(poly.stroke, 'plot_trace');
+        expect(poly.strokeWidth, 2.2);
+        expect(poly.fill, 'plot_fill');
+        expect(poly.fillBaselineY, 0.5);
+
+        for (final bad in [
+          validSource.replaceFirst('style = "scientific",', 'style = "polar",'),
+          validSource.replaceFirst('position = 0.04,', 'position = -0.1,'),
+          validSource.replaceFirst('position = 0.96,', 'position = 1.2,'),
+          validSource.replaceFirst('label = "0%",', 'label = "   ",'),
+          validSource.replaceFirst('priority = 1', 'priority = -1'),
+          validSource.replaceFirst('stroke_width = 2.2,', 'stroke_width = -1,'),
+          validSource.replaceFirst(
+            'points = {\n          { x = 0.04, y = 0.5 },\n          { x = 0.50, y = 0.25 },\n          { x = 0.96, y = 0.5 }\n        },',
+            'points = { { x = 0.04, y = 0.5 } },',
+          ),
+        ]) {
+          expect(
+            () => engine.evaluate(
+              source: bad,
+              slot: _euclideanSlot(),
+              slotIndex: 2,
+              units: const [],
+            ),
+            throwsA(isA<LuaAlgorithmControllerException>()),
+          );
+        }
+      },
+    );
+
+    test('parses opt-in canvas and target selection_slider and rejects invalid or I/O bindings', () {
+      const validSource = '''
+return {
+  version = 1,
+  title = "Selection Slider",
+  root = ui.canvas {
+    semantics_label = "EQ with selection slider",
+    aspect_ratio = 3.0,
+    selection_slider = {
+      label = "Q",
+      idle_hint = "Select band",
+      unavailable_label = "N/A"
+    },
+    shapes = {},
+    targets = {
+      {
+        id = "b1",
+        label = "Channel 1 · Band 1",
+        badge = "1",
+        shape = "circle",
+        x = 0.5,
+        y = 0.5,
+        radius = 0.08,
+        selectable = true,
+        selection_slider = {
+          parameter = 1,
+          minimum = 1,
+          maximum = 16,
+          step = 1,
+          enabled = true
+        }
+      }
+    }
+  }
+}
+''';
+      final doc = engine.evaluate(
+        source: validSource,
+        slot: _euclideanSlot(),
+        slotIndex: 2,
+        units: const [],
+      );
+      final canvas = doc.root as AlgorithmControllerCanvas;
+      expect(canvas.selectionSlider, isNotNull);
+      expect(canvas.selectionSlider!.label, 'Q');
+      expect(canvas.selectionSlider!.idleHint, 'Select band');
+      expect(canvas.selectionSlider!.unavailableLabel, 'N/A');
+      expect(canvas.targets.single.selectionSlider, isNotNull);
+      expect(canvas.targets.single.selectionSlider!.parameterNumber, 1);
+      expect(canvas.targets.single.selectionSlider!.minimum, 1);
+      expect(canvas.targets.single.selectionSlider!.maximum, 16);
+      expect(canvas.targets.single.selectionSlider!.step, 1);
+      expect(canvas.targets.single.selectionSlider!.enabled, isTrue);
+
+      // I/O parameter on target selection_slider must be rejected.
+      final ioSource = validSource.replaceFirst(
+        'parameter = 1,',
+        'parameter = 2,',
+      );
+      expect(
+        () => engine.evaluate(
+          source: ioSource,
+          slot: _slotWithIoParameter(),
+          slotIndex: 2,
+          units: const [],
+        ),
+        throwsA(
+          isA<LuaAlgorithmControllerException>().having(
+            (e) => e.message,
+            'message',
+            contains('cannot bind I/O parameter 2'),
+          ),
+        ),
+      );
+
+      for (final bad in [
+        validSource.replaceFirst('label = "Q",', 'label = "   ",'),
+        validSource.replaceFirst(
+          'idle_hint = "Select band",',
+          'idle_hint = "",',
+        ),
+        validSource.replaceFirst(
+          'unavailable_label = "N/A"',
+          'unavailable_label = ""',
+        ),
+        validSource.replaceFirst('step = 1,', 'step = 0,'),
+        validSource.replaceFirst('parameter = 1,', 'parameter = "Q",'),
+      ]) {
+        expect(
+          () => engine.evaluate(
+            source: bad,
+            slot: _euclideanSlot(),
+            slotIndex: 2,
+            units: const [],
+          ),
+          throwsA(isA<LuaAlgorithmControllerException>()),
         );
       }
     });

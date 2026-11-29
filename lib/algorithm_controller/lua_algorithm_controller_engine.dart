@@ -47,6 +47,7 @@ function ui.mixer_strip(props) return element("mixer_strip", props) end
 function ui.circle(props) return element("circle", props) end
 function ui.line(props) return element("line", props) end
 function ui.rect(props) return element("rect", props) end
+function ui.polyline(props) return element("polyline", props) end
 
 function nt.parameter(name, occurrence)
   occurrence = occurrence or 1
@@ -266,6 +267,8 @@ end
           if (target.xAxis case final axis?) axis.parameterNumber,
           if (target.yAxis case final axis?) axis.parameterNumber,
           if (target.wheel case final wheel?) wheel.parameterNumber,
+          if (target.selectionSlider case final slider?) slider.parameterNumber,
+          ?target.choiceParameterNumber,
         ],
       ],
       _ => const <int>[],
@@ -396,10 +399,22 @@ final class _AlgorithmControllerDocumentParser {
         'Unsupported controller document version $version',
       );
     }
+    final headerTopSpacing =
+        _optionalNumber(
+          document['header_top_spacing'],
+          'document.header_top_spacing',
+        ) ??
+        0;
+    if (headerTopSpacing < 0) {
+      throw const LuaAlgorithmControllerException(
+        'document.header_top_spacing must be non-negative',
+      );
+    }
     return AlgorithmControllerDocument(
       version: version,
       title: _string(document['title'], 'document.title'),
       root: _node(document['root'], 'document.root', 0),
+      headerTopSpacing: headerTopSpacing,
     );
   }
 
@@ -429,6 +444,10 @@ final class _AlgorithmControllerDocumentParser {
       'section' => AlgorithmControllerSection(
         title: _string(node['title'], '$path.title'),
         subtitle: _optionalString(node['subtitle'], '$path.subtitle'),
+        initiallyExpanded: _optionalBoolean(
+          node['initially_expanded'],
+          '$path.initially_expanded',
+        ),
         children: _children(node['children'], '$path.children', depth),
       ),
       'text' => AlgorithmControllerText(
@@ -746,10 +765,33 @@ final class _AlgorithmControllerDocumentParser {
         '$path.drag_threshold must be non-negative',
       );
     }
+    final readoutTopSpacing =
+        _optionalNumber(
+          node['readout_top_spacing'],
+          '$path.readout_top_spacing',
+        ) ??
+        0;
+    if (readoutTopSpacing < 0) {
+      throw LuaAlgorithmControllerException(
+        '$path.readout_top_spacing must be non-negative',
+      );
+    }
     final rawTargets = node['targets'];
     final targets = rawTargets == null
         ? const <AlgorithmControllerCanvasTarget>[]
         : _canvasTargets(rawTargets, '$path.targets');
+    final rawChoiceRail = node['choice_rail'];
+    final choiceRail = rawChoiceRail == null
+        ? null
+        : _canvasChoiceRail(rawChoiceRail, '$path.choice_rail');
+    final rawSelectionSlider = node['selection_slider'];
+    final selectionSlider = rawSelectionSlider == null
+        ? null
+        : _canvasSelectionSlider(rawSelectionSlider, '$path.selection_slider');
+    final rawPlotFrame = node['plot_frame'];
+    final plotFrame = rawPlotFrame == null
+        ? null
+        : _canvasPlotFrame(rawPlotFrame, '$path.plot_frame');
     return AlgorithmControllerCanvas(
       semanticsLabel: _string(node['semantics_label'], '$path.semantics_label'),
       aspectRatio:
@@ -763,6 +805,221 @@ final class _AlgorithmControllerDocumentParser {
             '$path.cycle_overlapping_selection',
           ) ??
           false,
+      dimOtherTargetsOnDrag:
+          _optionalBoolean(
+            node['dim_other_targets_on_drag'],
+            '$path.dim_other_targets_on_drag',
+          ) ??
+          false,
+      preserveGrabOffset:
+          _optionalBoolean(
+            node['preserve_grab_offset'],
+            '$path.preserve_grab_offset',
+          ) ??
+          false,
+      showReadout:
+          _optionalBoolean(node['show_readout'], '$path.show_readout') ?? false,
+      readoutTopSpacing: readoutTopSpacing,
+      idleReadout: _optionalNonEmptyString(
+        node['idle_readout'],
+        '$path.idle_readout',
+      ),
+      choiceRail: choiceRail,
+      selectionSlider: selectionSlider,
+      plotFrame: plotFrame,
+    );
+  }
+
+  AlgorithmControllerCanvasSelectionSlider _canvasSelectionSlider(
+    Object? value,
+    String path,
+  ) {
+    final slider = _map(value, path);
+    final label = _nonEmptyString(slider['label'], '$path.label').trim();
+    final idleHint =
+        _optionalNonEmptyString(
+          slider['idle_hint'],
+          '$path.idle_hint',
+        )?.trim() ??
+        'Select band';
+    final unavailableLabel =
+        _optionalNonEmptyString(
+          slider['unavailable_label'],
+          '$path.unavailable_label',
+        )?.trim() ??
+        'N/A';
+    return AlgorithmControllerCanvasSelectionSlider(
+      label: label,
+      idleHint: idleHint,
+      unavailableLabel: unavailableLabel,
+    );
+  }
+
+  AlgorithmControllerCanvasPlotFrame _canvasPlotFrame(
+    Object? value,
+    String path,
+  ) {
+    final frame = _map(value, path);
+    final styleName = _string(frame['style'], '$path.style');
+    final style = switch (styleName) {
+      'scientific' => AlgorithmControllerCanvasPlotStyle.scientific,
+      _ => throw LuaAlgorithmControllerException(
+        '$path.style must be "scientific"',
+      ),
+    };
+    final rawXTicks = frame['x_ticks'];
+    final xTicks = rawXTicks == null
+        ? const <AlgorithmControllerCanvasAxisTick>[]
+        : _canvasAxisTicks(rawXTicks, '$path.x_ticks');
+    final rawYTicks = frame['y_ticks'];
+    final yTicks = rawYTicks == null
+        ? const <AlgorithmControllerCanvasAxisTick>[]
+        : _canvasAxisTicks(rawYTicks, '$path.y_ticks');
+    return AlgorithmControllerCanvasPlotFrame(
+      style: style,
+      xTicks: xTicks,
+      yTicks: yTicks,
+    );
+  }
+
+  List<AlgorithmControllerCanvasAxisTick> _canvasAxisTicks(
+    Object? value,
+    String path,
+  ) {
+    final rawTicks = _list(value, path);
+    if (rawTicks.length > 16) {
+      throw LuaAlgorithmControllerException(
+        '$path must contain at most 16 axis ticks',
+      );
+    }
+    final ticks = <AlgorithmControllerCanvasAxisTick>[];
+    for (var index = 0; index < rawTicks.length; index++) {
+      final tickPath = '$path[$index]';
+      final tick = _map(rawTicks[index], tickPath);
+      final position = _number(tick['position'], '$tickPath.position');
+      if (position < 0 || position > 1) {
+        throw LuaAlgorithmControllerException(
+          '$tickPath.position must be between 0 and 1',
+        );
+      }
+      final label = _nonEmptyString(tick['label'], '$tickPath.label').trim();
+      final priority =
+          _optionalInteger(tick['priority'], '$tickPath.priority') ?? 0;
+      if (priority < 0) {
+        throw LuaAlgorithmControllerException(
+          '$tickPath.priority must be non-negative',
+        );
+      }
+      final emphasized =
+          _optionalBoolean(tick['emphasized'], '$tickPath.emphasized') ?? false;
+      ticks.add(
+        AlgorithmControllerCanvasAxisTick(
+          position: position,
+          label: label,
+          priority: priority,
+          emphasized: emphasized,
+        ),
+      );
+    }
+    return List.unmodifiable(ticks);
+  }
+
+  AlgorithmControllerCanvasChoiceRail _canvasChoiceRail(
+    Object? value,
+    String path,
+  ) {
+    final rail = _map(value, path);
+    final label = _nonEmptyString(rail['label'], '$path.label');
+    final idleLabel = _optionalNonEmptyString(
+      rail['idle_label'],
+      '$path.idle_label',
+    );
+    final rawFamilies = _list(rail['families'], '$path.families');
+    if (rawFamilies.isEmpty || rawFamilies.length > 8) {
+      throw LuaAlgorithmControllerException(
+        '$path.families must contain between 1 and 8 families',
+      );
+    }
+    final seenOptionIds = <String>{};
+    var totalOptions = 0;
+    final families = <AlgorithmControllerCanvasChoiceFamily>[];
+    for (var familyIndex = 0; familyIndex < rawFamilies.length; familyIndex++) {
+      final familyPath = '$path.families[$familyIndex]';
+      final family = _map(rawFamilies[familyIndex], familyPath);
+      final familyLabel = _nonEmptyString(family['label'], '$familyPath.label');
+      final toneName = _string(family['tone'], '$familyPath.tone');
+      final tone = switch (toneName) {
+        'low_cut' => AlgorithmControllerCanvasChoiceFamilyTone.lowCut,
+        'shape' => AlgorithmControllerCanvasChoiceFamilyTone.shape,
+        'high_cut' => AlgorithmControllerCanvasChoiceFamilyTone.highCut,
+        _ => throw LuaAlgorithmControllerException(
+          '$familyPath.tone must be "low_cut", "shape", or "high_cut"',
+        ),
+      };
+      final rawOptions = _list(family['options'], '$familyPath.options');
+      if (rawOptions.isEmpty) {
+        throw LuaAlgorithmControllerException(
+          '$familyPath.options must not be empty',
+        );
+      }
+      final options = <AlgorithmControllerCanvasChoiceOption>[];
+      for (var optIndex = 0; optIndex < rawOptions.length; optIndex++) {
+        final optPath = '$familyPath.options[$optIndex]';
+        totalOptions++;
+        if (totalOptions > 16) {
+          throw LuaAlgorithmControllerException(
+            '$path cannot declare more than 16 choice options',
+          );
+        }
+        final option = _map(rawOptions[optIndex], optPath);
+        final id = _nonEmptyString(option['id'], '$optPath.id');
+        if (!seenOptionIds.add(id)) {
+          throw LuaAlgorithmControllerException(
+            '$optPath.id duplicates choice option "$id"',
+          );
+        }
+        final optLabel = _nonEmptyString(option['label'], '$optPath.label');
+        final matchLabel = _nonEmptyString(option['match'], '$optPath.match');
+        final glyphName = _string(option['glyph'], '$optPath.glyph');
+        final glyph = switch (glyphName) {
+          'high_pass_1st' => AlgorithmControllerCanvasChoiceGlyph.highPass1st,
+          'high_pass_2nd' => AlgorithmControllerCanvasChoiceGlyph.highPass2nd,
+          'low_shelf' => AlgorithmControllerCanvasChoiceGlyph.lowShelf,
+          'peak' => AlgorithmControllerCanvasChoiceGlyph.peak,
+          'high_shelf' => AlgorithmControllerCanvasChoiceGlyph.highShelf,
+          'low_pass_1st' => AlgorithmControllerCanvasChoiceGlyph.lowPass1st,
+          'low_pass_2nd' => AlgorithmControllerCanvasChoiceGlyph.lowPass2nd,
+          _ => throw LuaAlgorithmControllerException(
+            '$optPath.glyph has unknown glyph "$glyphName"',
+          ),
+        };
+        final orderBadge = _optionalOrderBadgeString(
+          option['order_badge'],
+          '$optPath.order_badge',
+        );
+        options.add(
+          AlgorithmControllerCanvasChoiceOption(
+            id: id,
+            label: optLabel,
+            matchLabel: matchLabel,
+            glyph: glyph,
+            orderBadge: orderBadge,
+          ),
+        );
+      }
+      families.add(
+        AlgorithmControllerCanvasChoiceFamily(
+          label: familyLabel,
+          tone: tone,
+          options: List.unmodifiable(options),
+        ),
+      );
+    }
+
+    return AlgorithmControllerCanvasChoiceRail(
+      label: label,
+      idleLabel: idleLabel,
+      families: List.unmodifiable(families),
     );
   }
 
@@ -822,6 +1079,25 @@ final class _AlgorithmControllerDocumentParser {
       wheel: target['wheel'] == null
           ? null
           : _canvasWheelBinding(target['wheel'], '$path.wheel'),
+      selectionSlider: target['selection_slider'] == null
+          ? null
+          : _canvasTargetSliderBinding(
+              target['selection_slider'],
+              '$path.selection_slider',
+            ),
+      badge: _optionalBadgeString(target['badge'], '$path.badge'),
+      detailParameterNumber: _optionalInteger(
+        target['detail_parameter'],
+        '$path.detail_parameter',
+      ),
+      choiceParameterNumber: _optionalInteger(
+        target['choice_parameter'],
+        '$path.choice_parameter',
+      ),
+      guardParameterNumbers: _optionalGuardParameters(
+        target['guard_parameters'],
+        '$path.guard_parameters',
+      ),
     );
   }
 
@@ -917,6 +1193,27 @@ final class _AlgorithmControllerDocumentParser {
       step: step,
       invert: _optionalBoolean(wheel['invert'], '$path.invert') ?? false,
       enabled: _optionalBoolean(wheel['enabled'], '$path.enabled') ?? true,
+      acceptPanZoom:
+          _optionalBoolean(wheel['accept_pan_zoom'], '$path.accept_pan_zoom') ??
+          false,
+    );
+  }
+
+  AlgorithmControllerCanvasTargetSliderBinding _canvasTargetSliderBinding(
+    Object? value,
+    String path,
+  ) {
+    final slider = _map(value, path);
+    final step = _optionalInteger(slider['step'], '$path.step') ?? 1;
+    if (step < 1) {
+      throw LuaAlgorithmControllerException('$path.step must be at least 1');
+    }
+    return AlgorithmControllerCanvasTargetSliderBinding(
+      parameterNumber: _integer(slider['parameter'], '$path.parameter'),
+      minimum: _optionalInteger(slider['minimum'], '$path.minimum'),
+      maximum: _optionalInteger(slider['maximum'], '$path.maximum'),
+      step: step,
+      enabled: _optionalBoolean(slider['enabled'], '$path.enabled') ?? true,
     );
   }
 
@@ -967,10 +1264,50 @@ final class _AlgorithmControllerDocumentParser {
         strokeWidth:
             _optionalNumber(shape['stroke_width'], '$path.stroke_width') ?? 1,
       ),
+      'polyline' => _polyline(shape, path),
       _ => throw LuaAlgorithmControllerException(
         '$path has unknown canvas shape type "$type"',
       ),
     };
+  }
+
+  AlgorithmControllerPolyline _polyline(
+    Map<Object, Object?> shape,
+    String path,
+  ) {
+    final rawPoints = _list(shape['points'], '$path.points');
+    if (rawPoints.length < 2 || rawPoints.length > 256) {
+      throw LuaAlgorithmControllerException(
+        '$path.points must contain between 2 and 256 points',
+      );
+    }
+    final points = <AlgorithmControllerCanvasPoint>[];
+    for (var index = 0; index < rawPoints.length; index++) {
+      final pointPath = '$path.points[$index]';
+      final point = _map(rawPoints[index], pointPath);
+      points.add((
+        x: _number(point['x'], '$pointPath.x'),
+        y: _number(point['y'], '$pointPath.y'),
+      ));
+    }
+    final strokeWidth =
+        _optionalNumber(shape['stroke_width'], '$path.stroke_width') ?? 2;
+    if (strokeWidth < 0) {
+      throw LuaAlgorithmControllerException(
+        '$path.stroke_width must be non-negative',
+      );
+    }
+    final fillBaselineY = _optionalNumber(
+      shape['fill_baseline_y'],
+      '$path.fill_baseline_y',
+    );
+    return AlgorithmControllerPolyline(
+      points: List.unmodifiable(points),
+      stroke: _optionalString(shape['stroke'], '$path.stroke') ?? 'primary',
+      strokeWidth: strokeWidth,
+      fill: _optionalString(shape['fill'], '$path.fill'),
+      fillBaselineY: fillBaselineY,
+    );
   }
 
   Map<Object, Object?> _map(Object? value, String path) {
@@ -999,6 +1336,55 @@ final class _AlgorithmControllerDocumentParser {
   String? _optionalString(Object? value, String path) {
     if (value == null) return null;
     return _string(value, path);
+  }
+
+  String? _optionalNonEmptyString(Object? value, String path) {
+    if (value == null) return null;
+    return _nonEmptyString(value, path);
+  }
+
+  String? _optionalBadgeString(Object? value, String path) {
+    if (value == null) return null;
+    final trimmed = _nonEmptyString(value, path).trim();
+    if (trimmed.runes.length > 6) {
+      throw LuaAlgorithmControllerException(
+        '$path must be at most 6 characters',
+      );
+    }
+    return trimmed;
+  }
+
+  String? _optionalOrderBadgeString(Object? value, String path) {
+    if (value == null) return null;
+    final trimmed = _nonEmptyString(value, path).trim();
+    if (trimmed.runes.length > 4) {
+      throw LuaAlgorithmControllerException(
+        '$path must be at most 4 characters',
+      );
+    }
+    return trimmed;
+  }
+
+  List<int> _optionalGuardParameters(Object? value, String path) {
+    if (value == null) return const [];
+    final raw = _list(value, path);
+    if (raw.length > 8) {
+      throw LuaAlgorithmControllerException(
+        '$path must contain at most 8 guard parameters',
+      );
+    }
+    final seen = <int>{};
+    final result = <int>[];
+    for (var index = 0; index < raw.length; index++) {
+      final parameter = _integer(raw[index], '$path[$index]');
+      if (!seen.add(parameter)) {
+        throw LuaAlgorithmControllerException(
+          '$path[$index] duplicates guard parameter $parameter',
+        );
+      }
+      result.add(parameter);
+    }
+    return List.unmodifiable(result);
   }
 
   int _integer(Object? value, String path) {

@@ -81,7 +81,7 @@ void main() {
       initiallyCollapsed: false,
     );
     sectionState.synchronizeSections(const [
-      (path: 'root/0', title: 'First section'),
+      (path: 'root/0', title: 'First section', initiallyExpanded: null),
     ]);
     final expansionController = sectionState.controllerFor('root/0');
 
@@ -98,7 +98,7 @@ void main() {
       initiallyCollapsed: false,
     );
     sectionState.synchronizeSections(const [
-      (path: 'root/0', title: 'Removed section'),
+      (path: 'root/0', title: 'Removed section', initiallyExpanded: null),
     ]);
     final expansionController = sectionState.controllerFor('root/0');
 
@@ -108,6 +108,56 @@ void main() {
     expect(() => expansionController.addListener(() {}), throwsFlutterError);
     sectionState.dispose();
   }, tags: ['regression']);
+
+  test('section state honors per-section initiallyExpanded only once and never overrides explicit choices', () {
+    final sectionState = AlgorithmControllerSectionController(
+      initiallyCollapsed: true,
+    );
+    addTearDown(sectionState.dispose);
+
+    const initialSections = <AlgorithmControllerSectionReference>[
+      (path: 'root/0', title: 'Channel 1', initiallyExpanded: true),
+      (path: 'root/0/2', title: 'Band 1', initiallyExpanded: null),
+      (path: 'root/1', title: 'Channel 2', initiallyExpanded: false),
+    ];
+    sectionState.synchronizeSections(initialSections);
+
+    expect(sectionState.controllerFor('root/0').isExpanded, isTrue);
+    expect(sectionState.controllerFor('root/0/2').isExpanded, isFalse);
+    expect(sectionState.controllerFor('root/1').isExpanded, isFalse);
+    expect(sectionState.sectionsCollapsed, isFalse);
+
+    // Explicit user collapse/expand survives repeated synchronizeSections.
+    sectionState.controllerFor('root/0').collapse();
+    sectionState.controllerFor('root/1').expand();
+    sectionState.synchronizeSections(initialSections);
+
+    expect(sectionState.controllerFor('root/0').isExpanded, isFalse);
+    expect(sectionState.controllerFor('root/0/2').isExpanded, isFalse);
+    expect(sectionState.controllerFor('root/1').isExpanded, isTrue);
+
+    // Newly appearing unspecified section still obeys _defaultCollapsed (true),
+    // not the transient _sectionsCollapsed (false) caused by an open channel.
+    sectionState.synchronizeSections(const [
+      (path: 'root/0', title: 'Channel 1', initiallyExpanded: true),
+      (path: 'root/0/2', title: 'Band 1', initiallyExpanded: null),
+      (path: 'root/0/3', title: 'Band 2', initiallyExpanded: null),
+      (path: 'root/1', title: 'Channel 2', initiallyExpanded: false),
+    ]);
+    expect(sectionState.controllerFor('root/0/3').isExpanded, isFalse);
+
+    // Explicit bulk toggle before initial sections arrive wins over defaults.
+    final preToggled = AlgorithmControllerSectionController(
+      initiallyCollapsed: false,
+    );
+    addTearDown(preToggled.dispose);
+    preToggled.toggleAll();
+    expect(preToggled.sectionsCollapsed, isTrue);
+    preToggled.synchronizeSections(initialSections);
+    expect(preToggled.controllerFor('root/0').isExpanded, isFalse);
+    expect(preToggled.controllerFor('root/0/2').isExpanded, isFalse);
+    expect(preToggled.controllerFor('root/1').isExpanded, isFalse);
+  });
 
   for (final brightness in Brightness.values) {
     testWidgets(

@@ -2,7 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-typedef AlgorithmControllerSectionReference = ({String path, String title});
+typedef AlgorithmControllerSectionReference = ({
+  String path,
+  String title,
+  bool? initiallyExpanded,
+});
 
 /// Owns the expansion controllers for one algorithm controller document.
 ///
@@ -10,12 +14,15 @@ typedef AlgorithmControllerSectionReference = ({String path, String title});
 /// state survives when the Lua view is rebuilt.
 class AlgorithmControllerSectionController extends ChangeNotifier {
   AlgorithmControllerSectionController({required bool initiallyCollapsed})
-    : _sectionsCollapsed = initiallyCollapsed;
+    : _defaultCollapsed = initiallyCollapsed,
+      _sectionsCollapsed = initiallyCollapsed;
 
   final Map<String, ExpansibleController> _controllers = {};
   final Set<ExpansibleController> _retiredControllers = {};
   List<AlgorithmControllerSectionReference> _sections = const [];
+  final bool _defaultCollapsed;
   bool _sectionsCollapsed;
+  bool _hasExplicitBulkChoice = false;
   bool _updatingControllers = false;
   bool _deferredNotificationScheduled = false;
   bool _disposed = false;
@@ -35,7 +42,10 @@ class AlgorithmControllerSectionController extends ChangeNotifier {
     for (final section in sections) {
       _controllers.putIfAbsent(section.path, () {
         final controller = ExpansibleController();
-        if (!_sectionsCollapsed) controller.expand();
+        final shouldExpand = _hasExplicitBulkChoice
+            ? !_sectionsCollapsed
+            : (section.initiallyExpanded ?? !_defaultCollapsed);
+        if (shouldExpand) controller.expand();
         controller.addListener(_handleControllerChanged);
         return controller;
       });
@@ -74,6 +84,7 @@ class AlgorithmControllerSectionController extends ChangeNotifier {
 
   void toggleAll() {
     final collapse = !_sectionsCollapsed;
+    _hasExplicitBulkChoice = true;
     _mutateControllers(() {
       for (final section in _sections) {
         final controller = controllerFor(section.path);
