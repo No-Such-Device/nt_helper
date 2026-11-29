@@ -79,6 +79,13 @@ class ParameterUnits {
     }
   }
 
+  /// Display-string units still use numeric writes; only text input uses 0x53.
+  static bool isEditableTextUnit(int unit, ParameterUnitScheme scheme) =>
+      unit ==
+      (scheme == ParameterUnitScheme.modern
+          ? modernTextInput
+          : legacyTextInput);
+
   /// Check if a unit is a BPM unit that should use the BPM editor
   /// Modern firmware (≥1.13): unit 14 = kNT_unitBPM
   /// Legacy firmware (≤1.12): detected via unit string containing "BPM"

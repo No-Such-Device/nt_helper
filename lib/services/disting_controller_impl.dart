@@ -1,4 +1,5 @@
 import 'dart:typed_data'; // Added for Uint8List
+
 import 'package:collection/collection.dart';
 import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/domain/disting_limits.dart';
@@ -280,8 +281,9 @@ class DistingControllerImpl implements DistingController {
   Future<void> updateParameterString(
     int slotIndex,
     int parameterNumber,
-    String value,
-  ) async {
+    String value, {
+    bool requireConfirmation = false,
+  }) async {
     final state = _getSynchronizedState();
     _validateParameterNumber(slotIndex, parameterNumber, state);
 
@@ -291,6 +293,7 @@ class DistingControllerImpl implements DistingController {
       algorithmIndex: slotData.algorithm.algorithmIndex,
       parameterNumber: parameterNumber,
       value: value,
+      requireConfirmation: requireConfirmation,
     );
   }
 
@@ -339,7 +342,11 @@ class DistingControllerImpl implements DistingController {
     try {
       final idx = _findParameterArrayIndex(slotData, parameterNumber);
       if (idx < slotData.valueStrings.length) {
-        return slotData.valueStrings[idx].value;
+        final cached = slotData.valueStrings[idx];
+        if (cached.algorithmIndex == slotData.algorithm.algorithmIndex &&
+            cached.parameterNumber == parameterNumber) {
+          return cached.value;
+        }
       }
 
       return null;

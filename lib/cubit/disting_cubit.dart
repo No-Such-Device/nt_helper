@@ -1087,11 +1087,13 @@ class DistingCubit extends _DistingCubitBase
     required int algorithmIndex,
     required int parameterNumber,
     required String value,
+    bool requireConfirmation = false,
   }) async {
     return _parameterStringDelegate.updateParameterString(
       algorithmIndex: algorithmIndex,
       parameterNumber: parameterNumber,
       value: value,
+      requireConfirmation: requireConfirmation,
     );
   }
 

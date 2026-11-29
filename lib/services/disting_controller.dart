@@ -68,13 +68,16 @@ abstract class DistingController {
 
   /// Updates the string value of a specific parameter for the algorithm in the given slot.
   /// Used for text-based parameters like those in the Notes algorithm.
+  /// With requireConfirmation, throws if the existing readback does not match;
+  /// the write may have reached the device even when confirmation fails.
   /// Throws StateError if the Disting is not in a synchronized state.
   /// Throws ArgumentError if the slot index or parameterNumber is invalid.
   Future<void> updateParameterString(
     int slotIndex,
     int parameterNumber,
-    String value,
-  );
+    String value, {
+    bool requireConfirmation = false,
+  });
 
   /// Retrieves the state of all slots, mapping slot index to the loaded algorithm (or null).
   /// Throws StateError if the Disting is not in a synchronized state.
@@ -87,7 +90,7 @@ abstract class DistingController {
   /// Throws ArgumentError if the slot index or parameterNumber is invalid.
   Future<ParameterValue?> getParameterValue(int slotIndex, int parameterNumber);
 
-  /// Retrieves the current string value of a specific parameter from the device.
+  /// Retrieves a cached string value with matching slot/parameter identity.
   /// Used for text-based parameters like those in the Notes algorithm.
   /// Returns null if the value cannot be fetched (e.g., slot empty, parameter invalid, or MIDI error).
   /// Throws StateError if the Disting is not in a synchronized state.
