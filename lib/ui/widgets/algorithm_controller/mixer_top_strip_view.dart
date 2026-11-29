@@ -12,6 +12,7 @@ import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/domain/disting_nt_sysex.dart';
 import 'package:nt_helper/domain/parameter_number_lookup.dart';
 import 'package:nt_helper/ui/parameter_editor_registry.dart';
+import 'package:nt_helper/ui/theme/app_theme.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_input.dart';
 import 'package:nt_helper/ui/widgets/digit_shortcut_blocker.dart';
 import 'package:nt_helper/ui/widgets/parameter_numeric_editing.dart';
@@ -229,15 +230,6 @@ List<_StripSendSlot> _resolveStripSendSlots(
       (sendNumber: assigned[i], label: labels[i]),
   ];
 }
-
-const List<Color> _kChannelTintPalette = [
-  Color(0xFFDEAE87),
-  Color(0xFFB5C7EB),
-  Color(0xFFC4DE9A),
-  Color(0xFFD3AFD9),
-  Color(0xFF9ED4C8),
-  Color(0xFFE3C98F),
-];
 
 /// Formats a Stereo mixer Pan value using directional Left / Center / Right
 /// labels (`L 25%`, `Center`, `R 25%`) for signed bipolar descriptors.
@@ -2174,7 +2166,8 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final tint = _kChannelTintPalette[index % _kChannelTintPalette.length];
+    final channelTints = AppThemeColors.mixerChannelTints;
+    final tint = channelTints[index % channelTints.length];
 
     final muteParam = channel.muteParameterNumber;
     final soloParam = channel.soloParameterNumber;

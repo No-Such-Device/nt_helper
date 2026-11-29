@@ -149,6 +149,15 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
   static const Color ntRemotePressedDark = Color(0xFF185482);
   static const Color ntRemoteMutedForeground = Color(0xB3FFFFFF);
 
+  static const List<Color> mixerChannelTints = <Color>[
+    Color(0xFFDEAE87),
+    Color(0xFFB5C7EB),
+    Color(0xFFC4DE9A),
+    Color(0xFFD3AFD9),
+    Color(0xFF9ED4C8),
+    Color(0xFFE3C98F),
+  ];
+
   static const Color _successSeed = Color(0xFF2E7D32);
   static const Color _warningSeed = Color(0xFFEF6C00);
   static const Color _infoSeed = Color(0xFF1565C0);
