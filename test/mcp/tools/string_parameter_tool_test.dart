@@ -25,7 +25,7 @@ class MockDistingMidiManager extends Mock implements IDistingMidiManager {}
 const _stringParameterNumber = 2;
 const _channelName = 'Bass';
 
-/// A slot with a numeric control, enum and editable text (unit 18).
+/// A mixer-like slot with a numeric control, enum and editable name (unit 18).
 void _emitSlotWithStringParameter(DistingCubit cubit) {
   cubit.emit(
     DistingState.synchronized(
@@ -80,7 +80,7 @@ void _emitSlotWithStringParameter(DistingCubit cubit) {
               defaultValue: 0,
               // Factory text input, which is what a mixer channel name uses.
               unit: 18,
-              name: 'Line 1',
+              name: '1:Name',
               powerOfTen: 0,
             ),
           ],
@@ -142,6 +142,7 @@ void main() {
     final controller = DistingControllerImpl(cubit);
     tools = DistingTools(controller, cubit);
 
+    ParameterEditorRegistry.setFirmwareVersion(FirmwareVersion('1.17.0'));
     _emitSlotWithStringParameter(cubit);
     final state = cubit.state as DistingStateSynchronized;
     manager = state.disting as MockDistingMidiManager;
@@ -165,8 +166,35 @@ void main() {
         value: hardwareText,
       ),
     );
-    when(() => manager.requestNumberOfParameters(any()))
-        .thenAnswer((_) async => null);
+    when(() => manager.requestNumberOfParameters(any())).thenAnswer(
+      (_) async => NumParameters(algorithmIndex: 0, numParameters: 3),
+    );
+    when(() => manager.requestAlgorithmGuid(any())).thenAnswer(
+      (_) async =>
+          (cubit.state as DistingStateSynchronized).slots.single.algorithm,
+    );
+    when(() => manager.requestParameterPages(any())).thenAnswer(
+      (_) async => ParameterPages(
+        algorithmIndex: 0,
+        pages: [
+          ParameterPage(name: 'Text', parameters: [2]),
+        ],
+      ),
+    );
+    when(() => manager.requestAllParameterValues(any())).thenAnswer(
+      (_) async => AllParameterValues(
+        algorithmIndex: 0,
+        values: (cubit.state as DistingStateSynchronized).slots.single.values,
+      ),
+    );
+    when(() => manager.requestParameterInfo(any(), any())).thenAnswer(
+      (call) async => (cubit.state as DistingStateSynchronized)
+          .slots
+          .single
+          .parameters[call.positionalArguments[1] as int],
+    );
+    when(() => manager.requestMappings(any(), any()))
+        .thenAnswer((_) async => Mapping.filler());
     when(() => manager.setParameterValue(any(), any(), any()))
         .thenAnswer((_) async {});
     when(() => manager.requestSavePreset(option: any(named: 'option')))
@@ -261,6 +289,7 @@ void main() {
         expect(decoded['success'], isNot(false), reason: result);
         expect(decoded['value'], _channelName);
         expect(decoded['is_string'], isTrue);
+        verify(() => manager.requestNumberOfParameters(0)).called(1);
         verify(
           () => manager.setParameterString(
             0,
