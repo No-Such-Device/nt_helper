@@ -1,5 +1,6 @@
 import 'package:lua_dardo_plus/lua.dart';
 import 'package:nt_helper/algorithm_controller/algorithm_controller.dart';
+import 'package:nt_helper/algorithm_controller/parametric_eq_curve_math.dart';
 import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/domain/parameter_number_lookup.dart';
 
@@ -112,6 +113,9 @@ end
     _removeUnsafeGlobals(state);
     _pushValue(state, _slotSnapshot(slot, slotIndex, units));
     state.setGlobal('algorithm');
+    if (slot.algorithm.guid == 'eqpa') {
+      state.register('_nt_eqpa_curve_db', _evaluateParametricEqCurveDb);
+    }
 
     final loadStatus = state.loadString('$_runtimePrelude\n$source');
     if (loadStatus != ThreadStatus.luaOk) {
@@ -189,6 +193,112 @@ end
       state.pushNil();
       state.setGlobal(name);
     }
+  }
+
+  int _evaluateParametricEqCurveDb(LuaState state) {
+    final argCount = state.getTop();
+    if (argCount < 1) {
+      state.pushNil();
+      return 1;
+    }
+
+    final rawBandsValue = _readValue(state, 1);
+    if (rawBandsValue is! List<Object?>) {
+      state.pushNil();
+      return 1;
+    }
+
+    var sampleRateHz = kParametricEqReferenceSampleRateHz;
+    if (argCount >= 2 && state.type(2) != LuaType.luaNil) {
+      final rawRate = _readValue(state, 2);
+      if (rawRate is! num || !rawRate.isFinite) {
+        state.pushNil();
+        return 1;
+      }
+      sampleRateHz = rawRate.toDouble();
+    }
+
+    var pointCount = kParametricEqCurvePointCount;
+    if (argCount >= 3 && state.type(3) != LuaType.luaNil) {
+      final rawCount = _readValue(state, 3);
+      if (rawCount is! int || rawCount < 2 || rawCount > 256) {
+        state.pushNil();
+        return 1;
+      }
+      pointCount = rawCount;
+    }
+
+    final bands = <ParametricEqRawBand>[];
+    for (final entry in rawBandsValue) {
+      if (entry is! Map<Object, Object?>) {
+        state.pushNil();
+        return 1;
+      }
+      final enabled = entry['enabled'];
+      if (enabled is! bool) {
+        state.pushNil();
+        return 1;
+      }
+      if (!enabled) {
+        bands.add(
+          const ParametricEqRawBand(
+            enabled: false,
+            filterTypeRaw: 0,
+            frequencyRaw: 0,
+            frequencyMin: 0,
+            frequencyMax: 1,
+          ),
+        );
+        continue;
+      }
+      final filterType = entry['filter_type'];
+      final freqRaw = entry['frequency_raw'];
+      final freqMin = entry['frequency_min'];
+      final freqMax = entry['frequency_max'];
+      if (filterType is! int ||
+          freqRaw is! num ||
+          freqMin is! num ||
+          freqMax is! num) {
+        state.pushNil();
+        return 1;
+      }
+      final qRaw = entry['q_raw'];
+      final qMin = entry['q_min'];
+      final qMax = entry['q_max'];
+      final gainDb = entry['gain_db'];
+      if ((qRaw != null && qRaw is! num) ||
+          (qMin != null && qMin is! num) ||
+          (qMax != null && qMax is! num) ||
+          (gainDb != null && gainDb is! num)) {
+        state.pushNil();
+        return 1;
+      }
+      bands.add(
+        ParametricEqRawBand(
+          enabled: true,
+          filterTypeRaw: filterType,
+          frequencyRaw: freqRaw.toDouble(),
+          frequencyMin: freqMin.toDouble(),
+          frequencyMax: freqMax.toDouble(),
+          qRaw: (qRaw as num?)?.toDouble(),
+          qMin: (qMin as num?)?.toDouble(),
+          qMax: (qMax as num?)?.toDouble(),
+          gainDb: (gainDb as num?)?.toDouble(),
+        ),
+      );
+    }
+
+    final curveDb = ParametricEqCurveMath().evaluateRawCompositeCurveDb(
+      bands,
+      sampleRateHz: sampleRateHz,
+      pointCount: pointCount,
+    );
+    if (curveDb == null) {
+      state.pushNil();
+      return 1;
+    }
+    _pushValue(state, curveDb);
+    return 1;
   }
 
   Map<String, Object?> _slotSnapshot(

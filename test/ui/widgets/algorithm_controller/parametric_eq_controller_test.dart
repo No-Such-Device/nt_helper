@@ -442,14 +442,14 @@ void main() {
       final canvases = nodes.whereType<AlgorithmControllerCanvas>().toList();
       expect(canvases, hasLength(2));
 
-      // Verify illustrative labels and opt-in canvas flags.
+      // Verify accessible response copy and opt-in canvas flags.
       for (final canvas in canvases) {
         expect(canvas.cycleOverlappingSelection, isTrue);
         expect(canvas.dimOtherTargetsOnDrag, isTrue);
         expect(canvas.preserveGrabOffset, isTrue);
         expect(canvas.showReadout, isTrue);
         expect(canvas.readoutTopSpacing, 16);
-        expect(canvas.idleReadout, contains('Illustrative preview'));
+        expect(canvas.idleReadout, contains('Select or drag a numbered band'));
         expect(canvas.choiceRail, isNotNull);
         expect(canvas.choiceRail!.families.map((f) => f.label), [
           'Low cut',
@@ -463,7 +463,10 @@ void main() {
               .toList(),
           ['hp1', 'hp2', 'ls', 'pk', 'hs', 'lp1', 'lp2'],
         );
-        expect(canvas.semanticsLabel.toLowerCase(), contains('illustrative'));
+        expect(
+          canvas.semanticsLabel,
+          contains('Calculated EQ response preview'),
+        );
         expect(
           canvas.shapes.whereType<AlgorithmControllerCircle>(),
           isEmpty,
@@ -575,7 +578,7 @@ void main() {
     });
 
     testWidgets(
-      'curve-swap regression: replacing only curve sample math changes line shapes while handle geometry, hit targets, and writes stay identical',
+      'unavailable evaluator omits the curve while keeping handles and writes',
       (tester) async {
         final slot = await _eqpaSlot(
           resolver,
@@ -596,11 +599,7 @@ void main() {
           },
         );
 
-        final swappedSource = eqSource.replaceFirst(
-          'return response\nend\n\nlocal function calculate_curve_samples',
-          'return -response * 0.5 + 4\nend\n\nlocal function calculate_curve_samples',
-        );
-        expect(swappedSource, isNot(eqSource));
+        final unavailableSource = 'local _nt_eqpa_curve_db = nil\n$eqSource';
 
         final origDoc = engine.evaluate(
           source: eqSource,
@@ -609,7 +608,7 @@ void main() {
           units: metadataUnits,
         );
         final swapDoc = engine.evaluate(
-          source: swappedSource,
+          source: unavailableSource,
           slot: slot,
           slotIndex: slot.algorithm.algorithmIndex,
           units: metadataUnits,
@@ -622,17 +621,16 @@ void main() {
             .whereType<AlgorithmControllerCanvas>()
             .first;
 
-        // Curve polyline samples MUST differ.
-        final origPolylines = origCanvas.shapes
-            .whereType<AlgorithmControllerPolyline>()
-            .map((p) => p.points)
-            .toList();
-        final swapPolylines = swapCanvas.shapes
-            .whereType<AlgorithmControllerPolyline>()
-            .map((p) => p.points)
-            .toList();
-        expect(origPolylines, isNotEmpty);
-        expect(swapPolylines, isNot(origPolylines));
+        expect(
+          origCanvas.shapes
+              .whereType<AlgorithmControllerPolyline>()
+              .single
+              .points,
+          hasLength(64),
+        );
+        expect(swapCanvas.shapes, isEmpty);
+        expect(swapCanvas.idleReadout, contains('EQ response unavailable'));
+        expect(swapCanvas.semanticsLabel, contains('EQ response unavailable'));
 
         // Targets, hit areas, axes, wheel, badges, and guards MUST stay identical.
         expect(swapCanvas.targets.length, origCanvas.targets.length);
@@ -700,7 +698,7 @@ void main() {
         }
 
         final origWrites = await runGesture(eqSource, 'orig');
-        final swapWrites = await runGesture(swappedSource, 'swap');
+        final swapWrites = await runGesture(unavailableSource, 'unavailable');
         expect(origWrites, isNotEmpty);
         expect(swapWrites, origWrites);
       },
@@ -4904,8 +4902,11 @@ void main() {
           expect(polylines.single.fill, 'plot_fill');
           expect(polylines.single.fillBaselineY, closeTo(0.5, 1e-9));
 
-          // Accessible description retains illustrative meaning & actual scales.
-          expect(canvas.semanticsLabel.toLowerCase(), contains('illustrative'));
+          // The accessible description includes the plot scales.
+          expect(
+            canvas.semanticsLabel,
+            contains('Calculated EQ response preview'),
+          );
           expect(canvas.semanticsLabel, contains('100 Hz, 1 kHz, and 10 kHz'));
           expect(canvas.semanticsLabel, contains('-12 dB to +12 dB'));
         }
@@ -7341,10 +7342,10 @@ void main() {
               bands: 4,
               overrides: {
                 '1:1:Enable': 1,
-                '1:1:Type': 6,
-                '1:1:Frequency': 5400,
-                '1:1:Gain': 40,
-                '1:1:Q': 48,
+                '1:1:Type': 4,
+                '1:1:Frequency': 10100,
+                '1:1:Gain': -75,
+                for (var band = 2; band <= 4; band++) '1:$band:Enable': 0,
                 if (channelCount > 1) ...{
                   '2:1:Enable': 1,
                   '2:1:Type': 6,
@@ -7408,6 +7409,20 @@ void main() {
               reason:
                   '$label: exactly one channel graph visible immediately without clicking',
             );
+            final graph = tester
+                .widget<InteractiveAlgorithmControllerCanvas>(
+                  find.byType(InteractiveAlgorithmControllerCanvas),
+                )
+                .node;
+            final trace = graph.shapes
+                .whereType<AlgorithmControllerPolyline>()
+                .single
+                .points;
+            expect(trace, hasLength(64));
+            expect(trace.first.x, closeTo(0.04, 1e-9));
+            expect(trace.last.x, closeTo(0.96, 1e-9));
+            expect(trace.first.y, closeTo(0.5 + 7.5 / 36, 0.001));
+            expect(trace.last.y, closeTo(0.5, 0.001));
             expect(
               find.byKey(
                 const ValueKey('algorithm-controller-canvas-selection-slider'),
@@ -8240,15 +8255,15 @@ void main() {
                 '$label: plot fill should match primary@12% over field ($expectedFillComposite, got $actualFill)',
           );
 
-          // 3) Composite trace stroke along curve near x=0.86.
+          // Sample the trace on the low-pass rolloff between the handles.
           final tracePixel = _closestColorInRect(
             snap,
             pxRect(
               Rect.fromLTRB(
-                surfaceLocal.left + surfaceLocal.width * 0.86 - 1,
-                surfaceLocal.top + surfaceLocal.height * 0.72,
-                surfaceLocal.left + surfaceLocal.width * 0.86 + 1,
-                surfaceLocal.top + surfaceLocal.height * 0.92,
+                surfaceLocal.left + surfaceLocal.width * 0.54 - 2,
+                surfaceLocal.top + surfaceLocal.height * 0.40,
+                surfaceLocal.left + surfaceLocal.width * 0.54 + 2,
+                surfaceLocal.top + surfaceLocal.height * 0.96,
               ),
             ),
             cs.primary,

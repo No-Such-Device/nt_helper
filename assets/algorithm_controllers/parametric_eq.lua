@@ -157,8 +157,7 @@ local function discover_bands(channel)
 end
 
 -- Shared plot axis projections (normalized frequency sweep -> plot X,
--- settings-derived dB -> plot Y). Independent of the replaceable illustrative
--- curve math evaluator below.
+-- settings-derived dB -> plot Y). Handles stay clamped to the plot.
 local function plot_x_for_position(position)
   return PLOT_X_MIN +
     math.max(0, math.min(1, position)) * (PLOT_X_MAX - PLOT_X_MIN)
@@ -166,6 +165,10 @@ end
 
 local function plot_y_for_db(db)
   return math.max(PLOT_Y_MIN, math.min(PLOT_Y_MAX, 0.5 - db / 36))
+end
+
+local function curve_y_for_db(db)
+  return 0.5 - db / 36
 end
 
 -- Display-model inverse mapping from anchor Hz into the Frequency parameter's
@@ -224,61 +227,50 @@ local function channel_gain_tick_bounds(bands)
   return math.max(-unclamped_limit, min_db), math.min(unclamped_limit, max_db)
 end
 
--- Illustrative curve calculation (kept isolated and unmodified mathematically
--- from handle placement, hit-testing, gestures, and parameter writes).
-local function response_for_band(band, position)
-  if band.enabled.value == 0 then return 0 end
-
-  local filter_type = band.filter_type.value
-  local centre = normalized_value(band.frequency)
-  local q_amount = normalized_value(band.q)
-  local gain = engineering_value(band.gain)
-  local width = 0.18 - q_amount * 0.14
-  local distance = position - centre
-  local gaussian = math.exp(-0.5 * (distance / width) ^ 2)
-
-  if filter_type == 0 then
-    return -9 / (1 + math.exp(-(position - centre) / width))
-  elseif filter_type == 1 then
-    return -9 / (1 + math.exp((position - centre) / width))
-  elseif filter_type == 2 then
-    return -16 / (1 + math.exp(-(position - centre) / width)) +
-      q_amount * 4 * gaussian
-  elseif filter_type == 3 then
-    return -16 / (1 + math.exp((position - centre) / width)) +
-      q_amount * 4 * gaussian
-  elseif filter_type == 4 then
-    return gain / (1 + math.exp((position - centre) / width))
-  elseif filter_type == 5 then
-    return gain / (1 + math.exp(-(position - centre) / width))
-  end
-  return gain * gaussian
-end
-
-local function total_response(bands, position)
-  local response = 0
-  for _, band in ipairs(bands) do
-    response = response + response_for_band(band, position)
-  end
-  return response
-end
-
+-- Composite EQ curve calculation (kept isolated from handle placement,
+-- hit-testing, gestures, and parameter writes). Delegates float32 biquad
+-- evaluation to the narrowly scoped bundled-EQ Dart helper at the explicit
+-- 48 kHz internal reference rate over the 64-point log sweep.
 local function calculate_curve_samples(bands)
+  if _nt_eqpa_curve_db == nil then return nil end
+
+  local descriptors = {}
+  for _, band in ipairs(bands) do
+    local enabled = band.enabled.value ~= 0
+    local descriptor = {
+      enabled = enabled,
+      filter_type = band.filter_type.value,
+      frequency_raw = band.frequency.value,
+      frequency_min = band.frequency.minimum,
+      frequency_max = band.frequency.maximum,
+      q_raw = band.q.value,
+      q_min = band.q.minimum,
+      q_max = band.q.maximum,
+      gain_db = engineering_value(band.gain)
+    }
+    table.insert(descriptors, descriptor)
+  end
+
+  local curve_db = _nt_eqpa_curve_db(descriptors)
+  if curve_db == nil or #curve_db < 2 then return nil end
+
   local samples = {}
-  for sample = 0, 56 do
-    local position = sample / 56
+  local last_index = #curve_db - 1
+  for index = 1, #curve_db do
+    local position = (index - 1) / last_index
     table.insert(samples, {
       x = plot_x_for_position(position),
-      y = plot_y_for_db(total_response(bands, position))
+      y = curve_y_for_db(curve_db[index])
     })
   end
   return samples
 end
 
-local function response_shapes(bands)
+local function response_shapes(samples)
+  if samples == nil then return {} end
   return {
     ui.polyline {
-      points = calculate_curve_samples(bands),
+      points = samples,
       stroke = "plot_trace",
       stroke_width = 2.2,
       fill = "plot_fill",
@@ -442,22 +434,21 @@ local function band_targets(channel, bands)
   return targets
 end
 
-local function idle_readout_text(channel, bands)
+local function idle_readout_text(channel, bands, samples)
   local enabled_count = 0
   for _, band in ipairs(bands) do
     if band.enabled.value ~= 0 then
       enabled_count = enabled_count + 1
     end
   end
+  local status = samples == nil and " · EQ response unavailable" or ""
   if enabled_count == 0 then
-    return "Channel " .. channel ..
-      " · All bands disabled · Illustrative preview"
+    return "Channel " .. channel .. " · All bands disabled" .. status
   end
-  return "Channel " .. channel ..
-    " · Select or drag a numbered band · Illustrative preview"
+  return "Channel " .. channel .. " · Select or drag a numbered band" .. status
 end
 
-local function response_description(channel, bands)
+local function response_description(channel, bands, samples)
   local descriptions = {}
   for _, band in ipairs(bands) do
     if band.enabled.value ~= 0 then
@@ -480,15 +471,17 @@ local function response_description(channel, bands)
     "vertical scale spans " .. format_signed_db_label(min_db) .. " to " ..
     format_signed_db_label(max_db) .. " around 0 dB."
 
-  if #descriptions == 0 then
-    return "Illustrative flat EQ preview for channel " .. channel ..
-      " because every band is disabled. " .. scale_summary ..
-      " This is not a measured response."
+  if samples == nil then
+    return "EQ response unavailable for channel " .. channel .. ". " ..
+      scale_summary .. " Numbered handles show individual band settings."
   end
-  return "Illustrative combined EQ preview for channel " .. channel .. ": " ..
+  if #descriptions == 0 then
+    return "Flat EQ response preview for channel " .. channel ..
+      " because every band is disabled. " .. scale_summary
+  end
+  return "Calculated EQ response preview for channel " .. channel .. ": " ..
     table.concat(descriptions, "; ") .. ". " .. scale_summary ..
-    " Numbered handles show individual band settings. " ..
-    "This is a stylized curve, not a measured response."
+    " Numbered handles show individual band settings."
 end
 
 local channel_sections = {}
@@ -540,9 +533,10 @@ for _, channel in ipairs(nt.channels()) do
       }
     end
 
+    local samples = calculate_curve_samples(bands)
     local children = {
       ui.canvas {
-        semantics_label = response_description(channel, bands),
+        semantics_label = response_description(channel, bands, samples),
         aspect_ratio = 3.0,
         drag_threshold = 4,
         cycle_overlapping_selection = true,
@@ -550,7 +544,7 @@ for _, channel in ipairs(nt.channels()) do
         preserve_grab_offset = true,
         show_readout = true,
         readout_top_spacing = 16,
-        idle_readout = idle_readout_text(channel, bands),
+        idle_readout = idle_readout_text(channel, bands, samples),
         choice_rail = FILTER_TYPE_RAIL,
         selection_slider = {
           label = "Q",
@@ -559,7 +553,7 @@ for _, channel in ipairs(nt.channels()) do
         },
         plot_frame = plot_frame_for_channel(bands),
         plot_toggles = plot_toggles,
-        shapes = response_shapes(bands),
+        shapes = response_shapes(samples),
         targets = band_targets(channel, bands)
       },
       ui.slider {
