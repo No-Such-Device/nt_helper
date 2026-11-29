@@ -43,6 +43,7 @@ function ui.spacer(props) return element("spacer", props) end
 function ui.canvas(props) return element("canvas", props) end
 function ui.xy_pad(props) return element("xy_pad", props) end
 function ui.note_mask(props) return element("note_mask", props) end
+function ui.mixer_strip(props) return element("mixer_strip", props) end
 function ui.circle(props) return element("circle", props) end
 function ui.line(props) return element("line", props) end
 function ui.rect(props) return element("rect", props) end
@@ -249,6 +250,16 @@ end
         [xParameterNumber, yParameterNumber],
       AlgorithmControllerNoteMask(:final notes) => [
         for (final note in notes) note.parameterNumber,
+      ],
+      AlgorithmControllerMixerStrip(:final channels) => [
+        for (final channel in channels) ...[
+          ?channel.nameParameterNumber,
+          ?channel.gainParameterNumber,
+          ?channel.panParameterNumber,
+          ?channel.muteParameterNumber,
+          ?channel.soloParameterNumber,
+          for (final send in channel.sends) ?send.parameterNumber,
+        ],
       ],
       AlgorithmControllerCanvas(:final targets) => [
         for (final target in targets) ...[
@@ -467,6 +478,7 @@ final class _AlgorithmControllerDocumentParser {
         enabled: _optionalBoolean(node['enabled'], '$path.enabled') ?? true,
       ),
       'note_mask' => _noteMask(node, path),
+      'mixer_strip' => _mixerStrip(node, path),
       _ => throw LuaAlgorithmControllerException(
         '$path has unknown UI node type "$type"',
       ),
@@ -555,6 +567,146 @@ final class _AlgorithmControllerDocumentParser {
       layout: layout,
       notes: List.unmodifiable(notes),
       enabled: _optionalBoolean(node['enabled'], '$path.enabled') ?? true,
+    );
+  }
+
+  AlgorithmControllerMixerStrip _mixerStrip(
+    Map<Object, Object?> node,
+    String path,
+  ) {
+    final variantName = _string(node['variant'], '$path.variant');
+    final variant = switch (variantName) {
+      'mono' => AlgorithmControllerMixerVariant.mono,
+      'stereo' => AlgorithmControllerMixerVariant.stereo,
+      _ => throw LuaAlgorithmControllerException(
+        '$path.variant must be "mono" or "stereo"',
+      ),
+    };
+    final semanticsLabel = _nonEmptyString(
+      node['semantics_label'],
+      '$path.semantics_label',
+    );
+    final rawSendLabels = node['send_labels'] == null
+        ? const <Object?>[]
+        : _list(node['send_labels'], '$path.send_labels');
+    if (rawSendLabels.length > 8) {
+      throw LuaAlgorithmControllerException(
+        '$path.send_labels must contain at most 8 sends',
+      );
+    }
+    final sendLabels = <String>[
+      for (var index = 0; index < rawSendLabels.length; index++)
+        _nonEmptyString(rawSendLabels[index], '$path.send_labels[$index]'),
+    ];
+
+    final rawChannels = _list(node['channels'], '$path.channels');
+    if (rawChannels.length > 32) {
+      throw LuaAlgorithmControllerException(
+        '$path.channels must contain at most 32 channels',
+      );
+    }
+    final seenChannelNumbers = <int>{};
+    final channels = <AlgorithmControllerMixerChannel>[];
+    for (var index = 0; index < rawChannels.length; index++) {
+      final channelPath = '$path.channels[$index]';
+      final channel = _map(rawChannels[index], channelPath);
+      final channelNumber = _integer(channel['number'], '$channelPath.number');
+      if (channelNumber < 1) {
+        throw LuaAlgorithmControllerException(
+          '$channelPath.number must be at least 1',
+        );
+      }
+      if (!seenChannelNumbers.add(channelNumber)) {
+        throw LuaAlgorithmControllerException(
+          '$channelPath.number duplicates channel $channelNumber',
+        );
+      }
+      final code = _nonEmptyString(channel['code'], '$channelPath.code');
+      final name = _nonEmptyString(channel['name'], '$channelPath.name');
+      final nameParameter = _optionalInteger(
+        channel['name_parameter'],
+        '$channelPath.name_parameter',
+      );
+      final gainParameter = _optionalInteger(
+        channel['gain_parameter'],
+        '$channelPath.gain_parameter',
+      );
+      final panParameter = _optionalInteger(
+        channel['pan_parameter'],
+        '$channelPath.pan_parameter',
+      );
+      if (variant == AlgorithmControllerMixerVariant.mono &&
+          panParameter != null) {
+        throw LuaAlgorithmControllerException(
+          '$channelPath.pan_parameter is not allowed for mono mixer strips',
+        );
+      }
+      final muteParameter = _optionalInteger(
+        channel['mute_parameter'],
+        '$channelPath.mute_parameter',
+      );
+      final soloParameter = _optionalInteger(
+        channel['solo_parameter'],
+        '$channelPath.solo_parameter',
+      );
+
+      final rawSends = channel['sends'] == null
+          ? const <Object?>[]
+          : _list(channel['sends'], '$channelPath.sends');
+      if (rawSends.length > 8) {
+        throw LuaAlgorithmControllerException(
+          '$channelPath.sends must contain at most 8 sends',
+        );
+      }
+      final seenSendNumbers = <int>{};
+      final sends = <AlgorithmControllerMixerSend>[];
+      for (var sendIndex = 0; sendIndex < rawSends.length; sendIndex++) {
+        final sendPath = '$channelPath.sends[$sendIndex]';
+        final send = _map(rawSends[sendIndex], sendPath);
+        final sendNumber = _integer(send['number'], '$sendPath.number');
+        if (sendNumber < 1) {
+          throw LuaAlgorithmControllerException(
+            '$sendPath.number must be at least 1',
+          );
+        }
+        if (!seenSendNumbers.add(sendNumber)) {
+          throw LuaAlgorithmControllerException(
+            '$sendPath.number duplicates send $sendNumber',
+          );
+        }
+        sends.add(
+          AlgorithmControllerMixerSend(
+            sendNumber: sendNumber,
+            label: _nonEmptyString(send['label'], '$sendPath.label'),
+            parameterNumber: _optionalInteger(
+              send['parameter'],
+              '$sendPath.parameter',
+            ),
+          ),
+        );
+      }
+
+      channels.add(
+        AlgorithmControllerMixerChannel(
+          channelNumber: channelNumber,
+          code: code,
+          name: name,
+          nameParameterNumber: nameParameter,
+          gainParameterNumber: gainParameter,
+          panParameterNumber: panParameter,
+          muteParameterNumber: muteParameter,
+          soloParameterNumber: soloParameter,
+          sends: List.unmodifiable(sends),
+        ),
+      );
+    }
+
+    return AlgorithmControllerMixerStrip(
+      semanticsLabel: semanticsLabel,
+      variant: variant,
+      channels: List.unmodifiable(channels),
+      sendLabels: List.unmodifiable(sendLabels),
+      caption: _optionalString(node['caption'], '$path.caption'),
     );
   }
 

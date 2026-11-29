@@ -221,6 +221,7 @@ List<AlgorithmControllerNode> _flatten(AlgorithmControllerNode root) {
       case AlgorithmControllerCanvas():
       case AlgorithmControllerXYPad():
       case AlgorithmControllerNoteMask():
+      case AlgorithmControllerMixerStrip():
         break;
     }
   }
@@ -243,6 +244,15 @@ void _expectNoControllerBypass(List<AlgorithmControllerNode> nodes) {
         [xParameterNumber, yParameterNumber],
       AlgorithmControllerNoteMask(:final notes) => [
         for (final note in notes) note.parameterNumber,
+      ],
+      AlgorithmControllerMixerStrip(:final channels) => [
+        for (final channel in channels) ...[
+          ?channel.gainParameterNumber,
+          ?channel.panParameterNumber,
+          ?channel.muteParameterNumber,
+          ?channel.soloParameterNumber,
+          for (final send in channel.sends) ?send.parameterNumber,
+        ],
       ],
       _ => const <int>[],
     };

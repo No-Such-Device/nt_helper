@@ -11,6 +11,7 @@ import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/domain/parameter_number_lookup.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_input.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_section_controller.dart';
+import 'package:nt_helper/ui/widgets/algorithm_controller/mixer_top_strip_view.dart';
 import 'package:nt_helper/ui/widgets/parameter_numeric_editing.dart';
 import 'package:nt_helper/util/ui_helpers.dart';
 
@@ -282,6 +283,7 @@ class _AlgorithmControllerDocumentViewState
       case AlgorithmControllerCanvas():
       case AlgorithmControllerXYPad():
       case AlgorithmControllerNoteMask():
+      case AlgorithmControllerMixerStrip():
         break;
     }
   }
@@ -383,6 +385,24 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
       AlgorithmControllerCanvas node => _buildCanvas(context, node, path: path),
       AlgorithmControllerXYPad node => _buildXYPad(context, node),
       AlgorithmControllerNoteMask node => _buildNoteMask(context, node),
+      AlgorithmControllerMixerStrip node => MixerTopStripView(
+        key: ValueKey('algorithm-controller-mixer-strip:$path'),
+        node: node,
+        slot: slot,
+        slotIndex: slotIndex,
+        units: units,
+        documentGeneration: documentGeneration,
+        onWriteParameter: (parameterNumber, value, {required changing}) =>
+            _writeParameter(
+              context,
+              parameterNumber,
+              value,
+              changing: changing,
+            ),
+        onWriteParameterString: (parameterNumber, value) =>
+            _writeParameterStringFuture(context, parameterNumber, value),
+        onCanvasInteraction: onCanvasInteraction,
+      ),
     };
   }
 
@@ -1131,6 +1151,20 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
       parameterNumber: parameterNumber,
       value: value.clamp(binding.minimum, binding.maximum),
       userIsChangingTheValue: changing,
+    );
+  }
+
+  Future<void> _writeParameterStringFuture(
+    BuildContext context,
+    int parameterNumber,
+    String value,
+  ) async {
+    final info = slot.parameters.byParameterNumber(parameterNumber);
+    if (info == null || info.ioFlags != 0) return;
+    await context.read<DistingCubit>().updateParameterString(
+      algorithmIndex: slotIndex,
+      parameterNumber: parameterNumber,
+      value: value,
     );
   }
 

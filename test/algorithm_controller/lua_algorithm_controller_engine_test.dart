@@ -943,6 +943,182 @@ return {
       }
     });
   });
+
+  group('mixer strip node validation', () {
+    test('parses valid mono and stereo mixer_strip descriptors', () {
+      const source = r'''
+return {
+  version = 1,
+  title = "Stereo Mixer",
+  root = ui.mixer_strip {
+    variant = "stereo",
+    semantics_label = "Configured stereo mixer controls",
+    send_labels = { "Send 1", "Send 2" },
+    caption = "Configured channel levels",
+    channels = {
+      {
+        number = 1,
+        code = "CH 01",
+        name = "Kick",
+        name_parameter = 5,
+        gain_parameter = 2,
+        pan_parameter = 3,
+        mute_parameter = 1,
+        solo_parameter = 4,
+        sends = {
+          { number = 1, label = "Send 1", parameter = 2 },
+          { number = 2, label = "Send 2" }
+        }
+      }
+    }
+  }
+}
+''';
+      final document = engine.evaluate(
+        source: source,
+        slot: _euclideanSlot(),
+        slotIndex: 2,
+        units: const [],
+      );
+
+      final strip = document.root as AlgorithmControllerMixerStrip;
+      expect(strip.variant, AlgorithmControllerMixerVariant.stereo);
+      expect(strip.semanticsLabel, 'Configured stereo mixer controls');
+      expect(strip.sendLabels, ['Send 1', 'Send 2']);
+      expect(strip.caption, 'Configured channel levels');
+      expect(strip.channels, hasLength(1));
+      final channel = strip.channels.single;
+      expect(channel.channelNumber, 1);
+      expect(channel.code, 'CH 01');
+      expect(channel.name, 'Kick');
+      expect(channel.nameParameterNumber, 5);
+      expect(channel.gainParameterNumber, 2);
+      expect(channel.panParameterNumber, 3);
+      expect(channel.muteParameterNumber, 1);
+      expect(channel.soloParameterNumber, 4);
+      expect(channel.sends, hasLength(2));
+      expect(channel.sends[0].parameterNumber, 2);
+      expect(channel.sends[1].parameterNumber, isNull);
+    });
+
+    test('rejects invalid mixer_strip descriptors including mono pan', () {
+      final invalidCases = <({String name, String body, String error})>[
+        (
+          name: 'invalid variant',
+          body: 'variant = "quad", semantics_label = "x", channels = {}',
+          error: 'variant must be "mono" or "stereo"',
+        ),
+        (
+          name: 'mono pan parameter forbidden',
+          body:
+              'variant = "mono", semantics_label = "x", '
+              'channels = { { number = 1, code = "CH 01", name = "Ch 1", pan_parameter = 3 } }',
+          error: 'pan_parameter is not allowed for mono mixer strips',
+        ),
+        (
+          name: 'duplicate channel numbers',
+          body:
+              'variant = "mono", semantics_label = "x", '
+              'channels = { '
+              '{ number = 1, code = "CH 01", name = "A" }, '
+              '{ number = 1, code = "CH 01", name = "B" } '
+              '}',
+          error: 'duplicates channel 1',
+        ),
+        (
+          name: 'duplicate send numbers',
+          body:
+              'variant = "mono", semantics_label = "x", '
+              'channels = { { number = 1, code = "CH 01", name = "A", '
+              'sends = { { number = 1, label = "Send 1" }, { number = 1, label = "Send 1" } } } }',
+          error: 'duplicates send 1',
+        ),
+        (
+          name: 'non-integer name_parameter',
+          body:
+              'variant = "mono", semantics_label = "x", '
+              'channels = { { number = 1, code = "CH 01", name = "A", name_parameter = "bad" } }',
+          error: 'name_parameter must be an integer',
+        ),
+      ];
+
+      for (final testCase in invalidCases) {
+        final source =
+            '''
+return {
+  version = 1,
+  title = "Invalid mixer",
+  root = ui.mixer_strip {
+    ${testCase.body}
+  }
+}
+''';
+        expect(
+          () => engine.evaluate(
+            source: source,
+            slot: _euclideanSlot(),
+            slotIndex: 2,
+            units: const [],
+          ),
+          throwsA(
+            isA<LuaAlgorithmControllerException>().having(
+              (error) => error.message,
+              'message',
+              contains(testCase.error),
+            ),
+          ),
+          reason: testCase.name,
+        );
+      }
+    });
+
+    test('rejects mixer_strip controls bound to I/O parameters', () {
+      for (final binding in [
+        'name_parameter = 2',
+        'gain_parameter = 2',
+        'pan_parameter = 2',
+        'mute_parameter = 2',
+        'solo_parameter = 2',
+        'sends = { { number = 1, label = "Send 1", parameter = 2 } }',
+      ]) {
+        final source =
+            '''
+return {
+  version = 1,
+  title = "I/O mixer",
+  root = ui.mixer_strip {
+    variant = "stereo",
+    semantics_label = "Forbidden",
+    channels = {
+      {
+        number = 1,
+        code = "CH 01",
+        name = "Ch 1",
+        $binding
+      }
+    }
+  }
+}
+''';
+        expect(
+          () => engine.evaluate(
+            source: source,
+            slot: _slotWithIoParameter(),
+            slotIndex: 2,
+            units: const [],
+          ),
+          throwsA(
+            isA<LuaAlgorithmControllerException>().having(
+              (error) => error.message,
+              'message',
+              contains('cannot bind I/O parameter 2 (1:Steps)'),
+            ),
+          ),
+          reason: binding,
+        );
+      }
+    });
+  });
 }
 
 Slot _euclideanSlot({int steps = 16, int channelCount = 1}) {

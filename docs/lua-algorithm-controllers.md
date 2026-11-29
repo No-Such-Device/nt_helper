@@ -134,6 +134,7 @@ Controls:
 - `ui.xy_pad { label, x_parameter, y_parameter, x_label, y_label,
   aspect_ratio, invert_y, enabled }`
 - `ui.note_mask { label, layout, notes, enabled }`
+- `ui.mixer_strip { variant, semantics_label, send_labels, channels, caption }`
 
 Buttons currently support these declarative actions:
 

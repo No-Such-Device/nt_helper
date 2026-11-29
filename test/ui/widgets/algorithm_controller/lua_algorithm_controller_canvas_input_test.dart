@@ -1400,17 +1400,12 @@ return {
     );
 
     testWidgets(
-      'bundled mix1, mix2, eqpa, and visual-only fbnk render as paint-only canvases with scroll pass-through',
+      'bundled eqpa and visual-only fbnk render as paint-only canvases with scroll pass-through',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(1000, 500));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         const cases = [
-          (guid: 'mix1', asset: 'assets/algorithm_controllers/mixer_mono.lua'),
-          (
-            guid: 'mix2',
-            asset: 'assets/algorithm_controllers/mixer_stereo.lua',
-          ),
           (
             guid: 'eqpa',
             asset: 'assets/algorithm_controllers/parametric_eq.lua',

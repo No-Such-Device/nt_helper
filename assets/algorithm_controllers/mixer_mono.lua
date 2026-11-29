@@ -20,117 +20,405 @@ local function display_value(parameter)
   return text
 end
 
-local channels = {}
-for _, channel in ipairs(nt.channels()) do
-  if nt.channel_parameter(channel, "Gain") ~= nil and
-      nt.channel_parameter(channel, "Mute") ~= nil and
-      nt.channel_parameter(channel, "Solo") ~= nil then
-    table.insert(channels, channel)
+local function non_io(parameter)
+  if parameter == nil then return nil end
+  if parameter.io_flags ~= nil and parameter.io_flags ~= 0 then return nil end
+  return parameter
+end
+
+local function is_space_byte(b)
+  return b == 32 or b == 9 or b == 10 or b == 13
+end
+
+local function trim(text)
+  if type(text) ~= "string" then return "" end
+  local len = string.len(text)
+  local start_idx = 1
+  while start_idx <= len and is_space_byte(string.byte(text, start_idx)) do
+    start_idx = start_idx + 1
+  end
+  local end_idx = len
+  while end_idx >= start_idx and is_space_byte(string.byte(text, end_idx)) do
+    end_idx = end_idx - 1
+  end
+  if start_idx > end_idx then return "" end
+  return string.sub(text, start_idx, end_idx)
+end
+
+local function parse_positive_int(digits, max_value)
+  if type(digits) ~= "string" then return nil end
+  local len = string.len(digits)
+  if len == 0 then return nil end
+  local first = string.byte(digits, 1)
+  if first < 49 or first > 57 then return nil end
+  local value = first - 48
+  for i = 2, len do
+    local b = string.byte(digits, i)
+    if b < 48 or b > 57 then return nil end
+    value = value * 10 + (b - 48)
+    if value > max_value then return nil end
+  end
+  if value < 1 or value > max_value then return nil end
+  return value
+end
+
+local function parse_channel_page_number(page_name)
+  if type(page_name) ~= "string" then return nil end
+  local trimmed = trim(page_name)
+  if string.len(trimmed) < 9 then return nil end
+  if string.lower(string.sub(trimmed, 1, 8)) ~= "channel " then
+    return nil
+  end
+  return parse_positive_int(string.sub(trimmed, 9), 32)
+end
+
+-- Classify a parameter's role within an authoritative Channel N page using the
+-- verified firmware suffix after the final colon separator(s), independent of
+-- the channel's alias prefix (including colons, spaces, or punctuation).
+local function classify_page_role(param_name)
+  if type(param_name) ~= "string" or param_name == "" then
+    return nil, nil
+  end
+  local last_colon = nil
+  local second_last_colon = nil
+  local pos = 1
+  while true do
+    local found = string.find(param_name, ":", pos, true)
+    if found == nil then break end
+    second_last_colon = last_colon
+    last_colon = found
+    pos = found + 1
+  end
+  if last_colon == nil or last_colon <= 1 then
+    return nil, nil
+  end
+  local tail = string.lower(trim(string.sub(param_name, last_colon + 1)))
+  if tail == "gain" then return "gain", nil end
+  if tail == "mute" then return "mute", nil end
+  if tail == "solo" then return "solo", nil end
+  if tail == "name" then return "name", nil end
+  if tail == "send gain" then
+    if second_last_colon == nil or second_last_colon <= 1 then
+      return nil, nil
+    end
+    local send_digits = trim(
+      string.sub(param_name, second_last_colon + 1, last_colon - 1)
+    )
+    local send_num = parse_positive_int(send_digits, 6)
+    if send_num ~= nil then
+      return "send_gain", send_num
+    end
+  end
+  return nil, nil
+end
+
+-- Strict canonical numeric role classifier used only when pages are absent.
+-- Never guesses custom labels or colon-bearing prefixes.
+local function classify_pageless_canonical_role(param_name)
+  if type(param_name) ~= "string" or param_name == "" then
+    return nil, nil, nil
+  end
+  local first_colon = string.find(param_name, ":", 1, true)
+  if first_colon == nil or first_colon <= 1 then
+    return nil, nil, nil
+  end
+  local channel = parse_positive_int(string.sub(param_name, 1, first_colon - 1), 32)
+  if channel == nil then
+    return nil, nil, nil
+  end
+  local rest = string.sub(param_name, first_colon + 1)
+  local lowered = string.lower(trim(rest))
+  if lowered == "gain" then return channel, "gain", nil end
+  if lowered == "mute" then return channel, "mute", nil end
+  if lowered == "solo" then return channel, "solo", nil end
+  if lowered == "name" then return channel, "name", nil end
+  local second_colon = string.find(rest, ":", 1, true)
+  if second_colon ~= nil and second_colon > 1 then
+    local send_digits = trim(string.sub(rest, 1, second_colon - 1))
+    local send_tail = string.lower(trim(string.sub(rest, second_colon + 1)))
+    if send_tail == "send gain" then
+      local send_num = parse_positive_int(send_digits, 6)
+      if send_num ~= nil then
+        return channel, "send_gain", send_num
+      end
+    end
+  end
+  return nil, nil, nil
+end
+
+local function new_role_bucket()
+  return {
+    roles = { sends = {} },
+    ambiguous = { sends = {} }
+  }
+end
+
+local function record_role(bucket, role, send_num, param)
+  local is_bindable = non_io(param) ~= nil
+  if role == "send_gain" then
+    if bucket.ambiguous.sends[send_num] then return end
+    if bucket.roles.sends[send_num] ~= nil then
+      bucket.roles.sends[send_num] = nil
+      bucket.ambiguous.sends[send_num] = true
+    elseif is_bindable then
+      bucket.roles.sends[send_num] = param
+    else
+      bucket.ambiguous.sends[send_num] = true
+    end
+  else
+    if bucket.ambiguous[role] then return end
+    if bucket.roles[role] ~= nil then
+      bucket.roles[role] = nil
+      bucket.ambiguous[role] = true
+    elseif is_bindable then
+      bucket.roles[role] = param
+    else
+      bucket.ambiguous[role] = true
+    end
   end
 end
 
--- Infer configured sends from their behavioral parameter. Do not inspect or
+local function bucket_has_controls(roles)
+  if roles.gain ~= nil or roles.mute ~= nil or roles.solo ~= nil then
+    return true
+  end
+  for send = 1, 6 do
+    if roles.sends[send] ~= nil then return true end
+  end
+  return false
+end
+
+-- Index parameters by actual hardware parameter number (never list offset),
+-- rejecting duplicated parameter numbers as ambiguous.
+local params_by_number = {}
+local duplicate_param_numbers = {}
+if type(algorithm.parameters) == "table" then
+  for _, parameter in ipairs(algorithm.parameters) do
+    if type(parameter) == "table" and type(parameter.number) == "number" then
+      local num = parameter.number
+      if duplicate_param_numbers[num] then
+        params_by_number[num] = nil
+      elseif params_by_number[num] ~= nil then
+        params_by_number[num] = nil
+        duplicate_param_numbers[num] = true
+      else
+        params_by_number[num] = parameter
+      end
+    end
+  end
+end
+
+local channels = {}
+local channel_roles = {}
+local has_pages = type(algorithm.pages) == "table" and #algorithm.pages > 0
+
+if has_pages then
+  local channel_pages = {}
+  local ambiguous_channel_pages = {}
+  local param_channel_page_count = {}
+
+  for _, page in ipairs(algorithm.pages) do
+    if type(page) == "table" then
+      local ch = parse_channel_page_number(page.name)
+      if ch ~= nil then
+        if channel_pages[ch] ~= nil or ambiguous_channel_pages[ch] then
+          channel_pages[ch] = nil
+          ambiguous_channel_pages[ch] = true
+        else
+          channel_pages[ch] = page
+        end
+        if type(page.parameters) == "table" then
+          local seen_in_page = {}
+          for _, param_num in ipairs(page.parameters) do
+            if type(param_num) == "number" and not seen_in_page[param_num] then
+              seen_in_page[param_num] = true
+              param_channel_page_count[param_num] =
+                (param_channel_page_count[param_num] or 0) + 1
+            end
+          end
+        end
+      end
+    end
+  end
+
+  local candidate_channels = {}
+  for ch, _ in pairs(channel_pages) do
+    table.insert(candidate_channels, ch)
+  end
+  table.sort(candidate_channels)
+
+  for _, ch in ipairs(candidate_channels) do
+    local page = channel_pages[ch]
+    local bucket = new_role_bucket()
+    if type(page.parameters) == "table" then
+      local seen_in_page = {}
+      for _, param_num in ipairs(page.parameters) do
+        if type(param_num) == "number" and
+            not seen_in_page[param_num] and
+            param_channel_page_count[param_num] == 1 then
+          seen_in_page[param_num] = true
+          local param = params_by_number[param_num]
+          if param ~= nil then
+            local role, send_num = classify_page_role(param.name)
+            if role ~= nil then
+              record_role(bucket, role, send_num, param)
+            end
+          end
+        end
+      end
+    end
+    if bucket_has_controls(bucket.roles) then
+      table.insert(channels, ch)
+      channel_roles[ch] = bucket.roles
+    end
+  end
+else
+  local buckets = {}
+  if type(algorithm.parameters) == "table" then
+    for _, parameter in ipairs(algorithm.parameters) do
+      if type(parameter) == "table" and
+          type(parameter.number) == "number" and
+          params_by_number[parameter.number] == parameter then
+        local ch, role, send_num =
+          classify_pageless_canonical_role(parameter.name)
+        if ch ~= nil and role ~= nil then
+          local bucket = buckets[ch]
+          if bucket == nil then
+            bucket = new_role_bucket()
+            buckets[ch] = bucket
+          end
+          record_role(bucket, role, send_num, parameter)
+        end
+      end
+    end
+  end
+
+  local candidate_channels = {}
+  for ch, _ in pairs(buckets) do
+    table.insert(candidate_channels, ch)
+  end
+  table.sort(candidate_channels)
+
+  for _, ch in ipairs(candidate_channels) do
+    local roles = buckets[ch].roles
+    if bucket_has_controls(roles) then
+      table.insert(channels, ch)
+      channel_roles[ch] = roles
+    end
+  end
+end
+
+-- Configured sends for the top strip are discovered strictly from per-channel
+-- Send gain descriptors so zero-send and mixed slots never invent controls.
+local strip_sends = {}
+local strip_send_labels = {}
+for send = 1, 6 do
+  local present = false
+  for _, channel in ipairs(channels) do
+    if channel_roles[channel].sends[send] ~= nil then
+      present = true
+      break
+    end
+  end
+  if present then
+    table.insert(strip_sends, send)
+    table.insert(strip_send_labels, "Send " .. send)
+  end
+end
+
+-- Infer Aux setup sends from their behavioral parameter. Do not inspect or
 -- expose the send destination, which belongs to routing.
 local sends = {}
-for send = 1, 4 do
-  if nt.parameter(send .. ":Pre/post") ~= nil then
+for send = 1, 6 do
+  if non_io(nt.parameter(send .. ":Pre/post")) ~= nil then
     table.insert(sends, send)
   end
 end
 
-local function mixer_shapes()
-  local shapes = {
-    ui.rect {
-      x = 0,
-      y = 0.04,
-      width = 1,
-      height = 0.92,
-      radius = 0.08,
-      fill = "surface_container_highest"
-    },
-    ui.line {
-      x1 = 0.04,
-      y1 = 0.86,
-      x2 = 0.96,
-      y2 = 0.86,
-      stroke = "outline"
-    }
-  }
+local function channel_display_name(channel)
+  local roles = channel_roles[channel]
+  local name = roles ~= nil and roles.name or nil
+  if name ~= nil and name.display_value ~= nil and name.display_value ~= "" then
+    return name.display_value
+  end
+  return "Channel " .. channel
+end
 
-  local count = #channels
-  for index, channel in ipairs(channels) do
-    local gain = nt.channel_parameter(channel, "Gain")
-    local mute = nt.channel_parameter(channel, "Mute")
-    local solo = nt.channel_parameter(channel, "Solo")
-    local x = 0.05 + ((index - 0.5) / count) * 0.9
-    local cell_width = 0.82 / count
-    local gain_range = math.max(1, gain.maximum - gain.minimum)
-    local level = math.max(
-      0,
-      math.min(1, (gain.value - gain.minimum) / gain_range)
-    )
-    local top = 0.86 - level * 0.68
-    local muted = mute ~= nil and mute.value ~= 0
-    local soloed = solo ~= nil and solo.value ~= 0
-    local color = muted and "outline" or (soloed and "tertiary" or "primary")
-
-    table.insert(shapes, ui.line {
-      x1 = x,
-      y1 = 0.14,
-      x2 = x,
-      y2 = 0.86,
-      stroke = "outline"
-    })
-    table.insert(shapes, ui.rect {
-      x = x - math.min(0.027, cell_width * 0.3),
-      y = top,
-      width = math.min(0.054, cell_width * 0.6),
-      height = 0.86 - top,
-      radius = 0.01,
-      fill = color
+local function mixer_strip_channels()
+  local items = {}
+  for _, channel in ipairs(channels) do
+    local roles = channel_roles[channel]
+    local gain = roles.gain
+    local mute = roles.mute
+    local solo = roles.solo
+    local name_param = roles.name
+    local channel_sends = {}
+    for _, send in ipairs(strip_sends) do
+      local send_gain = roles.sends[send]
+      table.insert(channel_sends, {
+        number = send,
+        label = "Send " .. send,
+        parameter = send_gain ~= nil and send_gain.number or nil
+      })
+    end
+    table.insert(items, {
+      number = channel,
+      code = string.format("CH %02d", channel),
+      name = channel_display_name(channel),
+      name_parameter = name_param ~= nil and name_param.number or nil,
+      gain_parameter = gain ~= nil and gain.number or nil,
+      mute_parameter = mute ~= nil and mute.number or nil,
+      solo_parameter = solo ~= nil and solo.number or nil,
+      sends = channel_sends
     })
   end
-  return shapes
+  return items
 end
 
 local function mixer_semantics()
   local descriptions = {}
   for _, channel in ipairs(channels) do
-    local gain = nt.channel_parameter(channel, "Gain")
-    local mute = nt.channel_parameter(channel, "Mute")
-    local solo = nt.channel_parameter(channel, "Solo")
-    local state = ""
-    if mute ~= nil and mute.value ~= 0 then state = ", muted" end
-    if solo ~= nil and solo.value ~= 0 then state = state .. ", soloed" end
+    local roles = channel_roles[channel]
+    local gain = roles.gain
+    local mute = roles.mute
+    local solo = roles.solo
+    local parts = {}
+    if gain ~= nil then
+      table.insert(parts, "gain " .. display_value(gain))
+    end
+    if mute ~= nil and mute.value ~= 0 then
+      table.insert(parts, "muted")
+    end
+    if solo ~= nil and solo.value ~= 0 then
+      table.insert(parts, "soloed")
+    end
     table.insert(
       descriptions,
-      "channel " .. channel .. " gain " .. display_value(gain) .. state
+      "channel " .. channel ..
+        (#parts > 0 and (" " .. table.concat(parts, ", ")) or "")
     )
   end
-  return "Configured mono mixer gain overview: " ..
+  return "Configured mono mixer controls: " ..
     table.concat(descriptions, "; ") ..
-    ". Bars represent configured gains and are not live signal meters."
+    ". Controls represent configured gains and are not live signal meters."
 end
 
 local root_children = {}
-local output_gain = nt.parameter("Output gain")
+if #channels > 0 then
+  table.insert(root_children, ui.mixer_strip {
+    variant = "mono",
+    semantics_label = mixer_semantics(),
+    send_labels = strip_send_labels,
+    channels = mixer_strip_channels()
+  })
+end
+
+local output_gain = non_io(nt.parameter("Output gain"))
 local main_children = {}
 if output_gain ~= nil then
   table.insert(main_children, ui.slider {
     label = "Output gain",
     parameter = output_gain.number
-  })
-end
-
-if #channels > 0 then
-  table.insert(main_children, ui.canvas {
-    semantics_label = mixer_semantics(),
-    aspect_ratio = 5.5,
-    shapes = mixer_shapes()
-  })
-  table.insert(main_children, ui.text {
-    text = "Configured gain, mute, and solo state — not live audio levels.",
-    style = "caption"
   })
 end
 
@@ -149,7 +437,7 @@ end
 
 local send_children = {}
 for _, send in ipairs(sends) do
-  local pre_post = nt.parameter(send .. ":Pre/post")
+  local pre_post = non_io(nt.parameter(send .. ":Pre/post"))
   if pre_post ~= nil then
     table.insert(send_children, ui.choice {
       label = "Send " .. send .. " timing",
@@ -170,27 +458,33 @@ table.insert(root_children, ui.section {
 })
 
 for _, channel in ipairs(channels) do
-  local gain = nt.channel_parameter(channel, "Gain")
-  local mute = nt.channel_parameter(channel, "Mute")
-  local solo = nt.channel_parameter(channel, "Solo")
-  local name = nt.channel_parameter(channel, "Name")
-  local children = {
-    ui.slider {
+  local roles = channel_roles[channel]
+  local gain = roles.gain
+  local mute = roles.mute
+  local solo = roles.solo
+  local name = roles.name
+  local children = {}
+  if gain ~= nil then
+    table.insert(children, ui.slider {
       label = "Gain",
       parameter = gain.number
-    },
-    ui.toggle {
+    })
+  end
+  if mute ~= nil then
+    table.insert(children, ui.toggle {
       label = "Mute",
       parameter = mute.number
-    },
-    ui.toggle {
+    })
+  end
+  if solo ~= nil then
+    table.insert(children, ui.toggle {
       label = "Solo",
       parameter = solo.number
-    }
-  }
+    })
+  end
 
-  for _, send in ipairs(sends) do
-    local send_gain = nt.parameter(channel .. ":" .. send .. ":Send gain")
+  for _, send in ipairs(strip_sends) do
+    local send_gain = roles.sends[send]
     if send_gain ~= nil then
       table.insert(children, ui.slider {
         label = "Send " .. send,
@@ -203,14 +497,23 @@ for _, channel in ipairs(channels) do
   if name ~= nil and name.display_value ~= nil and name.display_value ~= "" then
     title = title .. " · " .. name.display_value
   end
-  local state = ""
-  if mute.value ~= 0 then state = " · muted" end
-  if solo.value ~= 0 then state = state .. " · soloed" end
-  table.insert(root_children, ui.section {
-    title = title,
-    subtitle = display_value(gain) .. state,
-    children = children
-  })
+  local subtitle_parts = {}
+  if gain ~= nil then
+    table.insert(subtitle_parts, display_value(gain))
+  end
+  if mute ~= nil and mute.value ~= 0 then
+    table.insert(subtitle_parts, "muted")
+  end
+  if solo ~= nil and solo.value ~= 0 then
+    table.insert(subtitle_parts, "soloed")
+  end
+  if #children > 0 then
+    table.insert(root_children, ui.section {
+      title = title,
+      subtitle = #subtitle_parts > 0 and table.concat(subtitle_parts, " · ") or nil,
+      children = children
+    })
+  end
 end
 
 if #channels == 0 then
