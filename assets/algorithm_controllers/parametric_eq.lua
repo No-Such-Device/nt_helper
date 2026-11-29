@@ -3,6 +3,14 @@ local PLOT_X_MAX = 0.96
 local PLOT_Y_MIN = 0.08
 local PLOT_Y_MAX = 0.92
 local HANDLE_RADIUS = 0.072
+local DISPLAY_FREQ_MIN_HZ = 10.0
+local DISPLAY_FREQ_MAX_HZ = 22000.0
+local DISPLAY_FREQ_LOG_SPAN = math.log(DISPLAY_FREQ_MAX_HZ / DISPLAY_FREQ_MIN_HZ)
+local FREQUENCY_AXIS_ANCHORS = {
+  { hz = 100, label = "100 Hz", priority = 1 },
+  { hz = 1000, label = "1 kHz", priority = 0 },
+  { hz = 10000, label = "10 kHz", priority = 1 }
+}
 
 local FILTER_TYPE_RAIL = {
   label = "Type",
@@ -83,16 +91,21 @@ local function parameter_text(parameter)
   return tostring(parameter.value)
 end
 
-local function normalized_value(parameter)
+local function normalized_parameter_value(parameter, value)
   if parameter == nil or parameter.maximum == parameter.minimum then return 0 end
   return math.max(
     0,
     math.min(
       1,
-      (parameter.value - parameter.minimum) /
+      (value - parameter.minimum) /
         (parameter.maximum - parameter.minimum)
     )
   )
+end
+
+local function normalized_value(parameter)
+  if parameter == nil then return 0 end
+  return normalized_parameter_value(parameter, parameter.value)
 end
 
 local function engineering_value(parameter)
@@ -153,6 +166,29 @@ end
 
 local function plot_y_for_db(db)
   return math.max(PLOT_Y_MIN, math.min(PLOT_Y_MAX, 0.5 - db / 36))
+end
+
+-- Display-model inverse mapping from anchor Hz into the Frequency parameter's
+-- raw domain (10 Hz..22 kHz log display coordinates, not rate calibration).
+local function frequency_raw_for_display_hz(parameter, hz)
+  if parameter == nil or parameter.maximum <= parameter.minimum then
+    return nil
+  end
+  local clamped_hz =
+    math.max(DISPLAY_FREQ_MIN_HZ, math.min(DISPLAY_FREQ_MAX_HZ, hz))
+  local ratio =
+    math.log(clamped_hz / DISPLAY_FREQ_MIN_HZ) / DISPLAY_FREQ_LOG_SPAN
+  return parameter.minimum + ratio * (parameter.maximum - parameter.minimum)
+end
+
+local function channel_frequency_parameter(bands)
+  for _, band in ipairs(bands) do
+    if band.frequency ~= nil and
+        band.frequency.maximum > band.frequency.minimum then
+      return band.frequency
+    end
+  end
+  return nil
 end
 
 local function format_signed_db_label(db)
@@ -252,9 +288,10 @@ local function response_shapes(bands)
 end
 
 -- Axes reuse the exact plot_x_for_position and plot_y_for_db projections.
--- Horizontal ticks stay on the proven 0%..100% Frequency sweep until verified
--- firmware Hz conversion math arrives; vertical ticks reflect the channel's
--- live Gain dB domain within plot_y_for_db's unclamped span.
+-- Horizontal ticks project the 100 Hz / 1 kHz / 10 kHz display-model anchors
+-- through the channel's Frequency descriptor and plot_x_for_position; vertical
+-- ticks reflect the channel's live Gain dB domain within plot_y_for_db's
+-- unclamped span.
 local function plot_frame_for_channel(bands)
   local min_db, max_db = channel_gain_tick_bounds(bands)
   local y_ticks = {}
@@ -279,15 +316,27 @@ local function plot_frame_for_channel(bands)
     })
   end
 
+  local x_ticks = {}
+  local frequency = channel_frequency_parameter(bands)
+  if frequency ~= nil then
+    for _, anchor in ipairs(FREQUENCY_AXIS_ANCHORS) do
+      local raw = frequency_raw_for_display_hz(frequency, anchor.hz)
+      if raw ~= nil then
+        table.insert(x_ticks, {
+          position = plot_x_for_position(
+            normalized_parameter_value(frequency, raw)
+          ),
+          label = anchor.label,
+          priority = anchor.priority
+        })
+      end
+    end
+  end
+
   return {
     style = "scientific",
-    x_ticks = {
-      { position = plot_x_for_position(0.0), label = "0%", priority = 0 },
-      { position = plot_x_for_position(0.25), label = "25%", priority = 2 },
-      { position = plot_x_for_position(0.5), label = "50%", priority = 1 },
-      { position = plot_x_for_position(0.75), label = "75%", priority = 2 },
-      { position = plot_x_for_position(1.0), label = "100%", priority = 0 }
-    },
+    x_tick_mode = "centered_grouped",
+    x_ticks = x_ticks,
     y_ticks = y_ticks
   }
 end
@@ -420,7 +469,7 @@ local function response_description(channel, bands)
 
   local min_db, max_db = channel_gain_tick_bounds(bands)
   local scale_summary =
-    "Horizontal scale marks 0% to 100% of the Frequency parameter sweep; " ..
+    "Horizontal scale marks 100 Hz, 1 kHz, and 10 kHz across the display frequency sweep; " ..
     "vertical scale spans " .. format_signed_db_label(min_db) .. " to " ..
     format_signed_db_label(max_db) .. " around 0 dB."
 

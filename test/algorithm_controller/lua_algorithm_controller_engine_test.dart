@@ -1545,6 +1545,88 @@ return {
         );
       }
     });
+
+    test(
+      'parses plot_frame x_tick_mode with independent default and validation',
+      () {
+        String makeSource(String modeField) =>
+            '''
+return {
+  version = 1,
+  title = "Plot frame mode",
+  root = ui.canvas {
+    semantics_label = "Plot",
+    shapes = {},
+    plot_frame = {
+      style = "scientific",
+      $modeField
+      x_ticks = {
+        { position = 0.25, label = "Low", priority = 1 },
+        { position = 0.55, label = "Mid", priority = 0 },
+        { position = 0.85, label = "High", priority = 1 },
+      },
+      y_ticks = {
+        { position = 0.5, label = "0 dB", priority = 0, emphasized = true },
+      },
+    }
+  }
+}
+''';
+
+        final defaultDoc = engine.evaluate(
+          source: makeSource(''),
+          slot: _euclideanSlot(),
+          slotIndex: 2,
+          units: const [],
+        );
+        expect(
+          (defaultDoc.root as AlgorithmControllerCanvas).plotFrame?.xTickMode,
+          AlgorithmControllerCanvasAxisTickMode.independent,
+        );
+
+        final explicitIndependent = engine.evaluate(
+          source: makeSource('x_tick_mode = "independent",'),
+          slot: _euclideanSlot(),
+          slotIndex: 2,
+          units: const [],
+        );
+        expect(
+          (explicitIndependent.root as AlgorithmControllerCanvas)
+              .plotFrame
+              ?.xTickMode,
+          AlgorithmControllerCanvasAxisTickMode.independent,
+        );
+
+        final groupedDoc = engine.evaluate(
+          source: makeSource('x_tick_mode = "centered_grouped",'),
+          slot: _euclideanSlot(),
+          slotIndex: 2,
+          units: const [],
+        );
+        expect(
+          (groupedDoc.root as AlgorithmControllerCanvas).plotFrame?.xTickMode,
+          AlgorithmControllerCanvasAxisTickMode.centeredGrouped,
+        );
+
+        expect(
+          () => engine.evaluate(
+            source: makeSource('x_tick_mode = "unsupported",'),
+            slot: _euclideanSlot(),
+            slotIndex: 2,
+            units: const [],
+          ),
+          throwsA(
+            isA<LuaAlgorithmControllerException>().having(
+              (error) => error.message,
+              'message',
+              contains(
+                'x_tick_mode must be "independent" or "centered_grouped"',
+              ),
+            ),
+          ),
+        );
+      },
+    );
   });
 
   group('mixer strip node validation', () {

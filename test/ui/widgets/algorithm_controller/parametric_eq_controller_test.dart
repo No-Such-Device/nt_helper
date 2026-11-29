@@ -4524,8 +4524,13 @@ void main() {
 
   group('EQ scientific plot frame, trustworthy axes, edge handles, and non-EQ isolation', () {
     testWidgets(
-      'emits proven ±12 dB and 0%..100% sweep ticks aligned within <=1 logical px across wide/compact, 1x/2x, dark/light with zero overlap or clipping',
+      'emits ±12 dB and centered-grouped 100 Hz / 1 kHz / 10 kHz ticks aligned within <=1 logical px across wide/compact, 1x/2x, dark/light with zero overlap or clipping',
       (tester) async {
+        double expectedFrequencyPlotX(double hz) {
+          final normalized = math.log(hz / 10.0) / math.log(22000.0 / 10.0);
+          return 0.04 + normalized * (0.96 - 0.04);
+        }
+
         final slot = await _eqpaSlot(
           resolver,
           channels: 2,
@@ -4570,19 +4575,20 @@ void main() {
           final frame = canvas.plotFrame;
           expect(frame, isNotNull);
           expect(frame!.style, AlgorithmControllerCanvasPlotStyle.scientific);
+          expect(
+            frame.xTickMode,
+            AlgorithmControllerCanvasAxisTickMode.centeredGrouped,
+          );
           expect(frame.xTicks.map((t) => t.label), [
-            '0%',
-            '25%',
-            '50%',
-            '75%',
-            '100%',
+            '100 Hz',
+            '1 kHz',
+            '10 kHz',
           ]);
+          expect(frame.xTicks.map((t) => t.priority), [1, 0, 1]);
           expect(frame.xTicks.map((t) => t.position), [
-            closeTo(0.04, 1e-9),
-            closeTo(0.27, 1e-9),
-            closeTo(0.50, 1e-9),
-            closeTo(0.73, 1e-9),
-            closeTo(0.96, 1e-9),
+            closeTo(expectedFrequencyPlotX(100), 1e-9),
+            closeTo(expectedFrequencyPlotX(1000), 1e-9),
+            closeTo(expectedFrequencyPlotX(10000), 1e-9),
           ]);
           expect(frame.yTicks.map((t) => t.label), [
             '+12 dB',
@@ -4607,7 +4613,7 @@ void main() {
 
           // Accessible description retains illustrative meaning & actual scales.
           expect(canvas.semanticsLabel.toLowerCase(), contains('illustrative'));
-          expect(canvas.semanticsLabel, contains('0% to 100%'));
+          expect(canvas.semanticsLabel, contains('100 Hz, 1 kHz, and 10 kHz'));
           expect(canvas.semanticsLabel, contains('-12 dB to +12 dB'));
         }
 
@@ -4763,6 +4769,18 @@ void main() {
               lessThanOrEqualTo(1.0),
               reason: '${cfg.label}: ${xTick.tick.label} grid X exact',
             );
+            expect(
+              xTick.tickVisible,
+              xTick.labelVisible,
+              reason:
+                  '${cfg.label}: ${xTick.tick.label} gridline/notch visibility matches label',
+            );
+            expect(
+              xTick.labelRect.center.dx,
+              closeTo(xTick.gridCoordinate, 1e-9),
+              reason:
+                  '${cfg.label}: ${xTick.tick.label} stays strictly centered',
+            );
             if (xTick.labelVisible) {
               expect(
                 xTick.labelRect.left,
@@ -4778,14 +4796,20 @@ void main() {
               );
             }
           }
-          // Endpoints 0% and 100% always stay visible; wide 1x shows all 5.
-          expect(layout.xTicks.first.labelVisible, isTrue, reason: cfg.label);
-          expect(layout.xTicks.last.labelVisible, isTrue, reason: cfg.label);
+          // 1 kHz stays visible and centered; outer pair (100 Hz / 10 kHz)
+          // toggles visibility together; wide 1x shows all 3.
+          expect(layout.xTicks[1].labelVisible, isTrue, reason: cfg.label);
+          expect(layout.xTicks[1].tickVisible, isTrue, reason: cfg.label);
+          expect(
+            layout.xTicks[0].labelVisible,
+            layout.xTicks[2].labelVisible,
+            reason: '${cfg.label}: outer frequency labels show/hide as a pair',
+          );
           if (cfg.size.width >= 900 && cfg.scale == 1.0) {
             expect(
-              layout.xTicks.every((t) => t.labelVisible),
+              layout.xTicks.every((t) => t.labelVisible && t.tickVisible),
               isTrue,
-              reason: '${cfg.label}: all 5 X labels visible at wide 1x',
+              reason: '${cfg.label}: all 3 frequency labels visible at wide 1x',
             );
           }
 
@@ -7952,13 +7976,17 @@ void main() {
             reason:
                 '$label: zero line should follow outline (${cs.outline}, got $zeroPixel)',
           );
+          final grid1kPlotX =
+              0.04 +
+              (math.log(1000.0 / 10.0) / math.log(22000.0 / 10.0)) *
+                  (0.96 - 0.04);
           final gridPixel = _closestColorInRect(
             snap,
             pxRect(
               Rect.fromLTRB(
-                surfaceLocal.left + surfaceLocal.width * 0.73 - 1.5,
+                surfaceLocal.left + surfaceLocal.width * grid1kPlotX - 1.5,
                 surfaceLocal.top + surfaceLocal.height * 0.22,
-                surfaceLocal.left + surfaceLocal.width * 0.73 + 1.5,
+                surfaceLocal.left + surfaceLocal.width * grid1kPlotX + 1.5,
                 surfaceLocal.top + surfaceLocal.height * 0.26,
               ),
             ),

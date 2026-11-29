@@ -306,17 +306,23 @@ Optional canvas-level fields:
   and session changes.
 - `plot_frame` — optional typed scientific plot frame (`style = "scientific"`,
   `x_ticks`, `y_ticks`, each up to 16 ticks with `position` in `[0, 1]`,
-  `label`, non-negative integer `priority`, and optional `emphasized`). The
-  host reserves measured left and bottom gutters, renders a muted instrument
-  plot field, fine gridlines, dashed emphasized reference lines, restrained 1px
-  frame, and non-interactive tabular axis labels with real-text collision
-  thinning that keeps underlying gridlines fixed. Paint, hit-testing, inverse
-  drag mapping, and semantics all share the single inner plot rectangle. Only
-  label substantiated coordinate domains (for example, `parametric_eq.lua`
-  labels the proven `±12 dB` settings-derived vertical projection with `0 dB`
-  reference and the normalized `0%..100%` Frequency parameter sweep until
-  verified firmware Hz conversion math is available, keeping the illustrative
-  meaning in `semantics_label`).
+  `label`, non-negative integer `priority`, and optional `emphasized`, plus
+  optional `x_tick_mode` set to `"independent"` (default) or
+  `"centered_grouped"`). The host reserves measured left and bottom gutters,
+  renders a muted instrument plot field, fine gridlines, dashed emphasized
+  reference lines, restrained 1px frame, and non-interactive tabular axis
+  labels with real-text collision thinning. In `"independent"` mode, outer X
+  labels clamp to plot edges and underlying vertical gridlines stay fixed; in
+  `"centered_grouped"` mode, every X label stays centered on its exact grid
+  coordinate without shifting and each priority group keeps or drops its
+  labels, vertical gridlines, and bottom tick notches together. Paint,
+  hit-testing, inverse drag mapping, and semantics all share the single inner
+  plot rectangle. Only label substantiated coordinate domains (for example,
+  `parametric_eq.lua` labels the `±12 dB` settings-derived vertical projection
+  with `0 dB` reference and uses `x_tick_mode = "centered_grouped"` to place
+  `100 Hz`, `1 kHz`, and `10 kHz` display-model frequency anchors through the
+  Frequency parameter sweep and plot inset, keeping the illustrative meaning in
+  `semantics_label`).
 - `plot_toggles` — optional list of up to four controls in a reserved right
   gutter beside a scientific plot. Each entry gives a `badge`, accessible
   `label`, and matching canvas `target_id`. Supply a `toggle` with the same
