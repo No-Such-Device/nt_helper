@@ -1157,6 +1157,34 @@ final class _AlgorithmControllerDocumentParser {
         target['guard_parameters'],
         '$path.guard_parameters',
       ),
+      frequencyReadout: _canvasFrequencyReadout(
+        target['frequency_readout'],
+        '$path.frequency_readout',
+      ),
+      unavailableReadoutParameterNumber: _optionalInteger(
+        target['unavailable_readout_parameter'],
+        '$path.unavailable_readout_parameter',
+      ),
+    );
+  }
+
+  AlgorithmControllerFrequencyReadout? _canvasFrequencyReadout(
+    Object? value,
+    String path,
+  ) {
+    if (value == null) return null;
+    final readout = _map(value, path);
+    final minimumHz = _number(readout['minimum_hz'], '$path.minimum_hz');
+    final maximumHz = _number(readout['maximum_hz'], '$path.maximum_hz');
+    if (minimumHz <= 0 || maximumHz <= minimumHz) {
+      throw LuaAlgorithmControllerException(
+        '$path requires positive, ascending Hz endpoints',
+      );
+    }
+    return (
+      parameterNumber: _integer(readout['parameter'], '$path.parameter'),
+      minimumHz: minimumHz,
+      maximumHz: maximumHz,
     );
   }
 

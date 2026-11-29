@@ -377,6 +377,13 @@ local function band_targets(channel, bands)
         label = band_label(channel, band.number),
         badge = tostring(band.number),
         detail_parameter = band.filter_type.number,
+        frequency_readout = {
+          parameter = band.frequency.number,
+          minimum_hz = DISPLAY_FREQ_MIN_HZ,
+          maximum_hz = DISPLAY_FREQ_MAX_HZ
+        },
+        unavailable_readout_parameter =
+          supports_q(filter_type) and band.q.number or nil,
         choice_parameter = band.filter_type.number,
         guard_parameters = {
           band.enabled.number,
@@ -461,7 +468,7 @@ local function response_description(channel, bands)
         text = text .. ", gain " .. parameter_text(band.gain)
       end
       if supports_q(band.filter_type.value) then
-        text = text .. ", Q " .. parameter_text(band.q)
+        text = text .. ", Q —"
       end
       table.insert(descriptions, text)
     end

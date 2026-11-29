@@ -421,6 +421,12 @@ final class AlgorithmControllerCanvasSelectionSlider {
   final String unavailableLabel;
 }
 
+typedef AlgorithmControllerFrequencyReadout = ({
+  int parameterNumber,
+  double minimumHz,
+  double maximumHz,
+});
+
 final class AlgorithmControllerCanvasTarget {
   const AlgorithmControllerCanvasTarget({
     required this.id,
@@ -437,6 +443,8 @@ final class AlgorithmControllerCanvasTarget {
     this.detailParameterNumber,
     this.choiceParameterNumber,
     this.guardParameterNumbers = const [],
+    this.frequencyReadout,
+    this.unavailableReadoutParameterNumber,
   });
 
   final String id;
@@ -453,6 +461,8 @@ final class AlgorithmControllerCanvasTarget {
   final int? detailParameterNumber;
   final int? choiceParameterNumber;
   final List<int> guardParameterNumbers;
+  final AlgorithmControllerFrequencyReadout? frequencyReadout;
+  final int? unavailableReadoutParameterNumber;
 }
 
 enum AlgorithmControllerCanvasChoiceGlyph {

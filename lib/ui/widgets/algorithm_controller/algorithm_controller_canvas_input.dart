@@ -2534,14 +2534,11 @@ final class _InteractiveAlgorithmControllerCanvasState
     }
     if (mounted) {
       final postSlot = _currentLiveSlot();
-      final formatted = formatCanvasParameterValue(
-        slot: postSlot,
-        parameterNumber: resolved.parameterNumber,
-        value: nextValue,
-        units: widget.units,
-        allowDeviceDisplayString: !_untrustedDeviceStringParams.contains(
-          resolved.parameterNumber,
-        ),
+      final formatted = _formatReadoutValue(
+        target,
+        postSlot,
+        resolved.parameterNumber,
+        nextValue,
       );
       if (info != null && formatted != null) {
         SemanticsService.sendAnnouncement(
@@ -3183,6 +3180,48 @@ final class _InteractiveAlgorithmControllerCanvasState
         info.defaultValue;
   }
 
+  String? _formatReadoutValue(
+    AlgorithmControllerCanvasTarget target,
+    Slot slot,
+    int parameterNumber,
+    int value,
+  ) {
+    // Slot strings carry no raw value or provenance tying them to this edit.
+    if (target.unavailableReadoutParameterNumber == parameterNumber) return '—';
+    final frequency = target.frequencyReadout;
+    if (frequency == null || frequency.parameterNumber != parameterNumber) {
+      return formatCanvasParameterValue(
+        slot: slot,
+        parameterNumber: parameterNumber,
+        value: value,
+        units: widget.units,
+        allowDeviceDisplayString: !_untrustedDeviceStringParams.contains(
+          parameterNumber,
+        ),
+      );
+    }
+
+    final info = slot.parameters.byParameterNumber(parameterNumber);
+    final slotValue = slot.values.byParameterNumber(parameterNumber);
+    if (info == null ||
+        info.algorithmIndex != slot.algorithm.algorithmIndex ||
+        slotValue?.algorithmIndex != slot.algorithm.algorithmIndex ||
+        info.max <= info.min ||
+        value < info.min ||
+        value > info.max) {
+      return '—';
+    }
+
+    final position = (value - info.min) / (info.max - info.min);
+    final minimumLog = math.log(frequency.minimumHz);
+    final hz = math.exp(
+      minimumLog + position * (math.log(frequency.maximumHz) - minimumLog),
+    );
+    if (!hz.isFinite) return '—';
+    if (hz < 999.5) return '${hz.round()} Hz';
+    return '${(hz / 1000).toStringAsFixed(2)} kHz';
+  }
+
   CanvasReadbackStatus _readbackStatusForParameter(
     String targetId,
     int parameterNumber,
@@ -3293,14 +3332,11 @@ final class _InteractiveAlgorithmControllerCanvasState
       if (paramStatus == CanvasReadbackStatus.editing) {
         status = CanvasReadbackStatus.editing;
       }
-      final formatted = formatCanvasParameterValue(
-        slot: liveSlot,
-        parameterNumber: parameterNumber,
-        value: effectiveVal,
-        units: widget.units,
-        allowDeviceDisplayString: !_untrustedDeviceStringParams.contains(
-          parameterNumber,
-        ),
+      final formatted = _formatReadoutValue(
+        target,
+        liveSlot,
+        parameterNumber,
+        effectiveVal,
       );
       if (formatted != null && formatted.isNotEmpty) {
         final shortName = info.name.split(':').last.trim();
@@ -3308,15 +3344,17 @@ final class _InteractiveAlgorithmControllerCanvasState
       }
     }
 
-    if (target.xAxis case final xAxis?) {
-      appendParam(xAxis.parameterNumber);
-    }
+    final frequencyParameter =
+        target.frequencyReadout?.parameterNumber ??
+        target.xAxis?.parameterNumber;
+    if (frequencyParameter != null) appendParam(frequencyParameter);
     if (target.yAxis case final yAxis?) {
       appendParam(yAxis.parameterNumber);
     }
-    if (target.wheel case final wheel?) {
-      appendParam(wheel.parameterNumber);
-    }
+    final wheelParameter =
+        target.wheel?.parameterNumber ??
+        target.unavailableReadoutParameterNumber;
+    if (wheelParameter != null) appendParam(wheelParameter);
 
     String? wheelHint;
     if (status != CanvasReadbackStatus.editing && _isSessionLive()) {
@@ -3787,7 +3825,6 @@ final class _InteractiveAlgorithmControllerCanvasState
     final binding = target?.selectionSlider;
 
     int? effectiveValue;
-    var allowDeviceDisplayString = true;
     if (target != null && binding != null) {
       final info = liveSlot.parameters.byParameterNumber(
         binding.parameterNumber,
@@ -3798,9 +3835,6 @@ final class _InteractiveAlgorithmControllerCanvasState
           binding.parameterNumber,
           liveSlot,
           info,
-        );
-        allowDeviceDisplayString = !_untrustedDeviceStringParams.contains(
-          binding.parameterNumber,
         );
       }
     }
@@ -3819,6 +3853,17 @@ final class _InteractiveAlgorithmControllerCanvasState
             ) !=
             null;
 
+    String formatValue(int value) {
+      if (target == null || binding == null) return '$value';
+      return _formatReadoutValue(
+            target,
+            _currentLiveSlot(),
+            binding.parameterNumber,
+            value,
+          ) ??
+          '$value';
+    }
+
     final resolved = resolveCanvasSelectionSliderState(
       slider: slider,
       slot: liveSlot,
@@ -3827,7 +3872,7 @@ final class _InteractiveAlgorithmControllerCanvasState
       isDraggingCanvas: isDragging,
       units: widget.units,
       effectiveValueOverride: effectiveValue,
-      allowDeviceDisplayString: allowDeviceDisplayString,
+      formatValue: formatValue,
       wheelShortcutEligible: wheelEligible,
     );
 
@@ -3905,19 +3950,7 @@ final class _InteractiveAlgorithmControllerCanvasState
       slider: slider,
       resolved: resolved,
       focusNode: _selectionSliderFocusNode,
-      formatValue: (candidate) {
-        if (binding == null) return '$candidate';
-        return formatCanvasParameterValue(
-              slot: _currentLiveSlot(),
-              parameterNumber: binding.parameterNumber,
-              value: candidate,
-              units: widget.units,
-              allowDeviceDisplayString: !_untrustedDeviceStringParams.contains(
-                binding.parameterNumber,
-              ),
-            ) ??
-            '$candidate';
-      },
+      formatValue: formatValue,
       onPointerFinished: _clearCancelledSelectionSliderSession,
       onChangeStart: (_) {
         final currentSlot = _currentLiveSlot();
@@ -4078,16 +4111,7 @@ final class _InteractiveAlgorithmControllerCanvasState
         );
         if (mounted) {
           setState(() {});
-          final formatted =
-              formatCanvasParameterValue(
-                slot: _currentLiveSlot(),
-                parameterNumber: capturedBinding.parameterNumber,
-                value: resetValue,
-                units: widget.units,
-                allowDeviceDisplayString: !_untrustedDeviceStringParams
-                    .contains(capturedBinding.parameterNumber),
-              ) ??
-              '$resetValue';
+          final formatted = formatValue(resetValue);
           SemanticsService.sendAnnouncement(
             View.of(context),
             '${resolved.semanticLabel} reset to $formatted',
@@ -4332,14 +4356,11 @@ final class _InteractiveAlgorithmControllerCanvasState
       );
 
       if (seenDisplayParams.add(parameterNumber)) {
-        final formatted = formatCanvasParameterValue(
-          slot: liveSlot,
-          parameterNumber: parameterNumber,
-          value: effectiveVal,
-          units: widget.units,
-          allowDeviceDisplayString: !_untrustedDeviceStringParams.contains(
-            parameterNumber,
-          ),
+        final formatted = _formatReadoutValue(
+          target,
+          liveSlot,
+          parameterNumber,
+          effectiveVal,
         );
         if (formatted != null) {
           valueParts.add('${info.name} $formatted');
@@ -4438,25 +4459,19 @@ final class _InteractiveAlgorithmControllerCanvasState
         step: binding.range.step,
       );
       final formattedUp =
-          formatCanvasParameterValue(
-            slot: liveSlot,
-            parameterNumber: binding.parameterNumber,
-            value: nextUp,
-            units: widget.units,
-            allowDeviceDisplayString: !_untrustedDeviceStringParams.contains(
-              binding.parameterNumber,
-            ),
+          _formatReadoutValue(
+            target,
+            liveSlot,
+            binding.parameterNumber,
+            nextUp,
           ) ??
           '$nextUp';
       final formattedDown =
-          formatCanvasParameterValue(
-            slot: liveSlot,
-            parameterNumber: binding.parameterNumber,
-            value: nextDown,
-            units: widget.units,
-            allowDeviceDisplayString: !_untrustedDeviceStringParams.contains(
-              binding.parameterNumber,
-            ),
+          _formatReadoutValue(
+            target,
+            liveSlot,
+            binding.parameterNumber,
+            nextDown,
           ) ??
           '$nextDown';
       increasedValue = '${binding.parameterName} $formattedUp';

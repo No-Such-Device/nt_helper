@@ -63,6 +63,7 @@ ResolvedCanvasSelectionSliderState resolveCanvasSelectionSliderState({
   required bool isDraggingCanvas,
   List<String> units = const [],
   int? effectiveValueOverride,
+  String Function(int value)? formatValue,
   bool allowDeviceDisplayString = true,
   bool wheelShortcutEligible = false,
 }) {
@@ -165,6 +166,7 @@ ResolvedCanvasSelectionSliderState resolveCanvasSelectionSliderState({
       .clamp(range.minimum, range.maximum)
       .toInt();
   final displayValue =
+      formatValue?.call(currentValue) ??
       formatCanvasParameterValue(
         slot: slot,
         parameterNumber: binding.parameterNumber,
