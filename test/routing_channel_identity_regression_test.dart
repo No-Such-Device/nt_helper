@@ -482,6 +482,22 @@ void main() {
       40,
     );
   });
+  test('missing ordinary output never treats ES-5 Output or a hidden bus as the fallback bus', () {
+    final slot = withValues(metadataSlot('clck', ['Grov', 'Grov']), {27: 0});
+    final incomplete = slot.copyWith(
+      pages: ParameterPages(
+        algorithmIndex: 0,
+        pages: [
+          ParameterPage(name: 'Output 1', parameters: [17, 27, 28]),
+        ],
+      ),
+    );
+    final routing = AlgorithmRouting.fromSlot(
+      incomplete,
+      deviceIoProfile: DeviceIoProfile.distingExtended,
+    );
+    expect(routing.outputPorts, isEmpty);
+  });
   test('ambiguous page ownership is not a writable channel member', () {
     final slot = metadataSlot('clck', ['Grov', 'Grov']);
     final overlapping = slot.copyWith(

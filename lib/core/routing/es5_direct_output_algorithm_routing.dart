@@ -110,35 +110,25 @@ abstract class Es5DirectOutputAlgorithmRouting
       );
     }
 
-    // Fall back to pattern matching (e.g., 'Clock output')
-    // Also find the actual parameter name
-    final regex = RegExp(r'(?:.*\s)?[Oo]utput$');
-
-    // For single-channel, look for non-prefixed parameter
-    if (config.channelCount == 1) {
-      final param = slot.parameters.firstWhere(
-        (p) => regex.hasMatch(p.name),
-        orElse: () => ParameterInfo.filler(),
+    // Multiplier's unprefixed bus role is "Clock output". A broad suffix
+    // search can otherwise mistake ES-5 Output (or a hidden member) for a bus.
+    final param = AlgorithmRouting.channelParameter(
+      slot,
+      channel,
+      'Clock output',
+    );
+    if (param != null) {
+      final value =
+          slot.values
+              .where((v) => v.parameterNumber == param.parameterNumber)
+              .firstOrNull
+              ?.value ??
+          param.defaultValue;
+      return (
+        busValue: value,
+        paramName: param.name,
+        parameterNumber: param.parameterNumber,
       );
-
-      if (param.parameterNumber >= 0) {
-        final value = slot.values
-            .firstWhere(
-              (v) => v.parameterNumber == param.parameterNumber,
-              orElse: () => ParameterValue(
-                algorithmIndex: 0,
-                parameterNumber: param.parameterNumber,
-                value: param.defaultValue,
-              ),
-            )
-            .value;
-
-        return (
-          busValue: value,
-          paramName: param.name,
-          parameterNumber: param.parameterNumber,
-        );
-      }
     }
 
     return null;
@@ -273,9 +263,7 @@ abstract class Es5DirectOutputAlgorithmRouting
     final numbers = members[channel];
     final candidates = slot.parameters.where(
       (p) =>
-          (numbers == null
-              ? config.channelCount == 1
-              : numbers.contains(p.parameterNumber)) &&
+          (numbers?.contains(p.parameterNumber) ?? false) &&
           regex.hasMatch(AlgorithmRouting.channelRole(p.name)),
     );
     final param = candidates.firstOrNull;
