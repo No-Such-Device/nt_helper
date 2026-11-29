@@ -791,7 +791,7 @@ void main() {
         expect(control.top, closeTo(lastBottom, 0.01));
         expect(control.right, lessThan(variant.width));
         expect(control.size, Size(44, variant.target));
-        expect(text.center, control.center);
+        expect(text.center, control.center.translate(0, -0.75));
         expect(text.width, lessThan(variant.badge));
         expect(text.height, lessThan(variant.badge));
         expect(control.intersect(axisAndPlot).isEmpty, isTrue);

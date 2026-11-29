@@ -770,9 +770,13 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
                     color: fill,
                     border: Border.all(color: border),
                   ),
-                  child: Text(
-                    item.badge,
-                    style: style.copyWith(color: foreground),
+                  child: Transform.translate(
+                    offset: const Offset(0, -0.75),
+                    transformHitTests: false,
+                    child: Text(
+                      item.badge,
+                      style: style.copyWith(color: foreground),
+                    ),
                   ),
                 ),
               ),
