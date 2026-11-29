@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/domain/disting_nt_sysex.dart';
+
 import 'models/routing_state.dart';
 import 'models/port.dart';
 import 'models/connection.dart';
@@ -16,6 +17,7 @@ import 'euclidean_algorithm_routing.dart';
 import 'saturator_algorithm_routing.dart';
 import 'compressor_algorithm_routing.dart';
 import 'noise_gate_algorithm_routing.dart';
+
 import 'package:nt_helper/models/device_io_profile.dart';
 
 /// Abstract base class for algorithm routing implementations.
@@ -603,15 +605,13 @@ abstract class AlgorithmRouting {
   /// Hardcoded input parameters that firmware doesn't flag with isInput.
   /// Remove once OS fixes ioFlags for these algorithms.
   static final _hardcodedInputs = <String, RegExp>{
-    'logi': RegExp(r'^\d+:Input [XY]$'),
-    'musw': RegExp(
-      r'^\d+:(In control source|Out control source|Reset source)$',
-    ),
+    'logi': RegExp(r'^Input [XY]$'),
+    'musw': RegExp(r'^(In control source|Out control source|Reset source)$'),
   };
 
   static bool isHardcodedInput(String guid, String paramName) {
     final pattern = _hardcodedInputs[guid];
-    return pattern != null && pattern.hasMatch(paramName);
+    return pattern != null && pattern.hasMatch(channelRole(paramName));
   }
 
   /// Helper method to extract mode-related parameters from a slot.
@@ -774,6 +774,87 @@ abstract class AlgorithmRouting {
       (p) =>
           p.name == parameterName || stripPagePrefix(p.name) == parameterName,
     );
+  }
+
+  /// Firmware page membership owns channel identity, never the editable label.
+  /// Euclidean splits each channel across Channel N and Routing N pages;
+  /// Clock uses Output N pages instead.
+  static Map<int, Set<int>> channelMembers(Slot slot) {
+    final members = <int, Set<int>>{};
+    for (final page in slot.pages.pages) {
+      final match = RegExp(r'^(?:Channel|Output|Routing) (\d+)$')
+          .firstMatch(page.name);
+      if (match == null) continue;
+      final channel = int.parse(match.group(1)!);
+      if (channel < 1) continue;
+      members.putIfAbsent(channel, () => <int>{}).addAll(page.parameters);
+    }
+    if (members.isNotEmpty) return members;
+
+    final guid = slot.algorithm.guid;
+    if (guid == 'clkm' || guid.startsWith('py')) {
+      return {1: slot.parameters.map((p) => p.parameterNumber).toSet()};
+    }
+    final roles = switch (guid) {
+      'satu' => const {'Input'},
+      'es5e' => const {'Enable'},
+      'clck' ||
+      'clkd' ||
+      'eucp' => const {'Enable', 'Output', 'ES-5 Expander', 'Type'},
+      _ => const <String>{},
+    };
+    // Offline/mock snapshots can omit pages. These algorithms expose repeated
+    // channel blocks; use the first structural member role as the boundary.
+    final parameters = slot.parameters.toList()
+      ..sort((a, b) => a.parameterNumber.compareTo(b.parameterNumber));
+    final first = parameters
+        .where((p) => roles.contains(channelRole(p.name)))
+        .firstOrNull;
+    if (first == null) return members;
+    final anchor = channelRole(first.name);
+    var channel = 0;
+    for (final parameter in parameters) {
+      if (channelRole(parameter.name) == anchor) {
+        channel++;
+        members[channel] = <int>{};
+      }
+      if (channel > 0) members[channel]!.add(parameter.parameterNumber);
+    }
+    return members;
+  }
+
+  /// The role is the suffix after the *last* colon: labels may contain colons.
+  static String channelRole(String name) =>
+      name.substring(name.lastIndexOf(':') + 1);
+
+  static int channelCount(Slot slot) {
+    final members = channelMembers(slot);
+    return members.isEmpty ? 0 : members.keys.reduce((a, b) => a > b ? a : b);
+  }
+
+  static ParameterInfo? channelParameter(Slot slot, int channel, String role) {
+    if (channel < 1) return null;
+    final members = channelMembers(slot);
+    final numbers = members[channel];
+    if (numbers == null) return null;
+    final matches = slot.parameters
+        .where(
+          (p) =>
+              numbers.contains(p.parameterNumber) &&
+              channelRole(p.name) == role,
+        )
+        .toList();
+    // Missing/ambiguous roles are not safe write targets.
+    if (matches.length != 1) return null;
+    final parameter = matches.single;
+    if (members.entries.any(
+      (entry) =>
+          entry.key != channel &&
+          entry.value.contains(parameter.parameterNumber),
+    )) {
+      return null;
+    }
+    return parameter;
   }
 
   /// Strips a page prefix (e.g., "1:Gate input 1" → "Gate input 1").

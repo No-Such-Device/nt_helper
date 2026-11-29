@@ -3,6 +3,7 @@ import 'package:nt_helper/models/device_io_profile.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/domain/disting_nt_sysex.dart';
+
 import 'algorithm_routing.dart';
 import 'models/port.dart';
 
@@ -1022,7 +1023,7 @@ class MultiChannelAlgorithmRouting extends CachedAlgorithmRouting {
     final hasExplicitChannels = [
       ...audioInputs,
       ...audioOutputs,
-    ].any((p) => RegExp(r'^\d+:').hasMatch(p['busParam'] as String? ?? ''));
+    ].any((p) => (p['busParam'] as String? ?? '').contains(':'));
     final usesSpecificationChannels =
         !hasWidthParameter &&
         specificationChannels != null &&

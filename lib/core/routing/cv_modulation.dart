@@ -186,8 +186,27 @@ List<CvModulation> projectCvModulations({
           ? null
           : RegExp(r'^Channel (\d+)$').firstMatch(page.name)?.group(1);
       final rawName = metadata?.name ?? '';
-      final parameterName = channel != null && rawName.startsWith('$channel:')
-          ? rawName.substring(channel.length + 1).trimLeft()
+      final colon = rawName.lastIndexOf(':');
+      final prefix = colon < 0 ? '' : rawName.substring(0, colon + 1);
+      final sharedPrefix =
+          page != null &&
+          prefix.isNotEmpty &&
+          slot.parameters
+                  .where(
+                    (p) =>
+                        page.parameters.contains(p.parameterNumber) &&
+                        p.name.startsWith(prefix),
+                  )
+                  .length >
+              1;
+      final parameterName =
+          channel != null &&
+              prefix.isNotEmpty &&
+              (prefix == '$channel:' ||
+                  (int.tryParse(prefix.substring(0, prefix.length - 1)) ==
+                          null &&
+                      sharedPrefix))
+          ? rawName.substring(colon + 1).trimLeft()
           : rawName;
       final name = metadata == null || metadata.name.isEmpty
           ? 'Parameter $p'

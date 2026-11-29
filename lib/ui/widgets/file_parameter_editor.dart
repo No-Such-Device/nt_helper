@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:nt_helper/core/routing/algorithm_routing.dart';
+
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -181,20 +183,27 @@ class _FileParameterEditorState extends State<FileParameterEditor> {
   int _findCorrespondingFolderParameter() {
     final currentParamName = widget.parameterInfo.name;
 
-    // Extract trigger number from current parameter name (e.g., "2:Sample" -> "2")
-    final triggerMatch = RegExp(r'^(\d+):').firstMatch(currentParamName);
-    if (triggerMatch != null) {
-      final triggerNumber = triggerMatch.group(1)!;
-      final expectedFolderParamName = '$triggerNumber:Folder';
-
-      // Find the folder parameter for the same trigger
-      final triggerFolderIndex = widget.slot.parameters.indexWhere(
-        (p) => p.name == expectedFolderParamName,
+    final members = AlgorithmRouting.channelMembers(widget.slot);
+    for (final entry in members.entries) {
+      if (!entry.value.contains(widget.parameterNumber)) continue;
+      final folder = AlgorithmRouting.channelParameter(
+        widget.slot,
+        entry.key,
+        'Folder',
       );
+      return folder == null ? -1 : widget.slot.parameters.indexOf(folder);
+    }
 
-      // If found, return it; otherwise fall through to generic fallback
-      if (triggerFolderIndex != -1) {
-        return triggerFolderIndex;
+    // Older offline metadata can lack pages. Match the full label, including
+    // embedded colons, rather than treating its first component as identity.
+    final colon = currentParamName.lastIndexOf(':');
+    if (colon >= 0) {
+      final expected = '${currentParamName.substring(0, colon + 1)}Folder';
+      final folders = widget.slot.parameters
+          .where((p) => p.name == expected)
+          .toList();
+      if (folders.length == 1) {
+        return widget.slot.parameters.indexOf(folders.single);
       }
     }
 
@@ -203,11 +212,14 @@ class _FileParameterEditorState extends State<FileParameterEditor> {
     if (sampleMatch != null) {
       final expectedFolderParamName = '${sampleMatch.group(1)!}folder'
           .toLowerCase();
-      final qualifiedFolderIndex = widget.slot.parameters.indexWhere(
-        (parameter) => parameter.name.toLowerCase() == expectedFolderParamName,
-      );
-      if (qualifiedFolderIndex != -1) {
-        return qualifiedFolderIndex;
+      final folders = widget.slot.parameters
+          .where(
+            (parameter) =>
+                parameter.name.toLowerCase() == expectedFolderParamName,
+          )
+          .toList();
+      if (folders.length == 1) {
+        return widget.slot.parameters.indexOf(folders.single);
       }
     }
 

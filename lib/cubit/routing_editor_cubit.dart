@@ -1022,24 +1022,15 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
     // Find the ES-5 Output parameter
     // For multi-channel algorithms (Clock/Euclidean/etc): "$channel:ES-5 Output"
     // For Poly CV: "ES-5 Output" (no channel prefix, controls starting port for all voices)
-    String es5OutputParamName = '$channel:ES-5 Output';
-    var es5OutputParam = slot.parameters.firstWhere(
-      (p) => p.name == es5OutputParamName,
-      orElse: () => ParameterInfo.filler(),
-    );
-
+    final isPolyCv = slot.algorithm.guid.startsWith('py');
+    final es5OutputParam =
+        core_routing.AlgorithmRouting.channelParameter(
+          slot,
+          isPolyCv ? 1 : channel,
+          'ES-5 Output',
+        ) ??
+        ParameterInfo.filler();
     int targetValue = es5PortNumber;
-    bool isPolyCv = false;
-
-    // If not found with channel prefix, try without (Poly CV case)
-    if (es5OutputParam.parameterNumber < 0) {
-      es5OutputParamName = 'ES-5 Output';
-      es5OutputParam = slot.parameters.firstWhere(
-        (p) => p.name == es5OutputParamName,
-        orElse: () => ParameterInfo.filler(),
-      );
-      isPolyCv = true;
-    }
 
     if (es5OutputParam.parameterNumber < 0) {
       return null;
@@ -1111,11 +1102,13 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
     final channel = int.parse(channelMatch.group(1)!);
 
     // Find the Output parameter for this channel (format: "N:Output")
-    final outputParamName = '$channel:Output';
-    final outputParam = slot.parameters.firstWhere(
-      (p) => p.name == outputParamName,
-      orElse: () => ParameterInfo.filler(),
-    );
+    final outputParam =
+        core_routing.AlgorithmRouting.channelParameter(
+          slot,
+          channel,
+          'Output',
+        ) ??
+        ParameterInfo.filler();
 
     if (outputParam.parameterNumber < 0) {
       return null;

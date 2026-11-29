@@ -65,6 +65,69 @@ void main() {
     expect(writtenValues.single, 2);
   });
 
+  for (final label in ['Grov', 'Kit:Kick', '2']) {
+    testWidgets('same-label $label sample pairs with its own channel Folder', (
+      tester,
+    ) async {
+      final original = _chimeraSlot();
+      final slot = original.copyWith(
+        pages: ParameterPages(
+          algorithmIndex: 0,
+          pages: [
+            for (var channel = 1; channel <= 3; channel++)
+              ParameterPage(
+                name: 'Channel $channel',
+                parameters: [(channel - 1) * 2, (channel - 1) * 2 + 1],
+              ),
+          ],
+        ),
+        parameters: [
+          for (final p in original.parameters)
+            ParameterInfo(
+              algorithmIndex: p.algorithmIndex,
+              parameterNumber: p.parameterNumber,
+              min: p.min,
+              max: p.max,
+              defaultValue: p.defaultValue,
+              unit: p.unit,
+              name: '$label:${p.parameterNumber.isEven ? 'Folder' : 'Sample'}',
+              powerOfTen: p.powerOfTen,
+            ),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BlocProvider<DistingCubit>.value(
+              value: cubit,
+              child: SizedBox(
+                width: 520,
+                child: FileParameterEditor(
+                  slot: slot,
+                  parameterInfo: slot.parameters[3],
+                  parameterNumber: 3,
+                  currentValue: 0,
+                  onValueChanged: (_) {},
+                  rule: const ParameterEditorRule(
+                    parameterNamePattern: '.*',
+                    baseDirectory: '/samples',
+                    mode: FileSelectionMode.fileOnly,
+                    allowedExtensions: ['.wav'],
+                    ntSampleFolderEnumeration: true,
+                    description: 'Sample',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('goat-a'), findsOneWidget);
+      expect(find.text('lion-a'), findsNothing);
+    });
+  }
+
   testWidgets('NT folder values follow alphabetic catalogue order', (
     tester,
   ) async {
