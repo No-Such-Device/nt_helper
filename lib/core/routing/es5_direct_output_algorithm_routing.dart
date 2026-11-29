@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/domain/disting_nt_sysex.dart';
+
 import 'multi_channel_algorithm_routing.dart';
 import 'models/port.dart';
+import 'algorithm_routing.dart';
+
 import 'package:nt_helper/models/device_io_profile.dart';
 
 /// Base class for algorithms that support ES-5 direct output routing.
@@ -107,35 +110,25 @@ abstract class Es5DirectOutputAlgorithmRouting
       );
     }
 
-    // Fall back to pattern matching (e.g., 'Clock output')
-    // Also find the actual parameter name
-    final regex = RegExp(r'(?:.*\s)?[Oo]utput$');
-
-    // For single-channel, look for non-prefixed parameter
-    if (config.channelCount == 1) {
-      final param = slot.parameters.firstWhere(
-        (p) => regex.hasMatch(p.name),
-        orElse: () => ParameterInfo.filler(),
+    // Multiplier's unprefixed bus role is "Clock output". A broad suffix
+    // search can otherwise mistake ES-5 Output (or a hidden member) for a bus.
+    final param = AlgorithmRouting.channelParameter(
+      slot,
+      channel,
+      'Clock output',
+    );
+    if (param != null) {
+      final value =
+          slot.values
+              .where((v) => v.parameterNumber == param.parameterNumber)
+              .firstOrNull
+              ?.value ??
+          param.defaultValue;
+      return (
+        busValue: value,
+        paramName: param.name,
+        parameterNumber: param.parameterNumber,
       );
-
-      if (param.parameterNumber >= 0) {
-        final value = slot.values
-            .firstWhere(
-              (v) => v.parameterNumber == param.parameterNumber,
-              orElse: () => ParameterValue(
-                algorithmIndex: 0,
-                parameterNumber: param.parameterNumber,
-                value: param.defaultValue,
-              ),
-            )
-            .value;
-
-        return (
-          busValue: value,
-          paramName: param.name,
-          parameterNumber: param.parameterNumber,
-        );
-      }
     }
 
     return null;
@@ -234,29 +227,8 @@ abstract class Es5DirectOutputAlgorithmRouting
     int channel,
     String paramName,
   ) {
-    // Look for parameter with channel prefix (e.g., "1:Output")
-    final prefixedName = '$channel:$paramName';
-
-    var param = slot.parameters.firstWhere(
-      (p) => p.name == prefixedName,
-      orElse: () => ParameterInfo.filler(),
-    );
-
-    // For single-channel algorithms, fall back to non-prefixed parameter name
-    if (param.parameterNumber < 0 && config.channelCount == 1) {
-      param = slot.parameters.firstWhere(
-        (p) => p.name == paramName,
-        orElse: () => ParameterInfo.filler(),
-      );
-
-      if (param.parameterNumber < 0) {
-        return null;
-      }
-    }
-
-    if (param.parameterNumber < 0) {
-      return null;
-    }
+    final param = AlgorithmRouting.channelParameter(slot, channel, paramName);
+    if (param == null) return null;
 
     // Get the parameter value
     final value = slot.values
@@ -287,47 +259,20 @@ abstract class Es5DirectOutputAlgorithmRouting
   int? getChannelParameterByPattern(int channel, String paramPattern) {
     final regex = RegExp(paramPattern);
 
-    // Look for parameter with channel prefix first (e.g., "1:Clock output")
-    final prefixedMatch = slot.parameters.firstWhere((p) {
-      if (!p.name.startsWith('$channel:')) return false;
-      final nameWithoutPrefix = p.name.substring('$channel:'.length);
-      return regex.hasMatch(nameWithoutPrefix);
-    }, orElse: () => ParameterInfo.filler());
-
-    if (prefixedMatch.parameterNumber >= 0) {
-      final value = slot.values
-          .firstWhere(
-            (v) => v.parameterNumber == prefixedMatch.parameterNumber,
-            orElse: () => ParameterValue(
-              algorithmIndex: 0,
-              parameterNumber: prefixedMatch.parameterNumber,
-              value: prefixedMatch.defaultValue,
-            ),
-          )
-          .value;
-      return value;
-    }
-
-    // For single-channel algorithms, try non-prefixed parameter names
-    if (config.channelCount == 1) {
-      final nonPrefixedMatch = slot.parameters.firstWhere(
-        (p) => regex.hasMatch(p.name),
-        orElse: () => ParameterInfo.filler(),
-      );
-
-      if (nonPrefixedMatch.parameterNumber >= 0) {
-        final value = slot.values
-            .firstWhere(
-              (v) => v.parameterNumber == nonPrefixedMatch.parameterNumber,
-              orElse: () => ParameterValue(
-                algorithmIndex: 0,
-                parameterNumber: nonPrefixedMatch.parameterNumber,
-                value: nonPrefixedMatch.defaultValue,
-              ),
-            )
-            .value;
-        return value;
-      }
+    final members = AlgorithmRouting.channelMembers(slot);
+    final numbers = members[channel];
+    final candidates = slot.parameters.where(
+      (p) =>
+          (numbers?.contains(p.parameterNumber) ?? false) &&
+          regex.hasMatch(AlgorithmRouting.channelRole(p.name)),
+    );
+    final param = candidates.firstOrNull;
+    if (param != null) {
+      return slot.values
+              .where((v) => v.parameterNumber == param.parameterNumber)
+              .firstOrNull
+              ?.value ??
+          param.defaultValue;
     }
 
     return null;
@@ -345,57 +290,7 @@ abstract class Es5DirectOutputAlgorithmRouting
   /// Returns the parameter value, or null if not found
   @protected
   int? getChannelParameter(int channel, String paramName) {
-    // Look for parameter with channel prefix (e.g., "1:Output")
-    final prefixedName = '$channel:$paramName';
-
-    var param = slot.parameters.firstWhere(
-      (p) => p.name == prefixedName,
-      orElse: () => ParameterInfo.filler(),
-    );
-
-    // For single-channel algorithms, fall back to non-prefixed parameter name
-    if (param.parameterNumber < 0 && config.channelCount == 1) {
-      param = slot.parameters.firstWhere(
-        (p) => p.name == paramName,
-        orElse: () => ParameterInfo.filler(),
-      );
-
-      if (param.parameterNumber < 0) {
-        return null;
-      }
-
-      // Get the parameter value
-      final value = slot.values
-          .firstWhere(
-            (v) => v.parameterNumber == param.parameterNumber,
-            orElse: () => ParameterValue(
-              algorithmIndex: 0,
-              parameterNumber: param.parameterNumber,
-              value: param.defaultValue,
-            ),
-          )
-          .value;
-
-      return value;
-    }
-
-    if (param.parameterNumber < 0) {
-      return null;
-    }
-
-    // Get the parameter value
-    final value = slot.values
-        .firstWhere(
-          (v) => v.parameterNumber == param.parameterNumber,
-          orElse: () => ParameterValue(
-            algorithmIndex: 0,
-            parameterNumber: param.parameterNumber,
-            value: param.defaultValue,
-          ),
-        )
-        .value;
-
-    return value;
+    return getParameterValueAndNumber(channel, paramName)?.value;
   }
 
   /// Creates an instance from a slot using the common pattern.
@@ -418,17 +313,7 @@ abstract class Es5DirectOutputAlgorithmRouting
     String? algorithmUuid,
     required String debugName,
   }) {
-    // Count channels by finding highest channel prefix in parameter names
-    int channelCount = 0;
-    for (final param in slot.parameters) {
-      final match = RegExp(r'^(\d+):').firstMatch(param.name);
-      if (match != null) {
-        final channelNum = int.parse(match.group(1)!);
-        if (channelNum > channelCount) {
-          channelCount = channelNum;
-        }
-      }
-    }
+    final channelCount = AlgorithmRouting.channelCount(slot);
 
     // Use base class to process normal inputs (non-channel-prefixed parameters)
     final baseRouting = MultiChannelAlgorithmRouting.createFromSlot(

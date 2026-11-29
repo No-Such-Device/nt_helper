@@ -1,7 +1,10 @@
 import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/domain/disting_nt_sysex.dart';
+
 import 'models/port.dart';
+import 'algorithm_routing.dart';
 import 'multi_channel_algorithm_routing.dart';
+
 import 'package:nt_helper/models/device_io_profile.dart';
 
 /// Routing implementation for Saturator algorithm.
@@ -33,17 +36,7 @@ class SaturatorAlgorithmRouting extends MultiChannelAlgorithmRouting {
     Map<String, ({int parameterNumber, int value})>? modeParametersWithNumbers,
     String? algorithmUuid,
   }) {
-    // Count channels by finding highest channel prefix in parameter names
-    int channelCount = 0;
-    for (final param in slot.parameters) {
-      final match = RegExp(r'^(\d+):').firstMatch(param.name);
-      if (match != null) {
-        final channelNum = int.parse(match.group(1)!);
-        if (channelNum > channelCount) {
-          channelCount = channelNum;
-        }
-      }
-    }
+    final channelCount = AlgorithmRouting.channelCount(slot);
 
     // Build input and output port lists
     final inputPorts = <Map<String, Object?>>[];
@@ -52,10 +45,9 @@ class SaturatorAlgorithmRouting extends MultiChannelAlgorithmRouting {
     // Process each channel
     for (int channel = 1; channel <= channelCount; channel++) {
       // Find Input parameter for this channel
-      final inputParam = slot.parameters.firstWhere(
-        (p) => p.name == '$channel:Input',
-        orElse: () => ParameterInfo.filler(),
-      );
+      final inputParam =
+          AlgorithmRouting.channelParameter(slot, channel, 'Input') ??
+          ParameterInfo.filler();
 
       if (inputParam.parameterNumber < 0) {
         continue; // Skip if parameter not found
@@ -74,10 +66,9 @@ class SaturatorAlgorithmRouting extends MultiChannelAlgorithmRouting {
           .value;
 
       // Find Width parameter for this channel
-      final widthParam = slot.parameters.firstWhere(
-        (p) => p.name == '$channel:Width',
-        orElse: () => ParameterInfo.filler(),
-      );
+      final widthParam =
+          AlgorithmRouting.channelParameter(slot, channel, 'Width') ??
+          ParameterInfo.filler();
 
       // Get width value (default to 1 if not found)
       final width = widthParam.parameterNumber >= 0
@@ -93,21 +84,26 @@ class SaturatorAlgorithmRouting extends MultiChannelAlgorithmRouting {
                 .value
           : 1;
 
+      final prefix = inputParam.name.substring(
+        0,
+        inputParam.name.lastIndexOf(':') + 1,
+      );
+
       // Generate ports based on width
       if (width == 1) {
         // Single port without numeric suffix
         inputPorts.add({
           'id': '${algorithmUuid ?? 'satu'}_channel_${channel}_input',
-          'name': '$channel:Input',
+          'name': inputParam.name,
           'type': 'audio',
-          'busParam': '$channel:Input',
+          'busParam': inputParam.name,
           'busValue': inputBusValue,
           'parameterNumber': inputParam.parameterNumber,
         });
 
         outputPorts.add({
           'id': '${algorithmUuid ?? 'satu'}_channel_${channel}_output',
-          'name': '$channel:Output',
+          'name': '${prefix}Output',
           'type': 'audio',
           'busParam': null,
           'busValue': inputBusValue,
@@ -121,16 +117,16 @@ class SaturatorAlgorithmRouting extends MultiChannelAlgorithmRouting {
 
           inputPorts.add({
             'id': '${algorithmUuid ?? 'satu'}_channel_${channel}_input_$w',
-            'name': '$channel:Input $w',
+            'name': '${inputParam.name} $w',
             'type': 'audio',
-            'busParam': '$channel:Input',
+            'busParam': inputParam.name,
             'busValue': busValue,
             'parameterNumber': inputParam.parameterNumber,
           });
 
           outputPorts.add({
             'id': '${algorithmUuid ?? 'satu'}_channel_${channel}_output_$w',
-            'name': '$channel:Output $w',
+            'name': '${prefix}Output $w',
             'type': 'audio',
             'busParam': null,
             'busValue': busValue,

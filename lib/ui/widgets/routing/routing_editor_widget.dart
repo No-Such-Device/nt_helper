@@ -1,3 +1,4 @@
+import 'package:nt_helper/core/routing/algorithm_routing.dart';
 import 'package:nt_helper/core/routing/ntx8cv_routing.dart';
 import 'package:nt_helper/ui/widgets/routing/movable_physical_io_node.dart';
 
@@ -2796,7 +2797,8 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
               onEs5ToggleChanged: es5Data != null
                   ? (channel, enabled) => _handleEs5ToggleChange(
                       algorithm.index,
-                      channel,
+                      es5Data.parameterNumbers[channel],
+                      es5Data.slot,
                       enabled,
                     )
                   : null,
@@ -2883,6 +2885,7 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
   /// - ES-5 Expander parameter numbers
   /// - Channel numbers (for port identification)
   ({
+    Slot slot,
     Map<int, bool> toggles,
     Map<int, int> parameterNumbers,
     List<int> channelNumbers,
@@ -2912,6 +2915,7 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
     }
 
     final slot = state.slots[slotIndex];
+    if (slot.algorithm.guid != guid) return null;
 
     // Extract ES-5 Expander parameters for each channel
     final toggles = <int, bool>{};
@@ -3018,51 +3022,23 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
         }
       }
     } else {
-      // Clock/Euclidean/Clock Multiplier/Clock Divider: per-channel ES-5 configuration
-      // Find all ES-5 Expander parameters (format: "N:ES-5 Expander" for multi-channel,
-      // or "ES-5 Expander" for single-channel algorithms like Clock Multiplier)
-      for (final param in slot.parameters) {
-        // Try multi-channel format first (e.g., "1:ES-5 Expander")
-        final multiChannelMatch = RegExp(r'^(\d+):ES-5 Expander$')
-            .firstMatch(param.name);
-        if (multiChannelMatch != null) {
-          final channel = int.parse(multiChannelMatch.group(1)!);
-
-          // Get the parameter value
-          final value = slot.values
-              .firstWhere(
-                (v) => v.parameterNumber == param.parameterNumber,
-                orElse: () => ParameterValue(
-                  algorithmIndex: slotIndex,
-                  parameterNumber: param.parameterNumber,
-                  value: param.defaultValue,
-                ),
-              )
-              .value;
-
-          toggles[channel] = value > 0;
-          parameterNumbers[channel] = param.parameterNumber;
-          channelNumbers.add(channel);
-        } else if (param.name == 'ES-5 Expander') {
-          // Single-channel format (e.g., Clock Multiplier uses "ES-5 Expander" without channel prefix)
-          final channel = 1; // Single-channel algorithms always use channel 1
-
-          // Get the parameter value
-          final value = slot.values
-              .firstWhere(
-                (v) => v.parameterNumber == param.parameterNumber,
-                orElse: () => ParameterValue(
-                  algorithmIndex: slotIndex,
-                  parameterNumber: param.parameterNumber,
-                  value: param.defaultValue,
-                ),
-              )
-              .value;
-
-          toggles[channel] = value > 0;
-          parameterNumbers[channel] = param.parameterNumber;
-          channelNumbers.add(channel);
-        }
+      final count = AlgorithmRouting.channelCount(slot);
+      for (var channel = 1; channel <= count; channel++) {
+        final param = AlgorithmRouting.channelParameter(
+          slot,
+          channel,
+          'ES-5 Expander',
+        );
+        if (param == null) continue;
+        final value =
+            slot.values
+                .where((v) => v.parameterNumber == param.parameterNumber)
+                .firstOrNull
+                ?.value ??
+            param.defaultValue;
+        toggles[channel] = value > 0;
+        parameterNumbers[channel] = param.parameterNumber;
+        channelNumbers.add(channel);
       }
     }
 
@@ -3073,6 +3049,7 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
     channelNumbers.sort();
 
     return (
+      slot: slot,
       toggles: toggles,
       parameterNumbers: parameterNumbers,
       channelNumbers: channelNumbers,
@@ -3090,6 +3067,7 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
   List<int> _buildOutputChannelNumbers(
     RoutingAlgorithm algorithm,
     ({
+      Slot slot,
       Map<int, bool> toggles,
       Map<int, int> parameterNumbers,
       List<int> channelNumbers,
@@ -3111,8 +3089,11 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
         return 0;
       }).toList();
     }
-    // Clock/Euclidean/etc: 1:1 mapping
-    return es5Data.channelNumbers;
+    // Disabled channels can be absent; align by the stable port identity.
+    return algorithm.outputPorts.map((port) {
+      final match = RegExp(r'_channel_(\d+)_').firstMatch(port.id);
+      return match == null ? 0 : int.parse(match.group(1)!);
+    }).toList();
   }
 
   /// Handle ES-5 toggle change for a channel.
@@ -3121,62 +3102,37 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
   /// For Poly CV: Updates global ES-5 Expander parameter (synchronized across all gates).
   Future<void> _handleEs5ToggleChange(
     int algorithmIndex,
-    int channel,
+    int? parameterNumber,
+    Slot expectedSlot,
     bool enabled,
   ) async {
     final cubit = context.read<DistingCubit>();
     final state = cubit.state;
-    if (state is! DistingStateSynchronized) {
+    if (state is! DistingStateSynchronized ||
+        parameterNumber == null ||
+        algorithmIndex < 0 ||
+        algorithmIndex >= state.slots.length) {
       return;
     }
-
-    if (algorithmIndex < 0 || algorithmIndex >= state.slots.length) {
-      return;
-    }
-
     final slot = state.slots[algorithmIndex];
-    final guid = slot.algorithm.guid;
-    final isPolyCV = guid.startsWith('py');
-
-    ParameterInfo param;
-
-    if (isPolyCV) {
-      // Poly CV: Find the global ES-5 Expander parameter (no channel prefix)
-      param = slot.parameters.firstWhere(
-        (p) => p.name == 'ES-5 Expander',
-        orElse: () => ParameterInfo.filler(),
-      );
-
-      if (param.parameterNumber < 0) {
-        return;
-      }
-    } else {
-      // Clock/Euclidean/Clock Multiplier/Clock Divider: Find the per-channel ES-5 Expander parameter
-      // Try channel-prefixed format first (e.g., "1:ES-5 Expander")
-      final paramName = '$channel:ES-5 Expander';
-      param = slot.parameters.firstWhere(
-        (p) => p.name == paramName,
-        orElse: () => ParameterInfo.filler(),
-      );
-
-      // For single-channel algorithms (e.g., Clock Multiplier), fall back to non-prefixed parameter
-      if (param.parameterNumber < 0 && channel == 1) {
-        param = slot.parameters.firstWhere(
-          (p) => p.name == 'ES-5 Expander',
-          orElse: () => ParameterInfo.filler(),
-        );
-      }
-
-      if (param.parameterNumber < 0) {
-        return;
-      }
+    // A queued callback must not write into a replaced/reordered slot.
+    if (!identical(
+          slot.algorithm.instanceIdentity,
+          expectedSlot.algorithm.instanceIdentity,
+        ) ||
+        !slot.parameters.any(
+          (p) =>
+              p.parameterNumber == parameterNumber &&
+              AlgorithmRouting.channelRole(p.name) == 'ES-5 Expander',
+        )) {
+      return;
     }
 
     // Update the parameter: 0 = Off, 1 = Expander 1
     final newValue = enabled ? 1 : 0;
     await cubit.updateParameterValue(
       algorithmIndex: algorithmIndex,
-      parameterNumber: param.parameterNumber,
+      parameterNumber: parameterNumber,
       value: newValue,
       userIsChangingTheValue: false,
     );
