@@ -861,6 +861,151 @@ void main() {
     expect(writes, isEmpty);
   });
 
+  for (final (width, brightness, dpr) in [
+    (840.0, Brightness.light, 1.0),
+    (320.0, Brightness.dark, 2.0),
+  ]) {
+    testWidgets(
+      'EQ thumb occludes its response at $width, $brightness, ${dpr}x',
+      (tester) async {
+        final slot = await _eqpaSlot(
+          resolver,
+          channels: 1,
+          bands: 2,
+          overrides: {
+            '1:1:Enable': 1,
+            '1:1:Type': 6,
+            '1:1:Frequency': 5729,
+            '1:1:Gain': 37,
+            '1:2:Enable': 0,
+            '1:3:Enable': 0,
+            '1:4:Enable': 0,
+          },
+        );
+        when(() => cubit.state)
+            .thenReturn(_synchronizedState(_MockMidiManager(), slot));
+        final sections = AlgorithmControllerSectionController(
+          initiallyCollapsed: true,
+        );
+        addTearDown(sections.dispose);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final repaintKey = GlobalKey();
+        await tester.binding.setSurfaceSize(Size(width, 840));
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: repaintKey,
+            child: _LiveEqHarness(
+              cubit: cubit,
+              slotIndex: slot.algorithm.algorithmIndex,
+              source: eqSource,
+              units: metadataUnits,
+              sectionController: sections,
+              brightness: brightness,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        sections.controllerFor('root/0').expand();
+        await tester.pumpAndSettle();
+
+        final surface = find.byKey(
+          const ValueKey('algorithm-controller-canvas-surface'),
+        );
+        final thumb = find.byKey(
+          const ValueKey('algorithm-controller-canvas-target:eq-ch1-band1'),
+        );
+        final hit = tester.getRect(thumb);
+        final plot = tester.getRect(surface);
+        final center = hit.center;
+        final radius = hit.width / 2;
+        expect(
+          (center - _bandPoint(plot, 5729 / 16383, 3.7)).distance,
+          lessThan(0.001),
+        );
+        expect(center.dx, isNot(center.dx.roundToDouble()));
+        final origin = tester.getTopLeft(find.byKey(repaintKey));
+        final failures = <String>[];
+
+        Future<void> checkOcclusion(String state, double outerRadius) async {
+          await tester.pumpAndSettle();
+          final painter = tester.renderObject<RenderCustomPaint>(
+            find
+                .descendant(of: surface, matching: find.byType(CustomPaint))
+                .first,
+          );
+          final response = painter.painter!;
+          final on = await _captureImage(tester, repaintKey, pixelRatio: dpr);
+          // Suppress only the live response painter, keeping the scene and thumb.
+          painter.painter = null;
+          await tester.pump();
+          final off = await _captureImage(tester, repaintKey, pixelRatio: dpr);
+          painter.painter = response;
+          await tester.pump();
+
+          final pixelCenter = (tester.getCenter(thumb) - origin) * dpr;
+          final outer = outerRadius * dpr;
+          final region = Rect.fromCircle(
+            center: pixelCenter,
+            radius: outer + 10 * dpr,
+          );
+          var leaked = 0;
+          var visibleTrace = 0;
+          for (var y = region.top.floor(); y < region.bottom.ceil(); y++) {
+            for (var x = region.left.floor(); x < region.right.ceil(); x++) {
+              final pixel = Offset(x.toDouble(), y.toDouble());
+              if (_pixelAt(on, pixel) == _pixelAt(off, pixel)) continue;
+              final distance =
+                  (pixel + const Offset(0.5, 0.5) - pixelCenter).distance;
+              if (distance <= outer - 1) leaked++;
+              if (distance >= outer + 1) visibleTrace++;
+            }
+          }
+          expect(visibleTrace, greaterThan(0), reason: state);
+          if (leaked > 0) {
+            failures.add('$state: $leaked pixels inside the thumb');
+          }
+        }
+
+        await checkOcclusion('idle', radius);
+        final focus = Focus.of(tester.element(thumb));
+        focus.requestFocus();
+        await tester.pump();
+        expect(focus.hasPrimaryFocus, isTrue);
+        await checkOcclusion('focused', radius + (radius < 9 ? 2.75 : 3.5));
+
+        await _mouseClick(tester, center + Offset(radius - 1, 0));
+        expect(
+          find.textContaining('Channel 1 · Band 1 · Peak'),
+          findsOneWidget,
+        );
+        focus.unfocus();
+        await tester.pump();
+        expect(focus.hasPrimaryFocus, isFalse);
+        expect(tester.getRect(thumb), hit);
+        await checkOcclusion('selected', radius + 2.25);
+        expect(writes, isEmpty);
+
+        final drag = await tester.startGesture(
+          center,
+          kind: PointerDeviceKind.mouse,
+        );
+        await drag.moveBy(const Offset(12, 0));
+        await tester.pump();
+        expect(find.text('Editing'), findsOneWidget);
+        await checkOcclusion('dragging', radius + (radius < 9 ? 2.75 : 3.75));
+        await drag.up();
+        await tester.pump();
+        expect(writes.map((write) => write.parameterNumber).toSet(), {
+          _paramNum(slot, '1:1:Frequency'),
+        });
+        expect(writes.map((write) => write.changing), [true, false]);
+        expect(writes.first.value, greaterThan(5729));
+        expect(writes.last.value, writes.first.value);
+        expect(failures, isEmpty);
+      },
+    );
+  }
+
   group('Parametric EQ native interaction walkthrough', () {
     testWidgets(
       'grab badge, cross neighbor with stable ID, per-plot drag dimming with before/during/after pixel + PNG capture, and multi-channel isolation',
@@ -8673,6 +8818,7 @@ class _LiveEqHarness extends StatefulWidget {
     required this.units,
     this.sectionController,
     this.onCanvasInteraction,
+    this.brightness = Brightness.dark,
   });
 
   final DistingCubit cubit;
@@ -8680,6 +8826,7 @@ class _LiveEqHarness extends StatefulWidget {
   final String source;
   final List<String> units;
   final AlgorithmControllerSectionController? sectionController;
+  final Brightness brightness;
   final ValueChanged<AlgorithmControllerCanvasInteractionEvent>?
   onCanvasInteraction;
 
@@ -8707,7 +8854,7 @@ class _LiveEqHarnessState extends State<_LiveEqHarness> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      theme: ThemeData.dark(useMaterial3: true),
+      theme: ThemeData(brightness: widget.brightness, useMaterial3: true),
       home: BlocProvider<DistingCubit>.value(
         value: widget.cubit,
         child: Scaffold(
