@@ -26,10 +26,12 @@ final class AlgorithmControllerSection extends AlgorithmControllerNode {
     required this.title,
     required this.children,
     this.subtitle,
+    this.initiallyExpanded,
   });
 
   final String title;
   final String? subtitle;
+  final bool? initiallyExpanded;
   final List<AlgorithmControllerNode> children;
 }
 
@@ -219,6 +221,24 @@ final class AlgorithmControllerRectangle
   final double strokeWidth;
 }
 
+typedef AlgorithmControllerCanvasPoint = ({double x, double y});
+
+final class AlgorithmControllerPolyline extends AlgorithmControllerCanvasShape {
+  const AlgorithmControllerPolyline({
+    required this.points,
+    this.stroke = 'primary',
+    this.strokeWidth = 2,
+    this.fill,
+    this.fillBaselineY,
+  });
+
+  final List<AlgorithmControllerCanvasPoint> points;
+  final String stroke;
+  final double strokeWidth;
+  final String? fill;
+  final double? fillBaselineY;
+}
+
 sealed class AlgorithmControllerCanvasHitArea {
   const AlgorithmControllerCanvasHitArea();
 }
@@ -326,6 +346,7 @@ final class AlgorithmControllerCanvasWheelBinding {
     this.step = 1,
     this.invert = false,
     this.enabled = true,
+    this.acceptPanZoom = false,
   });
 
   final int parameterNumber;
@@ -334,6 +355,7 @@ final class AlgorithmControllerCanvasWheelBinding {
   final int step;
   final bool invert;
   final bool enabled;
+  final bool acceptPanZoom;
 
   @override
   bool operator ==(Object other) =>
@@ -343,11 +365,60 @@ final class AlgorithmControllerCanvasWheelBinding {
       other.maximum == maximum &&
       other.step == step &&
       other.invert == invert &&
+      other.enabled == enabled &&
+      other.acceptPanZoom == acceptPanZoom;
+
+  @override
+  int get hashCode => Object.hash(
+    parameterNumber,
+    minimum,
+    maximum,
+    step,
+    invert,
+    enabled,
+    acceptPanZoom,
+  );
+}
+
+final class AlgorithmControllerCanvasTargetSliderBinding {
+  const AlgorithmControllerCanvasTargetSliderBinding({
+    required this.parameterNumber,
+    this.minimum,
+    this.maximum,
+    this.step = 1,
+    this.enabled = true,
+  });
+
+  final int parameterNumber;
+  final int? minimum;
+  final int? maximum;
+  final int step;
+  final bool enabled;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AlgorithmControllerCanvasTargetSliderBinding &&
+      other.parameterNumber == parameterNumber &&
+      other.minimum == minimum &&
+      other.maximum == maximum &&
+      other.step == step &&
       other.enabled == enabled;
 
   @override
   int get hashCode =>
-      Object.hash(parameterNumber, minimum, maximum, step, invert, enabled);
+      Object.hash(parameterNumber, minimum, maximum, step, enabled);
+}
+
+final class AlgorithmControllerCanvasSelectionSlider {
+  const AlgorithmControllerCanvasSelectionSlider({
+    required this.label,
+    this.idleHint = 'Select band',
+    this.unavailableLabel = 'N/A',
+  });
+
+  final String label;
+  final String idleHint;
+  final String unavailableLabel;
 }
 
 final class AlgorithmControllerCanvasTarget {
@@ -361,6 +432,11 @@ final class AlgorithmControllerCanvasTarget {
     this.xAxis,
     this.yAxis,
     this.wheel,
+    this.selectionSlider,
+    this.badge,
+    this.detailParameterNumber,
+    this.choiceParameterNumber,
+    this.guardParameterNumbers = const [],
   });
 
   final String id;
@@ -372,6 +448,102 @@ final class AlgorithmControllerCanvasTarget {
   final AlgorithmControllerCanvasAxisBinding? xAxis;
   final AlgorithmControllerCanvasAxisBinding? yAxis;
   final AlgorithmControllerCanvasWheelBinding? wheel;
+  final AlgorithmControllerCanvasTargetSliderBinding? selectionSlider;
+  final String? badge;
+  final int? detailParameterNumber;
+  final int? choiceParameterNumber;
+  final List<int> guardParameterNumbers;
+}
+
+enum AlgorithmControllerCanvasChoiceGlyph {
+  highPass1st,
+  highPass2nd,
+  lowShelf,
+  peak,
+  highShelf,
+  lowPass1st,
+  lowPass2nd,
+}
+
+enum AlgorithmControllerCanvasChoiceFamilyTone { lowCut, shape, highCut }
+
+final class AlgorithmControllerCanvasChoiceOption {
+  const AlgorithmControllerCanvasChoiceOption({
+    required this.id,
+    required this.label,
+    required this.matchLabel,
+    required this.glyph,
+    this.orderBadge,
+  });
+
+  final String id;
+  final String label;
+  final String matchLabel;
+  final AlgorithmControllerCanvasChoiceGlyph glyph;
+  final String? orderBadge;
+}
+
+final class AlgorithmControllerCanvasChoiceFamily {
+  const AlgorithmControllerCanvasChoiceFamily({
+    required this.label,
+    required this.tone,
+    required this.options,
+  });
+
+  final String label;
+  final AlgorithmControllerCanvasChoiceFamilyTone tone;
+  final List<AlgorithmControllerCanvasChoiceOption> options;
+}
+
+final class AlgorithmControllerCanvasChoiceRail {
+  const AlgorithmControllerCanvasChoiceRail({
+    required this.label,
+    required this.families,
+    this.idleLabel,
+  });
+
+  final String label;
+  final List<AlgorithmControllerCanvasChoiceFamily> families;
+  final String? idleLabel;
+}
+
+enum AlgorithmControllerCanvasPlotStyle { scientific }
+
+final class AlgorithmControllerCanvasAxisTick {
+  const AlgorithmControllerCanvasAxisTick({
+    required this.position,
+    required this.label,
+    this.priority = 0,
+    this.emphasized = false,
+  });
+
+  final double position;
+  final String label;
+  final int priority;
+  final bool emphasized;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AlgorithmControllerCanvasAxisTick &&
+      other.position == position &&
+      other.label == label &&
+      other.priority == priority &&
+      other.emphasized == emphasized;
+
+  @override
+  int get hashCode => Object.hash(position, label, priority, emphasized);
+}
+
+final class AlgorithmControllerCanvasPlotFrame {
+  const AlgorithmControllerCanvasPlotFrame({
+    required this.style,
+    this.xTicks = const [],
+    this.yTicks = const [],
+  });
+
+  final AlgorithmControllerCanvasPlotStyle style;
+  final List<AlgorithmControllerCanvasAxisTick> xTicks;
+  final List<AlgorithmControllerCanvasAxisTick> yTicks;
 }
 
 enum AlgorithmControllerCanvasInteractionEventType {
@@ -421,6 +593,14 @@ final class AlgorithmControllerCanvas extends AlgorithmControllerNode {
     this.targets = const [],
     this.dragThreshold = 4,
     this.cycleOverlappingSelection = false,
+    this.dimOtherTargetsOnDrag = false,
+    this.preserveGrabOffset = false,
+    this.showReadout = false,
+    this.readoutTopSpacing = 0,
+    this.idleReadout,
+    this.choiceRail,
+    this.selectionSlider,
+    this.plotFrame,
   });
 
   final String semanticsLabel;
@@ -429,8 +609,22 @@ final class AlgorithmControllerCanvas extends AlgorithmControllerNode {
   final List<AlgorithmControllerCanvasTarget> targets;
   final double dragThreshold;
   final bool cycleOverlappingSelection;
+  final bool dimOtherTargetsOnDrag;
+  final bool preserveGrabOffset;
+  final bool showReadout;
+  final double readoutTopSpacing;
+  final String? idleReadout;
+  final AlgorithmControllerCanvasChoiceRail? choiceRail;
+  final AlgorithmControllerCanvasSelectionSlider? selectionSlider;
+  final AlgorithmControllerCanvasPlotFrame? plotFrame;
 
   bool get isInteractive => targets.isNotEmpty;
+  bool get usesInteractiveCanvas =>
+      isInteractive ||
+      showReadout ||
+      choiceRail != null ||
+      selectionSlider != null ||
+      plotFrame != null;
 }
 
 final class AlgorithmControllerXYPad extends AlgorithmControllerNode {
@@ -542,11 +736,13 @@ final class AlgorithmControllerDocument {
     required this.version,
     required this.title,
     required this.root,
+    this.headerTopSpacing = 0,
   });
 
   final int version;
   final String title;
   final AlgorithmControllerNode root;
+  final double headerTopSpacing;
 }
 
 final class AlgorithmControllerDefinition {
