@@ -40,7 +40,22 @@ jobs:
       - run: flutter analyze --no-pub --fatal-infos
       - name: Regression suite
         if: ${{ !cancelled() }}
-        run: flutter test --no-pub
+        env:
+          CAPTURE_TEST_TIMING: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          if [ "$CAPTURE_TEST_TIMING" = true ]; then
+            exec python3 scripts/ci_test_timing.py
+          fi
+          exec flutter test --no-pub
+      - name: Upload CI timing
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ci-test-timing-v1-a${{ github.run_attempt }}-regression
+          path: ${{ runner.temp }}/nt-helper-ci-timing/
+          if-no-files-found: ignore
+          retention-days: 14
 
   ci-success:
     name: CI success
