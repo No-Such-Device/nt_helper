@@ -3606,6 +3606,10 @@ final class _InteractiveAlgorithmControllerCanvasState
                                     widget.node.cycleOverlappingSelection,
                                 scientificPlotStyle:
                                     widget.node.plotFrame != null,
+                                opaqueEqThumbs:
+                                    widget.slot.algorithm.guid == 'eqpa' &&
+                                    widget.node.plotFrame != null &&
+                                    widget.node.plotToggles.isNotEmpty,
                                 colorScheme: colorScheme,
                                 textTheme: theme.textTheme,
                                 textDirection: textDirection,
@@ -4544,6 +4548,7 @@ final class _CanvasInteractionOverlayPainter extends CustomPainter {
     required this.dimOtherTargetsOnDrag,
     required this.promoteActiveTargets,
     required this.scientificPlotStyle,
+    required this.opaqueEqThumbs,
     required this.colorScheme,
     required this.textTheme,
     required this.textDirection,
@@ -4556,6 +4561,7 @@ final class _CanvasInteractionOverlayPainter extends CustomPainter {
   final bool dimOtherTargetsOnDrag;
   final bool promoteActiveTargets;
   final bool scientificPlotStyle;
+  final bool opaqueEqThumbs;
   final ColorScheme colorScheme;
   final TextTheme textTheme;
   final TextDirection textDirection;
@@ -4714,21 +4720,23 @@ final class _CanvasInteractionOverlayPainter extends CustomPainter {
       borderWidth = 1.75;
     }
 
-    canvas.drawCircle(
-      center,
-      radiusPx,
-      Paint()
-        ..color = fillColor
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawCircle(
-      center,
-      math.max(0.5, radiusPx - borderWidth / 2),
-      Paint()
-        ..color = borderColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = borderWidth,
-    );
+    if (!opaqueEqThumbs) {
+      canvas.drawCircle(
+        center,
+        radiusPx,
+        Paint()
+          ..color = fillColor
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawCircle(
+        center,
+        math.max(0.5, radiusPx - borderWidth / 2),
+        Paint()
+          ..color = borderColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = borderWidth,
+      );
+    }
 
     if (isProminent) {
       final compactBadge = scientificPlotStyle && radiusPx < 9.0;
@@ -4742,11 +4750,20 @@ final class _CanvasInteractionOverlayPainter extends CustomPainter {
                 : 1.5);
       canvas.drawCircle(
         center,
-        radiusPx + outerOffset,
+        radiusPx + outerOffset + (opaqueEqThumbs ? outerWidth / 2 : 0),
         Paint()
           ..color = outerRingColor
-          ..style = PaintingStyle.stroke
+          ..style = opaqueEqThumbs ? PaintingStyle.fill : PaintingStyle.stroke
           ..strokeWidth = outerWidth,
+      );
+    }
+
+    if (opaqueEqThumbs) {
+      canvas.drawCircle(center, radiusPx, Paint()..color = borderColor);
+      canvas.drawCircle(
+        center,
+        math.max(0.0, radiusPx - borderWidth),
+        Paint()..color = fillColor,
       );
     }
 
@@ -4821,6 +4838,7 @@ final class _CanvasInteractionOverlayPainter extends CustomPainter {
         oldDelegate.dimOtherTargetsOnDrag != dimOtherTargetsOnDrag ||
         oldDelegate.promoteActiveTargets != promoteActiveTargets ||
         oldDelegate.scientificPlotStyle != scientificPlotStyle ||
+        oldDelegate.opaqueEqThumbs != opaqueEqThumbs ||
         oldDelegate.colorScheme != colorScheme ||
         oldDelegate.textTheme != textTheme ||
         oldDelegate.textDirection != textDirection;
