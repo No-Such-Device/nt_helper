@@ -59,7 +59,7 @@ ResolvedCanvasChoiceRailState resolveCanvasChoiceRailState({
   required Slot slot,
   required int? parameterNumber,
 }) {
-  final allOptions = [for (final family in rail.families) ...family.options];
+  final allOptions = rail.allOptions;
 
   Map<String, ResolvedCanvasChoiceOptionState> emptyMap() => {
     for (final option in allOptions)
@@ -208,6 +208,7 @@ final class AlgorithmControllerCanvasChoiceRailView extends StatelessWidget {
     required this.sessionLive,
     required this.isDragging,
     required this.onActivateOption,
+    this.essentialTooltipsOnly = false,
   });
 
   final AlgorithmControllerCanvasChoiceRail rail;
@@ -218,6 +219,7 @@ final class AlgorithmControllerCanvasChoiceRailView extends StatelessWidget {
   final bool sessionLive;
   final bool isDragging;
   final CanvasChoiceRailActivateCallback onActivateOption;
+  final bool essentialTooltipsOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -227,7 +229,7 @@ final class AlgorithmControllerCanvasChoiceRailView extends StatelessWidget {
     final textScaler = MediaQuery.textScalerOf(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final allOptions = [for (final family in rail.families) ...family.options];
+    final allOptions = rail.allOptions;
     final ordinalById = {
       for (var i = 0; i < allOptions.length; i++) allOptions[i].id: i,
     };
@@ -240,7 +242,7 @@ final class AlgorithmControllerCanvasChoiceRailView extends StatelessWidget {
         final compact = maxWidth < 340.0;
         final railHPad = compact ? 6.0 : 8.0;
         final familyHPad = compact ? 3.0 : 6.0;
-        final buttonGap = compact ? 2.0 : 4.0;
+        final buttonGap = compact ? 3.0 : 5.0;
         final familyGap = compact ? 4.0 : 6.0;
         final innerWidth = math.max(120.0, maxWidth - railHPad * 2 - 2.0);
 
@@ -285,63 +287,6 @@ final class AlgorithmControllerCanvasChoiceRailView extends StatelessWidget {
         );
         final buttonHeight = math.max(36.0, textScaler.scale(14.0) + 16.0);
 
-        double minFamilyWidth(AlgorithmControllerCanvasChoiceFamily family) {
-          final buttonsMin =
-              family.options.length * minButtonWidth +
-              math.max(0, family.options.length - 1) * buttonGap;
-          final captionMin = textScaler.scale(family.label.length * 6.2);
-          return math.max(buttonsMin, captionMin) + familyHPad * 2 + 2.0;
-        }
-
-        final familyMinWidths = [
-          for (final family in rail.families) minFamilyWidth(family),
-        ];
-        final singleRowMin =
-            familyMinWidths.fold<double>(0.0, (a, b) => a + b) +
-            math.max(0, rail.families.length - 1) * familyGap;
-
-        // Deterministic row grouping determined strictly by viewport width and
-        // text scale — never by selected band, type, or enabled state.
-        final List<List<int>> rows;
-        if (singleRowMin <= innerWidth) {
-          rows = [
-            [for (var i = 0; i < rail.families.length; i++) i],
-          ];
-        } else {
-          final grouped = <List<int>>[];
-          var currentRow = <int>[];
-          var currentWidth = 0.0;
-          for (var i = 0; i < rail.families.length; i++) {
-            final needed =
-                familyMinWidths[i] + (currentRow.isEmpty ? 0.0 : familyGap);
-            if (currentRow.isNotEmpty && currentWidth + needed > innerWidth) {
-              grouped.add(currentRow);
-              currentRow = [i];
-              currentWidth = familyMinWidths[i];
-            } else {
-              currentRow.add(i);
-              currentWidth += needed;
-            }
-          }
-          if (currentRow.isNotEmpty) {
-            grouped.add(currentRow);
-          }
-          rows = grouped;
-        }
-
-        // Compute consistent grid column share across rows when wrapped so
-        // buttons on a trailing row keep stable, aligned widths.
-        var maxRowOptions = 1;
-        for (final row in rows) {
-          var rowOptions = 0;
-          for (final idx in row) {
-            rowOptions += rail.families[idx].options.length;
-          }
-          if (rowOptions > maxRowOptions) {
-            maxRowOptions = rowOptions;
-          }
-        }
-
         final ownerLabel = hasActiveTarget
             ? (activeTargetBadge != null && activeTargetBadge!.isNotEmpty
                   ? 'Band $activeTargetBadge · ${rail.label}'
@@ -351,6 +296,181 @@ final class AlgorithmControllerCanvasChoiceRailView extends StatelessWidget {
         final currentTypeText = hasActiveTarget
             ? (resolved.currentDisplayLabel ?? 'Unavailable')
             : '—';
+
+        final Widget body;
+        if (rail.isFlat) {
+          final flatOptions = rail.options;
+          final singleRowMin =
+              flatOptions.length * minButtonWidth +
+              math.max(0, flatOptions.length - 1) * buttonGap;
+          final List<List<AlgorithmControllerCanvasChoiceOption>> optionRows;
+          if (singleRowMin <= innerWidth) {
+            optionRows = [flatOptions];
+          } else {
+            final columnsPerRow = math.max(
+              1,
+              ((innerWidth + buttonGap) / (minButtonWidth + buttonGap)).floor(),
+            );
+            optionRows = [
+              for (var i = 0; i < flatOptions.length; i += columnsPerRow)
+                flatOptions.sublist(
+                  i,
+                  math.min(i + columnsPerRow, flatOptions.length),
+                ),
+            ];
+          }
+          final maxRowCount = optionRows.fold<int>(
+            1,
+            (best, row) => math.max(best, row.length),
+          );
+          final flatAccent = colorScheme.primary;
+
+          body = Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var rowIdx = 0; rowIdx < optionRows.length; rowIdx++) ...[
+                if (rowIdx > 0) SizedBox(height: buttonGap),
+                Row(
+                  children: [
+                    for (var i = 0; i < optionRows[rowIdx].length; i++) ...[
+                      if (i > 0) SizedBox(width: buttonGap),
+                      Expanded(
+                        child: FocusTraversalOrder(
+                          order: NumericFocusOrder(
+                            (ordinalById[optionRows[rowIdx][i].id] ?? i)
+                                .toDouble(),
+                          ),
+                          child: _ChoiceRailButton(
+                            key: ValueKey(
+                              'algorithm-controller-canvas-choice-option:'
+                              '${optionRows[rowIdx][i].id}',
+                            ),
+                            option: optionRows[rowIdx][i],
+                            state:
+                                resolved.optionsById[optionRows[rowIdx][i].id]!,
+                            familyTint: flatAccent,
+                            isDark: isDark,
+                            height: buttonHeight,
+                            horizontalPadding: buttonHPad,
+                            glyphSize: Size(glyphWidth, glyphHeight),
+                            orderGap: orderGap,
+                            orderStyle: orderStyle,
+                            activeTargetLabel: activeTargetLabel,
+                            essentialTooltipsOnly: essentialTooltipsOnly,
+                            interactive:
+                                hasActiveTarget &&
+                                sessionLive &&
+                                !isDragging &&
+                                resolved.parameterWritable &&
+                                (resolved
+                                        .optionsById[optionRows[rowIdx][i].id]
+                                        ?.isSupported ??
+                                    false),
+                            onActivate: () {
+                              final opt = optionRows[rowIdx][i];
+                              final optionState = resolved.optionsById[opt.id];
+                              final enumVal = optionState?.resolvedEnumValue;
+                              if (enumVal == null) return;
+                              onActivateOption(opt, enumVal);
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (optionRows[rowIdx].length < maxRowCount) ...[
+                      SizedBox(width: buttonGap),
+                      Spacer(flex: maxRowCount - optionRows[rowIdx].length),
+                    ],
+                  ],
+                ),
+              ],
+            ],
+          );
+        } else {
+          double minFamilyWidth(AlgorithmControllerCanvasChoiceFamily family) {
+            final buttonsMin =
+                family.options.length * minButtonWidth +
+                math.max(0, family.options.length - 1) * buttonGap;
+            final captionMin = textScaler.scale(family.label.length * 6.2);
+            return math.max(buttonsMin, captionMin) + familyHPad * 2 + 2.0;
+          }
+
+          final familyMinWidths = [
+            for (final family in rail.families) minFamilyWidth(family),
+          ];
+          final singleRowMin =
+              familyMinWidths.fold<double>(0.0, (a, b) => a + b) +
+              math.max(0, rail.families.length - 1) * familyGap;
+
+          // Deterministic row grouping determined strictly by viewport width and
+          // text scale — never by selected band, type, or enabled state.
+          final List<List<int>> rows;
+          if (singleRowMin <= innerWidth) {
+            rows = [
+              [for (var i = 0; i < rail.families.length; i++) i],
+            ];
+          } else {
+            final grouped = <List<int>>[];
+            var currentRow = <int>[];
+            var currentWidth = 0.0;
+            for (var i = 0; i < rail.families.length; i++) {
+              final needed =
+                  familyMinWidths[i] + (currentRow.isEmpty ? 0.0 : familyGap);
+              if (currentRow.isNotEmpty && currentWidth + needed > innerWidth) {
+                grouped.add(currentRow);
+                currentRow = [i];
+                currentWidth = familyMinWidths[i];
+              } else {
+                currentRow.add(i);
+                currentWidth += needed;
+              }
+            }
+            if (currentRow.isNotEmpty) {
+              grouped.add(currentRow);
+            }
+            rows = grouped;
+          }
+
+          var maxRowOptions = 1;
+          for (final row in rows) {
+            var rowOptions = 0;
+            for (final idx in row) {
+              rowOptions += rail.families[idx].options.length;
+            }
+            if (rowOptions > maxRowOptions) {
+              maxRowOptions = rowOptions;
+            }
+          }
+
+          body = Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var rowIdx = 0; rowIdx < rows.length; rowIdx++) ...[
+                if (rowIdx > 0) SizedBox(height: familyGap),
+                _buildFamilyRow(
+                  context,
+                  rowFamilyIndices: rows[rowIdx],
+                  maxRowOptions: maxRowOptions,
+                  ordinalById: ordinalById,
+                  innerWidth: innerWidth,
+                  familyHPad: familyHPad,
+                  familyGap: familyGap,
+                  buttonGap: buttonGap,
+                  buttonHeight: buttonHeight,
+                  buttonHPad: buttonHPad,
+                  captionHeight: captionHeight,
+                  captionStyle: captionStyle,
+                  orderStyle: orderStyle,
+                  glyphSize: Size(glyphWidth, glyphHeight),
+                  orderGap: orderGap,
+                  isDark: isDark,
+                ),
+              ],
+            ],
+          );
+        }
 
         return Semantics(
           key: const ValueKey('algorithm-controller-canvas-choice-rail'),
@@ -411,37 +531,7 @@ final class AlgorithmControllerCanvasChoiceRailView extends StatelessWidget {
                   const SizedBox(height: 6),
                   FocusTraversalGroup(
                     policy: OrderedTraversalPolicy(),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (
-                          var rowIdx = 0;
-                          rowIdx < rows.length;
-                          rowIdx++
-                        ) ...[
-                          if (rowIdx > 0) SizedBox(height: familyGap),
-                          _buildFamilyRow(
-                            context,
-                            rowFamilyIndices: rows[rowIdx],
-                            maxRowOptions: maxRowOptions,
-                            ordinalById: ordinalById,
-                            innerWidth: innerWidth,
-                            familyHPad: familyHPad,
-                            familyGap: familyGap,
-                            buttonGap: buttonGap,
-                            buttonHeight: buttonHeight,
-                            buttonHPad: buttonHPad,
-                            captionHeight: captionHeight,
-                            captionStyle: captionStyle,
-                            orderStyle: orderStyle,
-                            glyphSize: Size(glyphWidth, glyphHeight),
-                            orderGap: orderGap,
-                            isDark: isDark,
-                          ),
-                        ],
-                      ],
-                    ),
+                    child: body,
                   ),
                 ],
               ),
@@ -627,6 +717,7 @@ final class AlgorithmControllerCanvasChoiceRailView extends StatelessWidget {
                                 orderGap: orderGap,
                                 orderStyle: orderStyle,
                                 activeTargetLabel: activeTargetLabel,
+                                essentialTooltipsOnly: essentialTooltipsOnly,
                                 interactive:
                                     hasActiveTarget &&
                                     sessionLive &&
@@ -676,6 +767,7 @@ final class _ChoiceRailButton extends StatefulWidget {
     required this.activeTargetLabel,
     required this.interactive,
     required this.onActivate,
+    this.essentialTooltipsOnly = false,
   });
 
   final AlgorithmControllerCanvasChoiceOption option;
@@ -690,6 +782,7 @@ final class _ChoiceRailButton extends StatefulWidget {
   final String? activeTargetLabel;
   final bool interactive;
   final VoidCallback onActivate;
+  final bool essentialTooltipsOnly;
 
   @override
   State<_ChoiceRailButton> createState() => _ChoiceRailButtonState();
@@ -732,10 +825,12 @@ final class _ChoiceRailButtonState extends State<_ChoiceRailButton> {
     final interactive = widget.interactive;
     final VoidCallback? activate = interactive ? widget.onActivate : null;
     final displayLabel = widget.state.liveLabel ?? widget.option.label;
-    final tooltipMessage = widget.option.label == displayLabel
+    final tooltipMessage = widget.essentialTooltipsOnly
         ? displayLabel
-        : '${widget.option.label} ($displayLabel)';
-    final fullTooltip = interactive
+        : (widget.option.label == displayLabel
+              ? displayLabel
+              : '${widget.option.label} ($displayLabel)');
+    final fullTooltip = widget.essentialTooltipsOnly || interactive
         ? tooltipMessage
         : '$tooltipMessage — unavailable';
 

@@ -459,18 +459,17 @@ void main() {
         expect(canvas.readoutTopSpacing, 16);
         expect(canvas.idleReadout, contains('Select or drag a numbered band'));
         expect(canvas.choiceRail, isNotNull);
-        expect(canvas.choiceRail!.families.map((f) => f.label), [
-          'Low cut',
-          'Shape',
-          'High cut',
+        expect(canvas.choiceRail!.isFlat, isTrue);
+        expect(canvas.choiceRail!.families, isEmpty);
+        expect(canvas.choiceRail!.options.map((o) => o.id).toList(), [
+          'hp1',
+          'hp2',
+          'ls',
+          'pk',
+          'hs',
+          'lp1',
+          'lp2',
         ]);
-        expect(
-          canvas.choiceRail!.families
-              .expand((f) => f.options)
-              .map((o) => o.id)
-              .toList(),
-          ['hp1', 'hp2', 'ls', 'pk', 'hs', 'lp1', 'lp2'],
-        );
         expect(
           canvas.semanticsLabel,
           contains('Calculated EQ response preview'),
@@ -632,6 +631,7 @@ void main() {
         expect(
           origCanvas.shapes
               .whereType<AlgorithmControllerPolyline>()
+              .where((shape) => shape.stroke == 'plot_trace')
               .single
               .points,
           hasLength(64),
@@ -797,6 +797,7 @@ void main() {
     List<AlgorithmControllerCanvasPoint> curve(int channel) =>
         graph(channel).shapes
             .whereType<AlgorithmControllerPolyline>()
+            .where((shape) => shape.stroke == 'plot_trace')
             .single
             .points;
     List<AlgorithmControllerCanvasTarget> targets(int channel) =>
@@ -1059,7 +1060,7 @@ void main() {
       final axisAndPlot = tester.getRect(frame);
       expect(axisAndPlot.right, closeTo(plot.right, 0.01));
       double lastBottom = plot.top;
-      for (var band = 1; band <= 4; band++) {
+      for (var band = 1; band <= 3; band++) {
         final control = tester.getRect(digit(band));
         final text = tester.getRect(caption(band));
         expect(control.left - plot.right, closeTo(6, 0.01));
@@ -1072,6 +1073,11 @@ void main() {
         expect(control.intersect(axisAndPlot).isEmpty, isTrue);
         lastBottom = control.bottom;
       }
+      expect(
+        digit(4),
+        findsNothing,
+        reason: 'Absent Band 4 must have no gutter button or semantics',
+      );
       expect(tester.takeException(), isNull);
     }
 
@@ -1090,17 +1096,15 @@ void main() {
       greaterThan(20),
     );
 
-    for (final band in [2, 4]) {
-      final data = tester.getSemantics(digit(band)).getSemanticsData();
-      expect(
-        data.flagsCollection.isToggled,
-        ui.Tristate.isFalse,
-        reason: 'Band $band',
-      );
-      expect(data.flagsCollection.isEnabled, ui.Tristate.isFalse);
-      expect(data.hasAction(ui.SemanticsAction.tap), isFalse);
-      await tester.tap(digit(band));
-    }
+    final band2Data = tester.getSemantics(digit(2)).getSemanticsData();
+    expect(
+      band2Data.flagsCollection.isToggled,
+      ui.Tristate.isFalse,
+      reason: 'Band 2',
+    );
+    expect(band2Data.flagsCollection.isEnabled, ui.Tristate.isFalse);
+    expect(band2Data.hasAction(ui.SemanticsAction.tap), isFalse);
+    await tester.tap(digit(2));
     expect(
       tester
           .widget<SwitchListTile>(
@@ -3597,16 +3601,15 @@ void main() {
             final semValue =
                 (tester.widget(readoutFinder) as Semantics).properties.value ??
                 '';
-            final tooltipMsg =
-                tester
-                    .widget<Tooltip>(
-                      find.descendant(
-                        of: readoutFinder,
-                        matching: find.byType(Tooltip),
-                      ),
-                    )
-                    .message ??
-                '';
+            final readoutTooltips = tester
+                .widgetList<Tooltip>(
+                  find.descendant(
+                    of: readoutFinder,
+                    matching: find.byType(Tooltip),
+                  ),
+                )
+                .map((tooltip) => tooltip.message ?? '')
+                .toList();
             for (final forbidden in const [
               'Unconfirmed',
               'Synced',
@@ -3621,12 +3624,14 @@ void main() {
                 reason:
                     '${cfg.label} $phase semantics must not contain $forbidden',
               );
-              expect(
-                tooltipMsg,
-                isNot(contains(forbidden)),
-                reason:
-                    '${cfg.label} $phase tooltip must not contain $forbidden',
-              );
+              for (final tooltipMsg in readoutTooltips) {
+                expect(
+                  tooltipMsg,
+                  isNot(contains(forbidden)),
+                  reason:
+                      '${cfg.label} $phase tooltip must not contain $forbidden',
+                );
+              }
               expect(find.textContaining(forbidden), findsNothing);
             }
             expect(tester.getSize(readoutFinder).height, initialHeight);
@@ -3812,14 +3817,19 @@ void main() {
             reason: '${cfg.label}: rail must never add a scroller',
           );
 
-          // Fixed family captions present in order.
+          // Flat type rail: zero Low cut / Shape / High cut family captions.
           for (final family in const ['Low cut', 'Shape', 'High cut']) {
             expect(
               find.byKey(
                 ValueKey('algorithm-controller-canvas-choice-family:$family'),
               ),
-              findsOneWidget,
-              reason: '${cfg.label}: family $family must be present',
+              findsNothing,
+              reason: '${cfg.label}: flat rail must omit family $family',
+            );
+            expect(
+              find.text(family),
+              findsNothing,
+              reason: '${cfg.label}: flat rail must omit family header $family',
             );
           }
 
@@ -4904,14 +4914,18 @@ void main() {
           ]);
           expect(frame.yTicks[1].emphasized, isTrue);
 
-          // Single composite polyline with fill to 0 dB (y = 0.5).
+          // Active individual band polylines sit beneath the single overall
+          // composite polyline with fill to 0 dB (y = 0.5).
           final polylines = canvas.shapes
               .whereType<AlgorithmControllerPolyline>()
               .toList();
-          expect(polylines, hasLength(1));
-          expect(polylines.single.stroke, 'plot_trace');
-          expect(polylines.single.fill, 'plot_fill');
-          expect(polylines.single.fillBaselineY, closeTo(0.5, 1e-9));
+          final compositePolylines = polylines
+              .where((shape) => shape.stroke == 'plot_trace')
+              .toList();
+          expect(compositePolylines, hasLength(1));
+          expect(polylines.last.stroke, 'plot_trace');
+          expect(compositePolylines.single.fill, 'plot_fill');
+          expect(compositePolylines.single.fillBaselineY, closeTo(0.5, 1e-9));
 
           // The accessible description includes the plot scales.
           expect(
@@ -6102,20 +6116,17 @@ void main() {
         final b3Hp2Pos = _bandPoint(rect, 10600 / 16383, 0.0);
         final b4Lp1Pos = _bandPoint(rect, 14400 / 16383, 0.0);
 
-        // Hover over Peak badge -> quiet tooltip hint with zero layout shift & zero writes.
+        // Hover over Peak badge -> zero layout shift, zero writes, and no optional wheel-shortcut tooltip.
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
         await mouse.addPointer(location: b1PeakPos);
         await tester.pump();
         expect(writes, isEmpty);
         expect(tester.getRect(readout), readoutRectBefore);
-        final hoverTooltip =
-            tester
-                .widget<Tooltip>(
-                  find.descendant(of: readout, matching: find.byType(Tooltip)),
-                )
-                .message ??
-            '';
-        expect(hoverTooltip, contains('Scroll wheel over badge 1 for Q'));
+        for (final tooltip in tester.widgetList<Tooltip>(
+          find.descendant(of: readout, matching: find.byType(Tooltip)),
+        )) {
+          expect(tooltip.message ?? '', isNot(contains('Scroll wheel')));
+        }
 
         // Coarse mouse wheel over Peak at mid-scroll -> Q changes, 0.0px parent scroll.
         tester.binding.handlePointerEvent(
@@ -7430,6 +7441,7 @@ void main() {
                 .node;
             final trace = graph.shapes
                 .whereType<AlgorithmControllerPolyline>()
+                .where((shape) => shape.stroke == 'plot_trace')
                 .single
                 .points;
             // The reciprocal second-order shelf is about -0.30 dB at
@@ -8978,6 +8990,8 @@ List<AlgorithmControllerNode> _flatten(AlgorithmControllerNode root) {
       case AlgorithmControllerXYPad():
       case AlgorithmControllerNoteMask():
       case AlgorithmControllerMixerStrip():
+      case AlgorithmControllerRoutingField():
+      case AlgorithmControllerMixerSends():
         break;
     }
   }
