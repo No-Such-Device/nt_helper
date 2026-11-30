@@ -49,6 +49,7 @@ class _Harness extends StatefulWidget {
   final bool enabled;
   final bool unavailableOffline;
   final SectionParameterController sections;
+  final SlotEditorMode initialMode;
   const _Harness({
     super.key,
     required this.slot,
@@ -56,13 +57,14 @@ class _Harness extends StatefulWidget {
     required this.sections,
     this.enabled = true,
     this.unavailableOffline = false,
+    this.initialMode = SlotEditorMode.standard,
   });
   @override
   State<_Harness> createState() => _HarnessState();
 }
 
 class _HarnessState extends State<_Harness> {
-  SlotEditorMode mode = SlotEditorMode.standard;
+  late SlotEditorMode mode = widget.initialMode;
   final controllerSections = AlgorithmControllerSectionController(
     initiallyCollapsed: false,
   );
@@ -148,6 +150,7 @@ void main() {
     bool enabled = true,
     bool unavailable = false,
     double textScale = 1,
+    SlotEditorMode initialMode = SlotEditorMode.standard,
   }) => MaterialApp(
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context)
@@ -164,15 +167,15 @@ void main() {
           sections: sections,
           enabled: enabled,
           unavailableOffline: unavailable,
+          initialMode: initialMode,
         ),
       ),
     ),
   );
 
   Future<void> open(WidgetTester tester) async {
-    await tester.pumpWidget(app());
-    await tester.tap(find.byKey(_controller));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(app(initialMode: SlotEditorMode.controller));
+    await tester.pump();
     expect(find.byType(StepSequencerView), findsOneWidget);
   }
 
@@ -239,7 +242,7 @@ void main() {
           .requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       expect(find.byType(StepSequencerView), findsOneWidget);
       expect(find.byType(LuaAlgorithmControllerView), findsNothing);
       expect(find.byType(SlotEditorActionBar), findsOneWidget);
@@ -266,21 +269,21 @@ void main() {
           emit(synchronized([if (index > 0) stepSequencerSlot(), slot]));
           await tester.pumpWidget(app(index: index));
           await tester.tap(find.byKey(_controller));
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           final menu = find.descendant(
             of: find.byType(StepSequencerView),
             matching: find.byType(PopupMenuButton<String>),
           );
 
           await tester.tap(menu);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(find.byType(PopupMenuItem<String>), findsNWidgets(2));
           expect(find.text('Parameter Pages...'), findsNothing);
           expect(find.bySemanticsLabel('Parameter Pages...'), findsNothing);
           expect(find.text('Randomize'), findsOneWidget);
           expect(find.text('Randomize Settings...'), findsOneWidget);
           await tester.tap(find.text('Randomize'));
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           final randomise = slot.parameters.indexWhere(
             (parameter) => parameter.name == 'Randomise',
           );
@@ -297,12 +300,12 @@ void main() {
           );
 
           await tester.tap(menu);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           await tester.tap(find.text('Randomize Settings...'));
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(find.byType(RandomizeSettingsDialog), findsOneWidget);
           await tester.tap(find.bySemanticsLabel('Close randomize settings'));
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(find.byType(RandomizeSettingsDialog), findsNothing);
           expect(
             find.bySemanticsLabel('Show standard parameter editor'),
@@ -314,7 +317,7 @@ void main() {
               .requestFocus();
           await tester.pump();
           await tester.sendKeyEvent(LogicalKeyboardKey.space);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(find.byType(StepSequencerView), findsNothing);
           final standard = tester.widget<SectionParameterListView>(
             find.byType(SectionParameterListView),
@@ -326,7 +329,7 @@ void main() {
             index,
             slot.pages.pages.indexWhere((page) => page.name == 'MIDI'),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           final midiChannel = find.byWidgetPredicate(
             (widget) =>
                 widget is ParameterViewRow &&
@@ -342,7 +345,7 @@ void main() {
                 )
                 .first,
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(midiChannel, findsOneWidget);
           expect(
             tester.widget<ParameterViewRow>(midiChannel).algorithmIndex,
@@ -380,9 +383,9 @@ void main() {
         quantize.onRootNoteChanged(5);
         await tester.pump();
         await tester.tap(find.text('Velocity').first);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         await tester.tap(find.byKey(_standard));
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(find.byType(StepSequencerView), findsNothing);
         expect(find.byType(StepGridView), findsNothing);
         expect(find.byType(SlotEditorActionBar), findsOneWidget);
@@ -400,10 +403,10 @@ void main() {
         expect(find.bySemanticsLabel(RegExp(r'^Step 1, ')), findsNothing);
         await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
         await tester.tap(find.byKey(_spreadsheet));
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(find.byType(ParameterSpreadsheetView), findsOneWidget);
         await tester.tap(find.byKey(_controller));
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(tester.state(find.byType(StepSequencerView)), same(original));
         expect(
           tester
@@ -412,7 +415,7 @@ void main() {
           StepParameter.velocity,
         );
         await tester.tap(find.text('Pitch').first);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         quantize = tester.widget<QuantizeControls>(
           find.byType(QuantizeControls),
         );
@@ -549,9 +552,9 @@ void main() {
       await open(tester);
       final original = tester.state(find.byType(StepSequencerView));
       await tester.tap(find.text('Velocity').first);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       await tester.tap(find.byKey(_standard));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       final sequence = slot.parameters.indexWhere((p) => p.name == 'Sequence');
       slot = slot.copyWith(
         values: [
@@ -568,7 +571,7 @@ void main() {
       emit(synchronized([slot]));
       await tester.pumpWidget(app());
       await tester.tap(find.byKey(_controller));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       expect(tester.state(find.byType(StepSequencerView)), same(original));
       expect(
         tester
@@ -601,12 +604,12 @@ void main() {
         ),
       );
       await tester.pumpWidget(app(selected: unsupported));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       expect(find.byKey(_controller), findsNothing);
       expect(find.byType(SectionParameterListView), findsOneWidget);
       expect(harness.currentState!.mode, SlotEditorMode.controller);
       await tester.pumpWidget(app());
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       expect(find.byType(StepSequencerView), findsOneWidget);
       noWrites();
     },
@@ -674,7 +677,7 @@ void main() {
       emit(synchronized([first, slot]));
       await tester.pumpWidget(app(index: 1));
       await tester.tap(find.byKey(_controller));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       final drag = tester.widget<GestureDetector>(
         find
             .descendant(
@@ -783,9 +786,9 @@ void main() {
         isTrue,
       );
       await tester.tap(find.byKey(_standard));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       await tester.tap(find.byKey(_controller));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       expect(
         tester.widget<QuantizeControls>(find.byType(QuantizeControls)).canUndo,
         isTrue,
@@ -826,7 +829,7 @@ void main() {
         selection: TextSelection.collapsed(offset: 1),
       );
       await tester.tap(find.byKey(_standard));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       slot = slot.copyWith(
         values: [
           for (final value in slot.values)
@@ -842,7 +845,7 @@ void main() {
       emit(synchronized([slot]));
       await tester.pumpWidget(app());
       await tester.tap(find.byKey(_controller));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       final updated = tester.widget<TextFormField>(fields.first).controller!;
       expect(updated, same(start));
       expect(updated.text, '12');
@@ -861,7 +864,7 @@ void main() {
         await tester.pumpWidget(app(textScale: size.$2));
         final before = tester.getRect(find.byKey(_controller));
         await tester.tap(find.byKey(_controller));
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(tester.getRect(find.byKey(_controller)), before);
         expect(
           MediaQuery.textScalerOf(
@@ -1155,7 +1158,7 @@ void main() {
     (tester) async {
       await open(tester);
       await tester.tap(find.text('Pattern').first);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       final bit = tester.widget<BitPatternEditor>(
         find.byType(BitPatternEditor).first,
       );

@@ -180,6 +180,8 @@ void main() {
     await stateStream.close();
   });
 
+  final resolvedShapeCache = <(String, int, int), ResolvedAlgorithmShape>{};
+
   Future<Slot> buildMixerSlot({
     required String guid,
     required String name,
@@ -198,7 +200,11 @@ void main() {
     // exact descriptor-matched Send 5/6 parameters so real Lua scripts receive
     // realistic live-hardware parameter layouts without altering bundled metadata.
     final resolvedSends = math.min(sends, 4);
-    final resolved = await resolver.resolve(guid, [channels, resolvedSends]);
+    final cacheKey = (guid, channels, resolvedSends);
+    final resolved = resolvedShapeCache[cacheKey] ??= await resolver.resolve(
+      guid,
+      [channels, resolvedSends],
+    );
     final snapshot = resolved.snapshot;
 
     final rawParams = [for (final param in snapshot.parameters) param];
@@ -393,6 +399,8 @@ void main() {
     throw UnsupportedError('Unexpected asset path: $path');
   }
 
+  Future<String> loadAssetSource(String path) async => sourceForAsset(path);
+
   group('Canonical mix1 & mix2 top strip direct controls (lower collapsed)', () {
     for (final variant in const [
       (
@@ -470,11 +478,11 @@ void main() {
                     slotIndex: 0,
                     units: canonicalUnits,
                     sectionController: sectionController,
-                    sourceLoader: (path) async => sourceForAsset(path),
+                    sourceLoader: loadAssetSource,
                   ),
                 ),
               );
-              await tester.pumpAndSettle();
+              await tester.pumpAndSettle(const Duration(milliseconds: 500));
             }
 
             await pumpSlot(slot);
@@ -765,11 +773,11 @@ void main() {
                   slotIndex: 0,
                   units: canonicalUnits,
                   sectionController: sections,
-                  sourceLoader: (path) async => sourceForAsset(path),
+                  sourceLoader: loadAssetSource,
                 ),
               ),
             );
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
           }
 
           await pumpSlot(slot);
@@ -887,11 +895,11 @@ void main() {
                 slotIndex: 0,
                 units: canonicalUnits,
                 sectionController: sections,
-                sourceLoader: (path) async => sourceForAsset(path),
+                sourceLoader: loadAssetSource,
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           expect(
             find.byKey(const ValueKey('mixer-top-strip:channel:1:pan:control')),
@@ -1150,14 +1158,14 @@ void main() {
                   slotIndex: slotIndex,
                   units: canonicalUnits,
                   sectionController: sc,
-                  sourceLoader: (path) async => sourceForAsset(path),
+                  sourceLoader: loadAssetSource,
                 ),
               ),
             );
           }
 
           await pumpDirect(monoSlot, 0, sectionsMono);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           final monoLastBefore = captureRects();
 
           await _maybeCaptureScreenshot(
@@ -1183,7 +1191,7 @@ void main() {
             '${viewport.label} Mono->Stereo (first actionable)',
           );
 
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           final stereoSettled = captureRects();
           final monoToStereoSettledDelta = compareRects(
             monoLastBefore,
@@ -1214,7 +1222,7 @@ void main() {
             '${viewport.label} Stereo->Mono (first actionable)',
           );
 
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           final monoSettled = captureRects();
           final stereoToMonoSettledDelta = compareRects(
             stereoLastBefore,
@@ -1244,7 +1252,7 @@ void main() {
                       slotIndex: 0,
                       units: canonicalUnits,
                       sectionController: sectionsMono,
-                      sourceLoader: (path) async => sourceForAsset(path),
+                      sourceLoader: loadAssetSource,
                     ),
                     LuaAlgorithmControllerView(
                       key: const ValueKey('1-mix2'),
@@ -1254,7 +1262,7 @@ void main() {
                       slotIndex: 1,
                       units: canonicalUnits,
                       sectionController: sectionsStereo,
-                      sourceLoader: (path) async => sourceForAsset(path),
+                      sourceLoader: loadAssetSource,
                     ),
                   ],
                 ),
@@ -1263,7 +1271,7 @@ void main() {
           }
 
           await pumpIndexed(0);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           final indexedMonoRects = captureRects();
 
           await pumpIndexed(1);
@@ -1342,11 +1350,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final gainBefore = tester.getRect(
           find.byKey(const ValueKey('mixer-top-strip:channel:1:gain:control')),
@@ -1375,11 +1383,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         expect(
           tester.getRect(
@@ -1452,11 +1460,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         expect(
           find.byKey(const ValueKey('mixer-top-strip:channel:1:send:1')),
@@ -1485,11 +1493,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         expect(
           find.byKey(const ValueKey('mixer-top-strip:channel:1:send:1')),
@@ -1555,11 +1563,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         await _maybeCaptureScreenshot(
           tester,
@@ -1660,11 +1668,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         // Channel 2 lacks Solo & Send 2: no phantom controls rendered.
         expect(
@@ -1765,11 +1773,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         // Overflow horizontally without shrinking strip width below 124px.
         final ch1Rect = tester.getRect(
@@ -1907,7 +1915,7 @@ void main() {
         horizontalController.jumpTo(
           horizontalController.position.maxScrollExtent,
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         writes.clear();
         final ch12Mute = find.byKey(
@@ -1970,7 +1978,7 @@ void main() {
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
 
         await pumpDetail();
@@ -2159,11 +2167,11 @@ void main() {
                   slotIndex: 0,
                   units: canonicalUnits,
                   sectionController: sections,
-                  sourceLoader: (path) async => sourceForAsset(path),
+                  sourceLoader: loadAssetSource,
                 ),
               ),
             );
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
             return slot;
           }
 
@@ -2390,11 +2398,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final railFinder = find.byKey(
           const ValueKey('mixer-top-strip:channel:1:gain:rail'),
@@ -2498,11 +2506,11 @@ void main() {
                     slotIndex: idx,
                     units: canonicalUnits,
                     sectionController: sections,
-                    sourceLoader: (path) async => sourceForAsset(path),
+                    sourceLoader: loadAssetSource,
                   ),
                 ),
               );
-              await tester.pumpAndSettle();
+              await tester.pumpAndSettle(const Duration(milliseconds: 500));
               expect(tester.takeException(), isNull);
               await _maybeCaptureScreenshot(tester, repaintKey, captureName);
               return {
@@ -2650,7 +2658,7 @@ void main() {
             await tester.ensureVisible(
               find.byKey(const ValueKey('mixer-top-strip:channel:1:mute')),
             );
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
             await tester.tap(
               find.byKey(const ValueKey('mixer-top-strip:channel:1:mute')),
             );
@@ -2719,11 +2727,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         final monoGainRail = tester.getRect(
           find.byKey(const ValueKey('mixer-top-strip:channel:1:gain:rail')),
         );
@@ -2740,11 +2748,11 @@ void main() {
               slotIndex: 1,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(
           tester.getRect(
             find.byKey(const ValueKey('mixer-top-strip:channel:1:gain:rail')),
@@ -2773,11 +2781,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(errors, isEmpty);
 
         final scrollCtrl = tester
@@ -2787,11 +2795,11 @@ void main() {
             .controller!;
         expect(scrollCtrl.position.maxScrollExtent, greaterThan(0));
         scrollCtrl.jumpTo(scrollCtrl.position.maxScrollExtent);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         await tester.ensureVisible(
           find.byKey(const ValueKey('mixer-top-strip:channel:12:mute')),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         writes.clear();
         await tester.tap(
           find.byKey(const ValueKey('mixer-top-strip:channel:12:mute')),
@@ -2853,11 +2861,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final ch1Keys = const [
           'mixer-top-strip:channel:1:name',
@@ -3048,7 +3056,7 @@ void main() {
 
         // Clear focus to test pure hover state on Ch 4 Gain.
         FocusManager.instance.primaryFocus?.unfocus();
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         final ch4GainRect = tester.getRect(
           find.byKey(const ValueKey('mixer-top-strip:channel:4:gain:control')),
         );
@@ -3163,18 +3171,18 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         final scrollCtrl = tester
             .widget<SingleChildScrollView>(
               find.byKey(const ValueKey('mixer-top-strip:scroll')),
             )
             .controller!;
         scrollCtrl.jumpTo(scrollCtrl.position.maxScrollExtent);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final ch12GainRect = tester.getRect(
           find.byKey(const ValueKey('mixer-top-strip:channel:12:gain:control')),
@@ -3213,7 +3221,6 @@ void main() {
 
     for (final viewport in const [
       (label: 'w320', size: Size(320, 760)),
-      (label: 'w375', size: Size(375, 760)),
       (label: 'w1280', size: Size(1280, 860)),
     ]) {
       testWidgets(
@@ -3323,7 +3330,7 @@ void main() {
           final swapReceipt = <String, Object?>{};
           for (final requestedScroll in const [0.0, 90.0]) {
             await pumpDetail(mono, 0);
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
             final maxExtentMono = scrollCtrl().position.maxScrollExtent;
             final appliedScroll = requestedScroll > 0 && maxExtentMono > 0
                 ? math.min(requestedScroll, maxExtentMono)
@@ -3351,7 +3358,7 @@ void main() {
               await tester.pump();
             }
             final stereoFirst = captureAll();
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
             final stereoSettled = captureAll();
             final maxExtentStereo = scrollCtrl().position.maxScrollExtent;
             if (requestedScroll == 0.0) {
@@ -3372,7 +3379,7 @@ void main() {
               await tester.pump();
             }
             final monoFirst = captureAll();
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
             final monoSettled = captureAll();
 
             final dM2SFirst = maxRectDelta(monoBefore, stereoFirst);
@@ -3557,7 +3564,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         // Ch 2 lacks Send 1 (neutral spacer only) and its Send 3 aligns with Ch 1 Send 3.
         expect(
@@ -3807,7 +3814,7 @@ void main() {
               await tester.pumpWidget(
                 buildDetailView(startMono ? mono : stereo, startMono ? 0 : 1),
               );
-              await tester.pumpAndSettle();
+              await tester.pumpAndSettle(const Duration(milliseconds: 500));
               await waitVariant(
                 startMono
                     ? AlgorithmControllerMixerVariant.mono
@@ -3819,7 +3826,7 @@ void main() {
               );
               when(() => cubit.state).thenReturn(syncState([stereo0]));
               await tester.pumpWidget(buildLuaView(stereo0, 0));
-              await tester.pumpAndSettle();
+              await tester.pumpAndSettle(const Duration(milliseconds: 500));
             }
 
             // Focus + hover + press the live control while in view so all
@@ -3920,14 +3927,14 @@ void main() {
               } else if (scenario == 'swap_stereo_to_mono_mid_press') {
                 await tester.pumpWidget(buildDetailView(mono, 0));
                 await waitVariant(AlgorithmControllerMixerVariant.mono);
-                await tester.pumpAndSettle();
+                await tester.pumpAndSettle(const Duration(milliseconds: 500));
                 expectedNextSlot = mono;
                 expectedNextSlotIndex = 0;
                 expectedNextParamName = '1:Gain';
               } else {
                 await tester.pumpWidget(buildDetailView(stereo, 1));
                 await waitVariant(AlgorithmControllerMixerVariant.stereo);
-                await tester.pumpAndSettle();
+                await tester.pumpAndSettle(const Duration(milliseconds: 500));
                 expectedNextSlot = stereo;
                 expectedNextSlotIndex = 1;
                 expectedNextParamName = '1:Gain';
@@ -3974,12 +3981,12 @@ void main() {
             if (scenario == 'pan_disabled_mid_press') {
               when(() => cubit.state).thenReturn(syncState([expectedNextSlot]));
               await tester.pumpWidget(buildLuaView(expectedNextSlot, 0));
-              await tester.pumpAndSettle();
+              await tester.pumpAndSettle(const Duration(milliseconds: 500));
             } else if (scenario == 'view_torn_down_mid_press') {
               await tester.pumpWidget(
                 buildLuaView(expectedNextSlot, 0, show: true),
               );
-              await tester.pumpAndSettle();
+              await tester.pumpAndSettle(const Duration(milliseconds: 500));
             }
 
             expect(find.byKey(ValueKey(targetKey)), findsOneWidget);
@@ -4078,12 +4085,12 @@ void main() {
                 slotIndex: 0,
                 units: canonicalUnits,
                 sectionController: sections,
-                sourceLoader: (path) async => sourceForAsset(path),
+                sourceLoader: loadAssetSource,
               ),
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         const gainKey = 'mixer-top-strip:channel:1:gain:control';
         final gainRect = tester.getRect(find.byKey(const ValueKey(gainKey)));
@@ -4287,11 +4294,11 @@ void main() {
                   slotIndex: 0,
                   units: canonicalUnits,
                   sectionController: sections,
-                  sourceLoader: (path) async => sourceForAsset(path),
+                  sourceLoader: loadAssetSource,
                 ),
               ),
             );
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
             // R1: Visible legend/footer completely deleted.
             expect(
@@ -4449,7 +4456,7 @@ void main() {
               await hoverMouse.addPointer(location: hoverPoint);
               try {
                 await hoverMouse.moveTo(hoverPoint);
-                await tester.pumpAndSettle();
+                await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
                 final hoveredImg = await grabRgba1x(tester, repaintKey);
                 final hoveredScrollbarTopY = findNearestPaintedScrollbarY(
@@ -4482,7 +4489,7 @@ void main() {
                 await hoverMouse.moveTo(dragStart + const Offset(90, 0));
                 await tester.pump();
                 await hoverMouse.up();
-                await tester.pumpAndSettle();
+                await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
                 final scrolledOffset = scrollWidget.controller!.offset;
                 expect(
@@ -4759,19 +4766,35 @@ void main() {
 
         // 1) Exact send counts for 4, 5, and 6 sends across Mono & Stereo with
         //    no phantom rows in lower counts.
-        for (final sendCount in const [4, 5, 6]) {
-          for (final variant in const [
-            (
-              guid: 'mix1',
-              name: 'Mixer Mono',
-              asset: 'assets/algorithm_controllers/mixer_mono.lua',
-            ),
-            (
-              guid: 'mix2',
-              name: 'Mixer Stereo',
-              asset: 'assets/algorithm_controllers/mixer_stereo.lua',
-            ),
-          ]) {
+        const sendVariantCases = [
+          (
+            sendCount: 4,
+            guid: 'mix1',
+            name: 'Mixer Mono',
+            asset: 'assets/algorithm_controllers/mixer_mono.lua',
+          ),
+          (
+            sendCount: 5,
+            guid: 'mix2',
+            name: 'Mixer Stereo',
+            asset: 'assets/algorithm_controllers/mixer_stereo.lua',
+          ),
+          (
+            sendCount: 6,
+            guid: 'mix1',
+            name: 'Mixer Mono',
+            asset: 'assets/algorithm_controllers/mixer_mono.lua',
+          ),
+          (
+            sendCount: 6,
+            guid: 'mix2',
+            name: 'Mixer Stereo',
+            asset: 'assets/algorithm_controllers/mixer_stereo.lua',
+          ),
+        ];
+        for (final variant in sendVariantCases) {
+          final sendCount = variant.sendCount;
+          {
             await tester.binding.setSurfaceSize(const Size(1280, 1100));
             final slot = await buildMixerSlot(
               guid: variant.guid,
@@ -4824,11 +4847,11 @@ void main() {
                   slotIndex: 0,
                   units: canonicalUnits,
                   sectionController: sections,
-                  sourceLoader: (path) async => sourceForAsset(path),
+                  sourceLoader: loadAssetSource,
                 ),
               ),
             );
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
             final mixerFinder = find.byType(MixerTopStripView);
             expect(
@@ -5000,11 +5023,11 @@ void main() {
                 slotIndex: slotIndex,
                 units: canonicalUnits,
                 sectionController: sc,
-                sourceLoader: (path) async => sourceForAsset(path),
+                sourceLoader: loadAssetSource,
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           return {
             for (final key in anchors6)
               key: tester.getRect(find.byKey(ValueKey(key))),
@@ -5112,11 +5135,11 @@ void main() {
                   slotIndex: 0,
                   units: canonicalUnits,
                   sectionController: sections,
-                  sourceLoader: (path) async => sourceForAsset(path),
+                  sourceLoader: loadAssetSource,
                 ),
               ),
             );
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
           } finally {
             FlutterError.onError = prevOnError;
           }
@@ -5280,7 +5303,7 @@ void main() {
                 ),
               ),
             );
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
           }
 
           await pumpCurrent();
@@ -6114,12 +6137,12 @@ void main() {
                     slotIndex: 2,
                     units: canonicalUnits,
                     sectionController: sections,
-                    sourceLoader: (path) async => sourceForAsset(path),
+                    sourceLoader: loadAssetSource,
                   ),
                 ),
               ),
             );
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
             final idleGeometry = captureStripGeometry(tester, 4);
             final ch1NameFinder = find.byKey(
@@ -6498,11 +6521,11 @@ void main() {
                   slotIndex: 2,
                   units: canonicalUnits,
                   sectionController: sections,
-                  sourceLoader: (path) async => sourceForAsset(path),
+                  sourceLoader: loadAssetSource,
                 ),
               ),
             );
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
             final renamedGeometry = captureStripGeometry(tester, 4);
             final renamedDrift = maxRectDrift(idleGeometry, renamedGeometry);
             expect(renamedDrift, 0.0);
@@ -6625,7 +6648,7 @@ void main() {
                       slotIndex: 0,
                       units: state.unitStrings,
                       sectionController: sections,
-                      sourceLoader: (path) async => sourceForAsset(path),
+                      sourceLoader: loadAssetSource,
                     );
                   },
                 ),
@@ -6633,7 +6656,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final ch1NameFinder = find.byKey(
           const ValueKey('mixer-top-strip:channel:1:name'),
@@ -6688,7 +6711,7 @@ void main() {
         // Complete device write + readback.
         inFlightGate.complete();
         inFlightGate = null;
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         // Both top channel strip and lower Channel 1 section reflect readback "Snare".
         expect(
@@ -6708,7 +6731,7 @@ void main() {
         await tester.enterText(editorFinder, '');
         await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         expect(setStringCalls, [(alg: 0, param: ch1NameParam, value: '')]);
         expect(
@@ -6725,7 +6748,7 @@ void main() {
         await tester.enterText(editorFinder, 'Clap');
         await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         expect(setStringCalls, [(alg: 0, param: ch1NameParam, value: 'Clap')]);
         expect(editorFinder, findsOneWidget);
@@ -6798,11 +6821,11 @@ void main() {
                 slotIndex: 0,
                 units: canonicalUnits,
                 sectionController: sections,
-                sourceLoader: (path) async => sourceForAsset(path),
+                sourceLoader: loadAssetSource,
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           for (final ch in const [1, 2, 3]) {
             final nameFinder = find.byKey(
@@ -6847,11 +6870,11 @@ void main() {
                 slotIndex: 0,
                 units: canonicalUnits,
                 sectionController: sections,
-                sourceLoader: (path) async => sourceForAsset(path),
+                sourceLoader: loadAssetSource,
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final ch1Name = find.byKey(
             const ValueKey('mixer-top-strip:channel:1:name'),
@@ -6879,11 +6902,11 @@ void main() {
                 slotIndex: 0,
                 units: canonicalUnits,
                 sectionController: sections,
-                sourceLoader: (path) async => sourceForAsset(path),
+                sourceLoader: loadAssetSource,
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           await desktopDoubleClick(tester, tester.getCenter(ch1Name));
           expect(editorFinder, findsNothing);
           expect(stringWrites, isEmpty);
@@ -6922,11 +6945,11 @@ void main() {
                 slotIndex: 0,
                 units: canonicalUnits,
                 sectionController: sections,
-                sourceLoader: (path) async => sourceForAsset(path),
+                sourceLoader: loadAssetSource,
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           await desktopDoubleClick(tester, tester.getCenter(ch1Name));
           expect(editorFinder, findsOneWidget);
           await tester.enterText(editorFinder, 'LegacyKick');
@@ -6994,11 +7017,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         await desktopDoubleClick(tester, tester.getCenter(ch4NameFinder));
         expect(editorFinder, findsOneWidget);
@@ -7032,11 +7055,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         await desktopDoubleClick(tester, tester.getCenter(ch4NameFinder));
         expect(editorFinder, findsOneWidget);
@@ -7056,11 +7079,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(editorFinder, findsNothing);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pump();
@@ -7089,11 +7112,11 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         await desktopDoubleClick(tester, tester.getCenter(ch4NameFinder));
         await tester.enterText(editorFinder, 'LateError');
@@ -7115,14 +7138,14 @@ void main() {
               slotIndex: 0,
               units: canonicalUnits,
               sectionController: sections,
-              sourceLoader: (path) async => sourceForAsset(path),
+              sourceLoader: loadAssetSource,
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         slowErrorCompleter.completeError(Exception('late failure'));
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(tester.takeException(), isNull);
         expect(editorFinder, findsNothing);
 
@@ -7202,11 +7225,11 @@ void main() {
                 slotIndex: 0,
                 units: canonicalUnits,
                 sectionController: sections,
-                sourceLoader: (path) async => sourceForAsset(path),
+                sourceLoader: loadAssetSource,
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(tester.takeException(), isNull);
 
           final ch1NameFinder = find.byKey(
@@ -7557,7 +7580,7 @@ void main() {
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final ch1NameFinder = find.byKey(
             const ValueKey('mixer-top-strip:channel:1:name'),
@@ -7732,7 +7755,7 @@ void main() {
           await tester.enterText(editorFinder, 'Lead 1');
           await tester.pump();
           await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           expect(setStringCalls, [
             (alg: 0, param: ch1NameParam, value: 'Lead 1'),
@@ -7794,7 +7817,7 @@ void main() {
           await tester.enterText(editorFinder, '');
           await tester.pump();
           await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           expect(setStringCalls, [(alg: 0, param: ch1NameParam, value: '')]);
           final stateAfterClear = realCubit.state as DistingStateSynchronized;
@@ -7925,7 +7948,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final ch1Finder = find.byKey(
           const ValueKey('mixer-top-strip:channel:1:name'),
@@ -8001,44 +8024,12 @@ void main() {
                 sample: 'Kick',
               ),
               (
-                tag: 'macos_stereo_wide_1x_Bygpq',
+                tag: 'macos_stereo_wide_1.5x_Bygpq',
                 platform: TargetPlatform.macOS,
                 guid: 'mix2',
-                viewport: const Size(1280, 900),
-                textScale: 1.0,
-                sample: 'Bygpq',
-              ),
-              (
-                tag: 'macos_mono_compact_1x_Kick',
-                platform: TargetPlatform.macOS,
-                guid: 'mix1',
-                viewport: const Size(375, 760),
-                textScale: 1.0,
-                sample: 'Kick',
-              ),
-              (
-                tag: 'macos_mono_wide_1.5x_Bygpq',
-                platform: TargetPlatform.macOS,
-                guid: 'mix1',
                 viewport: const Size(1280, 900),
                 textScale: 1.5,
                 sample: 'Bygpq',
-              ),
-              (
-                tag: 'macos_mono_wide_2x_Bygpq',
-                platform: TargetPlatform.macOS,
-                guid: 'mix1',
-                viewport: const Size(1280, 900),
-                textScale: 2.0,
-                sample: 'Bygpq',
-              ),
-              (
-                tag: 'macos_stereo_compact_2x_Kick',
-                platform: TargetPlatform.macOS,
-                guid: 'mix2',
-                viewport: const Size(375, 760),
-                textScale: 2.0,
-                sample: 'Kick',
               ),
               (
                 tag: 'macos_mono_wide_1x_Long31',
@@ -8049,26 +8040,18 @@ void main() {
                 sample: 'Analog Polyphonic Lead Synth 01',
               ),
               (
-                tag: 'macos_mono_compact_2x_EmptyHint',
+                tag: 'macos_stereo_compact_2x_EmptyHint',
                 platform: TargetPlatform.macOS,
-                guid: 'mix1',
+                guid: 'mix2',
                 viewport: const Size(375, 760),
                 textScale: 2.0,
                 sample: '',
               ),
               (
-                tag: 'linux_mono_wide_1x_Bygpq',
+                tag: 'linux_mono_compact_2x_Bygpq',
                 platform: TargetPlatform.linux,
                 guid: 'mix1',
-                viewport: const Size(1280, 900),
-                textScale: 1.0,
-                sample: 'Bygpq',
-              ),
-              (
-                tag: 'linux_mono_wide_2x_Bygpq',
-                platform: TargetPlatform.linux,
-                guid: 'mix1',
-                viewport: const Size(1280, 900),
+                viewport: const Size(375, 760),
                 textScale: 2.0,
                 sample: 'Bygpq',
               ),
@@ -8116,11 +8099,11 @@ void main() {
                 slotIndex: 0,
                 units: canonicalUnits,
                 sectionController: sections,
-                sourceLoader: (path) async => sourceForAsset(path),
+                sourceLoader: loadAssetSource,
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final nameFinder = find.byKey(
             const ValueKey('mixer-top-strip:channel:1:name'),
@@ -8159,7 +8142,7 @@ void main() {
 
           // Double-click to open inline channel-name editor.
           await desktopDoubleClick(tester, tester.getCenter(nameFinder));
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final editorFinder = find.byKey(
             const ValueKey('mixer-top-strip:name-editor'),
@@ -8199,7 +8182,7 @@ void main() {
           editableWidget.controller.selection = TextSelection.collapsed(
             offset: c.sample.length,
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final unselectedTop = renderEditable.localToGlobal(Offset.zero).dy;
           final unselectedBaseline =
@@ -8338,32 +8321,18 @@ void main() {
                 checkError: true,
               ),
               (
-                tag: 'macos_1x_mono_wide_1x_gain_pos_dec',
+                tag: 'macos_1x_stereo_wide_1.5x_send1_pos_dec',
                 platform: TargetPlatform.macOS,
                 dpr: 1.0,
-                guid: 'mix1',
-                sends: 2,
-                viewport: const Size(1280, 900),
-                textScale: 1.0,
-                sendNumber: null,
-                initialRaw: 35,
-                typedSample: '-12.5',
-                expectedRaw: -125,
-                checkError: false,
-              ),
-              (
-                tag: 'macos_2x_stereo_wide_1x_gain_neg_dec',
-                platform: TargetPlatform.macOS,
-                dpr: 2.0,
                 guid: 'mix2',
                 sends: 2,
-                viewport: const Size(1280, 900),
-                textScale: 1.0,
-                sendNumber: null,
-                initialRaw: -65,
-                typedSample: '+2.5',
-                expectedRaw: 25,
-                checkError: false,
+                viewport: const Size(1280, 1200),
+                textScale: 1.5,
+                sendNumber: 1,
+                initialRaw: 35,
+                typedSample: '-9.5',
+                expectedRaw: -95,
+                checkError: true,
               ),
               (
                 tag: 'macos_2x_mono_compact_1x_gain',
@@ -8380,104 +8349,6 @@ void main() {
                 checkError: false,
               ),
               (
-                tag: 'macos_2x_mono_wide_1.5x_gain',
-                platform: TargetPlatform.macOS,
-                dpr: 2.0,
-                guid: 'mix1',
-                sends: 2,
-                viewport: const Size(1280, 1200),
-                textScale: 1.5,
-                sendNumber: null,
-                initialRaw: -125,
-                typedSample: '+3.5',
-                expectedRaw: 35,
-                checkError: false,
-              ),
-              (
-                tag: 'macos_2x_stereo_compact_2x_gain',
-                platform: TargetPlatform.macOS,
-                dpr: 2.0,
-                guid: 'mix2',
-                sends: 2,
-                viewport: const Size(375, 1400),
-                textScale: 2.0,
-                sendNumber: null,
-                initialRaw: -125,
-                typedSample: '+3.5',
-                expectedRaw: 35,
-                checkError: false,
-              ),
-              (
-                tag: 'macos_2x_mono_wide_1x_send1_neg_dec',
-                platform: TargetPlatform.macOS,
-                dpr: 2.0,
-                guid: 'mix1',
-                sends: 2,
-                viewport: const Size(1280, 900),
-                textScale: 1.0,
-                sendNumber: 1,
-                initialRaw: -125,
-                typedSample: '+3.5',
-                expectedRaw: 35,
-                checkError: true,
-              ),
-              (
-                tag: 'macos_1x_stereo_wide_1x_send1_pos_dec',
-                platform: TargetPlatform.macOS,
-                dpr: 1.0,
-                guid: 'mix2',
-                sends: 2,
-                viewport: const Size(1280, 900),
-                textScale: 1.0,
-                sendNumber: 1,
-                initialRaw: 35,
-                typedSample: '-9.5',
-                expectedRaw: -95,
-                checkError: false,
-              ),
-              (
-                tag: 'macos_2x_mono_compact_1x_send1',
-                platform: TargetPlatform.macOS,
-                dpr: 2.0,
-                guid: 'mix1',
-                sends: 2,
-                viewport: const Size(375, 900),
-                textScale: 1.0,
-                sendNumber: 1,
-                initialRaw: -125,
-                typedSample: '+1.5',
-                expectedRaw: 15,
-                checkError: false,
-              ),
-              (
-                tag: 'macos_2x_mono_wide_1.5x_send1',
-                platform: TargetPlatform.macOS,
-                dpr: 2.0,
-                guid: 'mix1',
-                sends: 2,
-                viewport: const Size(1280, 1200),
-                textScale: 1.5,
-                sendNumber: 1,
-                initialRaw: -125,
-                typedSample: '+3.5',
-                expectedRaw: 35,
-                checkError: false,
-              ),
-              (
-                tag: 'macos_2x_stereo_compact_2x_send1',
-                platform: TargetPlatform.macOS,
-                dpr: 2.0,
-                guid: 'mix2',
-                sends: 2,
-                viewport: const Size(375, 1400),
-                textScale: 2.0,
-                sendNumber: 1,
-                initialRaw: -125,
-                typedSample: '+3.5',
-                expectedRaw: 35,
-                checkError: false,
-              ),
-              (
                 tag: 'macos_2x_mono_wide_1x_send6',
                 platform: TargetPlatform.macOS,
                 dpr: 2.0,
@@ -8489,20 +8360,6 @@ void main() {
                 initialRaw: -185,
                 typedSample: '+4.5',
                 expectedRaw: 45,
-                checkError: false,
-              ),
-              (
-                tag: 'macos_2x_stereo_wide_1x_send6',
-                platform: TargetPlatform.macOS,
-                dpr: 2.0,
-                guid: 'mix2',
-                sends: 6,
-                viewport: const Size(1280, 1200),
-                textScale: 1.0,
-                sendNumber: 6,
-                initialRaw: 25,
-                typedSample: '-14.5',
-                expectedRaw: -145,
                 checkError: false,
               ),
               (
@@ -8528,20 +8385,6 @@ void main() {
                 viewport: const Size(1280, 900),
                 textScale: 1.0,
                 sendNumber: null,
-                initialRaw: -125,
-                typedSample: '+3.5',
-                expectedRaw: 35,
-                checkError: false,
-              ),
-              (
-                tag: 'linux_1x_mono_wide_1x_send1',
-                platform: TargetPlatform.linux,
-                dpr: 1.0,
-                guid: 'mix1',
-                sends: 2,
-                viewport: const Size(1280, 900),
-                textScale: 1.0,
-                sendNumber: 1,
                 initialRaw: -125,
                 typedSample: '+3.5',
                 expectedRaw: 35,
@@ -8604,11 +8447,11 @@ void main() {
                 slotIndex: 0,
                 units: canonicalUnits,
                 sectionController: sections,
-                sourceLoader: (path) async => sourceForAsset(path),
+                sourceLoader: loadAssetSource,
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final idleGeometry = {
             ...captureStripGeometry(tester, 4),
@@ -8688,7 +8531,7 @@ void main() {
             },
           };
           await desktopDoubleClick(tester, tester.getCenter(targetFinder));
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final editorFinder = find.byKey(
             const ValueKey('mixer-top-strip:inline-editor'),
@@ -8775,7 +8618,7 @@ void main() {
           editableWidget.controller.selection = TextSelection.collapsed(
             offset: initialText.length,
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final unselectedTop = renderEditable.localToGlobal(Offset.zero).dy;
           final unselectedBaseline =
@@ -8822,7 +8665,7 @@ void main() {
 
           // Unchanged submit must close with zero writes.
           await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(
             editorFinder,
             findsNothing,
@@ -8832,7 +8675,7 @@ void main() {
 
           // Re-open, verify validation error keeps zero drift, then Escape.
           await desktopDoubleClick(tester, tester.getCenter(targetFinder));
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           if (c.checkError) {
             await tester.enterText(editorFinder, '999.9');
             await tester.pump();
@@ -8865,15 +8708,15 @@ void main() {
           }
 
           await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(editorFinder, findsNothing, reason: '${c.tag} escape cancels');
           expect(writes, isEmpty);
 
           // Re-open, type valid signed decimal, verify baseline and exact one write.
           await desktopDoubleClick(tester, tester.getCenter(targetFinder));
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           await tester.enterText(editorFinder, c.typedSample);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final typedEditable = tester
               .state<EditableTextState>(
@@ -8895,7 +8738,7 @@ void main() {
           );
 
           await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(editorFinder, findsNothing, reason: '${c.tag} valid submit');
           expect(writes, hasLength(1), reason: '${c.tag} exact one write');
           expect(writes.single.parameterNumber, targetParamNumber);

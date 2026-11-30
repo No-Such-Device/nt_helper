@@ -69,9 +69,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     registerFallbackValue(DistingState.initial());
     registerFallbackValue(Uint8List(0));
-    pluginBytes = File(
-      'test/fixtures/plugins/directionalSequencer.o',
-    ).readAsBytesSync();
+    pluginBytes = File('test/fixtures/plugins/directionalSequencer.o')
+        .readAsBytesSync();
     otherGuidBytes = _withGuidPrefix(pluginBytes, 'XY');
   });
 
@@ -83,15 +82,12 @@ void main() {
     rootEntries = [];
 
     when(() => mockDatabase.metadataDao).thenReturn(mockMetadataDao);
-    when(
-      () => mockDatabase.pluginInstallationsDao,
-    ).thenReturn(mockPluginInstallationsDao);
-    when(
-      () => mockMetadataDao.hasCachedAlgorithms(),
-    ).thenAnswer((_) async => false);
-    when(
-      () => mockMetadataDao.invalidateAlgorithmInfoCache(),
-    ).thenAnswer((_) async {});
+    when(() => mockDatabase.pluginInstallationsDao)
+        .thenReturn(mockPluginInstallationsDao);
+    when(() => mockMetadataDao.hasCachedAlgorithms())
+        .thenAnswer((_) async => false);
+    when(() => mockMetadataDao.invalidateAlgorithmInfoCache())
+        .thenAnswer((_) async {});
     when(
       () => mockPluginInstallationsDao.recordPluginByPath(
         installationPath: any(named: 'installationPath'),
@@ -103,18 +99,19 @@ void main() {
       ),
     ).thenAnswer((_) async => 1);
 
-    cubit = DistingCubit(mockDatabase, midiCommand: MockMidiCommand());
+    cubit = DistingCubit(
+      mockDatabase,
+      midiCommand: MockMidiCommand(),
+      pacingDelay: (_) async {},
+    );
 
     when(() => mockDisting.requestWake()).thenAnswer((_) async {});
-    when(
-      () => mockDisting.requestDirectoryListing(any()),
-    ).thenAnswer((_) async => DirectoryListing(entries: []));
-    when(
-      () => mockDisting.requestDirectoryListing(_root),
-    ).thenAnswer((_) async => DirectoryListing(entries: rootEntries));
-    when(
-      () => mockDisting.requestDirectoryCreate(any()),
-    ).thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
+    when(() => mockDisting.requestDirectoryListing(any()))
+        .thenAnswer((_) async => DirectoryListing(entries: []));
+    when(() => mockDisting.requestDirectoryListing(_root))
+        .thenAnswer((_) async => DirectoryListing(entries: rootEntries));
+    when(() => mockDisting.requestDirectoryCreate(any()))
+        .thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
     when(
       () => mockDisting.requestFileUploadChunk(
         any(),
@@ -123,20 +120,16 @@ void main() {
         createAlways: any(named: 'createAlways'),
       ),
     ).thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
-    when(
-      () => mockDisting.requestFileDownload(any()),
-    ).thenAnswer((_) async => pluginBytes);
-    when(
-      () => mockDisting.requestFileDelete(any()),
-    ).thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
+    when(() => mockDisting.requestFileDownload(any()))
+        .thenAnswer((_) async => pluginBytes);
+    when(() => mockDisting.requestFileDelete(any()))
+        .thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
     when(() => mockDisting.requestRescanPlugins()).thenAnswer((_) async {});
     when(() => mockDisting.requestNewPreset()).thenAnswer((_) async {});
-    when(
-      () => mockDisting.requestLoadPreset(any(), any()),
-    ).thenAnswer((_) async {});
-    when(
-      () => mockDisting.requestNumAlgorithmsInPreset(),
-    ).thenAnswer((_) async => 0);
+    when(() => mockDisting.requestLoadPreset(any(), any()))
+        .thenAnswer((_) async {});
+    when(() => mockDisting.requestNumAlgorithmsInPreset())
+        .thenAnswer((_) async => 0);
     when(() => mockDisting.requestPresetName()).thenAnswer((_) async => 'Test');
   });
 
@@ -230,9 +223,8 @@ void main() {
 
     test('keeps same-name root file with a different GUID', () async {
       rootEntries.add(_file('seq.o'));
-      when(
-        () => mockDisting.requestFileDownload(_rootFile),
-      ).thenAnswer((_) async => otherGuidBytes);
+      when(() => mockDisting.requestFileDownload(_rootFile))
+          .thenAnswer((_) async => otherGuidBytes);
       emitSynchronized();
 
       final outcome = await cubit.installPlugin('vendor/seq.o', pluginBytes);
@@ -272,9 +264,8 @@ void main() {
       final downloaded = verify(
         () => mockDisting.requestFileDownload(captureAny()),
       ).captured;
-      final deleted = verify(
-        () => mockDisting.requestFileDelete(captureAny()),
-      ).captured;
+      final deleted = verify(() => mockDisting.requestFileDelete(captureAny()))
+          .captured;
       expect(downloaded, [_rootFile]);
       expect(deleted, [_rootFile]);
     });
@@ -351,9 +342,8 @@ void main() {
       test('delete status ${status?.message ?? 'null'} reports deletion '
           'failed and keeps install', () async {
         rootEntries.add(_file('seq.o'));
-        when(
-          () => mockDisting.requestFileDelete(_rootFile),
-        ).thenAnswer((_) async => status);
+        when(() => mockDisting.requestFileDelete(_rootFile))
+            .thenAnswer((_) async => status);
         emitSynchronized();
 
         final outcome = await cubit.installPlugin('vendor/seq.o', pluginBytes);
@@ -372,9 +362,8 @@ void main() {
     unverifiable.forEach((name, download) {
       test('$name keeps the root file as could not be verified', () async {
         rootEntries.add(_file('seq.o'));
-        when(
-          () => mockDisting.requestFileDownload(_rootFile),
-        ).thenAnswer((_) => download());
+        when(() => mockDisting.requestFileDownload(_rootFile))
+            .thenAnswer((_) => download());
         emitSynchronized();
 
         final outcome = await cubit.installPlugin('vendor/seq.o', pluginBytes);
@@ -387,9 +376,8 @@ void main() {
     });
 
     test('listing failure keeps root file as could not be verified', () async {
-      when(
-        () => mockDisting.requestDirectoryListing(_root),
-      ).thenThrow(Exception('sd busy'));
+      when(() => mockDisting.requestDirectoryListing(_root))
+          .thenThrow(Exception('sd busy'));
       emitSynchronized();
 
       final outcome = await cubit.installPlugin('vendor/seq.o', pluginBytes);

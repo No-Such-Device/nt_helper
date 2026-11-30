@@ -233,7 +233,7 @@ class _PluginDelegate {
 
         // Small delay between chunks to avoid overwhelming the device
         if (uploadPos < fileData.length) {
-          await Future.delayed(const Duration(milliseconds: 50));
+          await _cubit._pacingDelay(const Duration(milliseconds: 50));
         }
       } catch (e) {
         throw Exception("Upload failed at position $uploadPos: $e");
@@ -258,7 +258,7 @@ class _PluginDelegate {
     if (extension == 'o') {
       try {
         // Brief delay to allow hardware to finish file operations
-        await Future.delayed(const Duration(milliseconds: 200));
+        await _cubit._pacingDelay(const Duration(milliseconds: 200));
         await disting.requestRescanPlugins();
         // Invalidate algorithm info cache since plugins changed
         await _cubit._metadataDao.invalidateAlgorithmInfoCache();
@@ -574,7 +574,7 @@ class _PluginDelegate {
 
         // Small delay between chunks
         if (uploadPos < fileData.length) {
-          await Future.delayed(const Duration(milliseconds: 50));
+          await _cubit._pacingDelay(const Duration(milliseconds: 50));
         }
       } catch (e) {
         throw Exception("Upload failed at position $uploadPos: $e");
@@ -705,7 +705,7 @@ class _PluginDelegate {
       // updated specifications instead of requiring a second button press.
       AlgorithmInfo? updatedInfo;
       for (var attempt = 0; attempt < 5; attempt++) {
-        await Future.delayed(const Duration(seconds: 1));
+        await _cubit._pacingDelay(const Duration(seconds: 1));
         updatedInfo = await disting.requestAlgorithmInfo(
           algorithm.algorithmIndex,
         );

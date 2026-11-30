@@ -1166,6 +1166,40 @@ class PatchMapRow extends StatefulWidget {
 }
 
 class _PatchMapRowState extends State<PatchMapRow> {
+  static final Map<int, List<DropdownMenuItem<int>>> _colourItemsCache = {};
+
+  static List<DropdownMenuItem<int>> _colourItemsFor(Color outline) {
+    return _colourItemsCache.putIfAbsent(
+      outline.toARGB32(),
+      () => List.unmodifiable([
+        for (var i = 0; i < PatchMap.colours.length; i++)
+          DropdownMenuItem<int>(
+            value: i,
+            child: Row(
+              children: [
+                Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: patchCableColours[i],
+                    shape: BoxShape.circle,
+                    border: Border.all(color: outline),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    PatchMap.colours[i],
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ]),
+    );
+  }
+
   final _destination = TextEditingController(),
       _group = TextEditingController(),
       _tag = TextEditingController();
@@ -1255,34 +1289,7 @@ class _PatchMapRowState extends State<PatchMapRow> {
                   _edit('colour', value);
                 }
               : null,
-          items: [
-            for (var i = 0; i < PatchMap.colours.length; i++)
-              DropdownMenuItem(
-                value: i,
-                child: Row(
-                  children: [
-                    Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: patchCableColours[i],
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        PatchMap.colours[i],
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
+          items: _colourItemsFor(Theme.of(context).colorScheme.outline),
         ),
       );
     }
