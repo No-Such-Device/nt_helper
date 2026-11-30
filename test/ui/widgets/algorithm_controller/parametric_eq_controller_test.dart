@@ -438,6 +438,429 @@ void main() {
     );
   });
 
+  testWidgets('EQ right gutter uses the same Enable binding as the switch', (
+    tester,
+  ) async {
+    final slot = await _eqpaSlot(
+      resolver,
+      channels: 2,
+      bands: 4,
+      overrides: {
+        '1:Width': 2,
+        '1:1:Enable': 0,
+        '1:1:Type': 6,
+        '1:1:Frequency': 3000,
+        '1:1:Gain': 60,
+        '1:1:Q': 62,
+        '2:1:Enable': 1,
+      },
+    );
+    final manager = _MockMidiManager();
+    var state = _synchronizedState(manager, slot);
+    final slotIndex = slot.algorithm.algorithmIndex;
+    var acceptWrite = true;
+    void updateReadback(Map<int, int> values) {
+      final slots = [...state.slots];
+      slots[slotIndex] = _withParamValues(slots[slotIndex], values);
+      state = state.copyWith(slots: slots);
+      stateStream.add(state);
+    }
+
+    when(() => cubit.state).thenAnswer((_) => state);
+    when(
+      () => cubit.updateParameterValue(
+        algorithmIndex: any(named: 'algorithmIndex'),
+        parameterNumber: any(named: 'parameterNumber'),
+        value: any(named: 'value'),
+        userIsChangingTheValue: any(named: 'userIsChangingTheValue'),
+      ),
+    ).thenAnswer((invocation) async {
+      final argument = invocation.namedArguments;
+      final write = (
+        algorithmIndex: argument[#algorithmIndex] as int,
+        parameterNumber: argument[#parameterNumber] as int,
+        value: argument[#value] as int,
+        changing: argument[#userIsChangingTheValue] as bool,
+      );
+      writes.add(write);
+      if (acceptWrite && !write.changing) {
+        expect(write.algorithmIndex, slotIndex);
+        updateReadback({write.parameterNumber: write.value});
+      }
+    });
+    final sections = AlgorithmControllerSectionController(
+      initiallyCollapsed: true,
+    );
+    addTearDown(sections.dispose);
+    await tester.binding.setSurfaceSize(const Size(720, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      _LiveEqHarness(
+        cubit: cubit,
+        slotIndex: slot.algorithm.algorithmIndex,
+        source: eqSource,
+        units: metadataUnits,
+        sectionController: sections,
+      ),
+    );
+    await tester.pumpAndSettle();
+    sections.controllerFor('root/0').expand();
+    sections.controllerFor('root/0/2').expand();
+    await tester.pumpAndSettle();
+    sections.controllerFor('root/1').expand();
+    await tester.pumpAndSettle();
+    Finder digitFor(int channel, int band) =>
+        find.bySemanticsLabel('Channel $channel · Band $band Enable');
+    final digit = digitFor(1, 1);
+    final neighbor = digitFor(2, 1);
+    final enableNumber = _paramNum(slot, '1:1:Enable');
+    final events = find.byType(InteractiveAlgorithmControllerCanvas);
+    AlgorithmControllerCanvas graph(int channel) => tester
+        .widget<InteractiveAlgorithmControllerCanvas>(events.at(channel - 1))
+        .node;
+    List<AlgorithmControllerCanvasPoint> curve(int channel) =>
+        graph(channel).shapes
+            .whereType<AlgorithmControllerPolyline>()
+            .single
+            .points;
+    List<AlgorithmControllerCanvasTarget> targets(int channel) =>
+        graph(channel).targets;
+    final offCurve = curve(1);
+    final otherCurve = curve(2);
+    final originalValues = state.slots[slotIndex].values;
+    final thumb = _bandPoint(
+      tester.getRect(
+        find.byKey(const ValueKey('algorithm-controller-canvas-surface')).first,
+      ),
+      3000 / 16383,
+      6,
+    );
+    SemanticsData digitSemantics(Finder finder) =>
+        tester.getSemantics(finder).getSemanticsData();
+    bool on(Finder finder) =>
+        digitSemantics(finder).flagsCollection.isToggled == ui.Tristate.isTrue;
+    void expectEnableWrite(int value) {
+      expect(writes, [
+        (
+          algorithmIndex: slotIndex,
+          parameterNumber: enableNumber,
+          value: value,
+          changing: false,
+        ),
+      ]);
+      writes.clear();
+    }
+
+    final toggle = find.widgetWithText(SwitchListTile, 'Enabled');
+    expect(digit, findsOneWidget);
+    expect(neighbor, findsOneWidget);
+    expect(writes, isEmpty);
+    expect(
+      digitSemantics(digit).flagsCollection.isToggled,
+      ui.Tristate.isFalse,
+    );
+    expect(digitSemantics(digit).hasAction(ui.SemanticsAction.tap), isTrue);
+    expect(on(digit), isFalse);
+    expect(on(neighbor), isTrue);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    expect(targets(1), hasLength(3));
+    expect(targets(2), hasLength(4));
+
+    await tester.tap(digit);
+    await tester.pumpAndSettle();
+    expectEnableWrite(1);
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    final enabledCurve = curve(1);
+    expect(enabledCurve, isNot(equals(offCurve)));
+    expect(targets(1), hasLength(4));
+
+    await _mouseClick(tester, thumb);
+    expect(find.textContaining('Channel 1 · Band 1 · Peak'), findsOneWidget);
+    final focus = Focus.of(
+      tester.element(find.descendant(of: digit, matching: find.text('1'))),
+    );
+    focus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(focus.hasPrimaryFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expectEnableWrite(0);
+    expect(on(digit), isFalse);
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    expect(
+      targets(1).map((target) => target.id),
+      isNot(contains('eq-ch1-band1')),
+    );
+    expect(curve(1), equals(offCurve));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expectEnableWrite(1);
+    expect(on(digit), isTrue);
+    expect(curve(1), equals(enabledCurve));
+    expect(find.textContaining('Channel 1 · Band 1 · Peak'), findsOneWidget);
+
+    final drag = await tester.startGesture(
+      thumb,
+      kind: PointerDeviceKind.mouse,
+    );
+    await drag.moveBy(const Offset(12, 0));
+    await tester.pump();
+    expect(writes, isNotEmpty);
+    expect(
+      writes.every(
+        (write) =>
+            write.parameterNumber == _paramNum(slot, '1:1:Frequency') &&
+            write.changing,
+      ),
+      isTrue,
+    );
+    writes.clear();
+    await tester.tap(digit);
+    await tester.pumpAndSettle();
+    expectEnableWrite(0);
+    await drag.moveBy(const Offset(20, 0));
+    await drag.up();
+
+    final ghostDrag = await tester.startGesture(
+      thumb,
+      kind: PointerDeviceKind.mouse,
+    );
+    await ghostDrag.moveBy(const Offset(24, 0));
+    await ghostDrag.up();
+    tester.binding.handlePointerEvent(
+      PointerScrollEvent(
+        position: thumb,
+        kind: PointerDeviceKind.mouse,
+        scrollDelta: const Offset(0, -40),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    expect(curve(1), equals(offCurve));
+    expect(state.slots[slotIndex].values, originalValues);
+
+    acceptWrite = false;
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expectEnableWrite(1);
+    expect(on(digit), isFalse);
+    expect(curve(1), equals(offCurve));
+    updateReadback({enableNumber: 1});
+    await tester.pumpAndSettle();
+    expect(on(digit), isTrue);
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    expect(find.textContaining('Channel 1 · Band 1 · Peak'), findsOneWidget);
+    expect(curve(1), equals(enabledCurve));
+
+    acceptWrite = true;
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expectEnableWrite(0);
+    expect(on(digit), isFalse);
+    expect(on(neighbor), isTrue);
+    expect(curve(2), equals(otherCurve));
+    expect(state.slots[slotIndex].values, originalValues);
+    expect(sections.controllerFor('root/0').isExpanded, isTrue);
+    expect(sections.controllerFor('root/0/2').isExpanded, isTrue);
+    expect(sections.controllerFor('root/0/3').isExpanded, isFalse);
+    expect(sections.controllerFor('root/1').isExpanded, isTrue);
+
+    updateReadback({
+      for (var band = 1; band <= 4; band++)
+        _paramNum(slot, '1:$band:Enable'): 0,
+    });
+    await tester.pumpAndSettle();
+    expect(targets(1), isEmpty);
+    expect(curve(1).every((point) => point.y == 0.5), isTrue);
+    for (var band = 1; band <= 4; band++) {
+      expect(on(digitFor(1, band)), isFalse);
+      expect(on(digitFor(2, band)), isTrue);
+    }
+    expect(writes, isEmpty);
+    tester.semantics.tap(find.semantics.byLabel('Channel 1 · Band 1 Enable'));
+    await tester.pumpAndSettle();
+    expectEnableWrite(1);
+    expect(on(digit), isTrue);
+
+    sections.controllerFor('root/0/2').collapse();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(neighbor);
+    await tester.pumpAndSettle();
+    await tester.tap(neighbor, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(writes, [
+      (
+        algorithmIndex: slotIndex,
+        parameterNumber: _paramNum(slot, '2:1:Enable'),
+        value: 0,
+        changing: false,
+      ),
+    ]);
+    expect(on(digit), isTrue);
+    expect(on(neighbor), isFalse);
+    updateReadback({_paramNum(slot, '2:1:Enable'): 1});
+    await tester.pumpAndSettle();
+    expect(on(neighbor), isTrue);
+    expect(curve(2), equals(otherCurve));
+    expect(writes, hasLength(1));
+  });
+
+  testWidgets('EQ gutter fits measured plot bounds and exposes inert bands', (
+    tester,
+  ) async {
+    final initial = await _eqpaSlot(
+      resolver,
+      channels: 1,
+      bands: 3,
+      overrides: {'1:2:Enable': 0, '1:3:Enable': 0},
+    );
+    final slot =
+        _withDisabledParams(initial, {
+          _paramNum(initial, '1:2:Enable'),
+        }).copyWith(
+          parameters: [
+            for (final parameter in initial.parameters)
+              if (parameter.name != '1:4:Enable') parameter,
+          ],
+        );
+    when(() => cubit.state)
+        .thenReturn(_synchronizedState(_MockMidiManager(), slot));
+    final sections = AlgorithmControllerSectionController(
+      initiallyCollapsed: true,
+    );
+    addTearDown(sections.dispose);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final repaintKey = GlobalKey();
+
+    await tester.binding.setSurfaceSize(const Size(840, 800));
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: repaintKey,
+        child: _LiveEqHarness(
+          cubit: cubit,
+          slotIndex: slot.algorithm.algorithmIndex,
+          source: eqSource,
+          units: metadataUnits,
+          sectionController: sections,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    sections.controllerFor('root/0').expand();
+    sections.controllerFor('root/0/3').expand();
+    await tester.pumpAndSettle();
+    Finder digit(int band) =>
+        find.bySemanticsLabel('Channel 1 · Band $band Enable');
+    Finder caption(int band) =>
+        find.descendant(of: digit(band), matching: find.text('$band'));
+    final surface = find.byKey(
+      const ValueKey('algorithm-controller-canvas-surface'),
+    );
+    final frame = find.byKey(
+      const ValueKey('algorithm-controller-canvas-plot-frame'),
+    );
+    final button1 = find.descendant(
+      of: digit(1),
+      matching: find.byType(TextButton),
+    );
+    final button3 = find.descendant(
+      of: digit(3),
+      matching: find.byType(TextButton),
+    );
+
+    for (final variant in [
+      (width: 840.0, scale: 1.0, badge: 24.0, target: 32.0),
+      (width: 320.0, scale: 1.0, badge: 24.0, target: 32.0),
+      (width: 320.0, scale: 2.0, badge: 32.0, target: 36.0),
+    ]) {
+      tester.platformDispatcher.textScaleFactorTestValue = variant.scale;
+      await tester.binding.setSurfaceSize(Size(variant.width, 800));
+      await tester.pumpAndSettle();
+      final plot = tester.getRect(surface);
+      final axisAndPlot = tester.getRect(frame);
+      expect(axisAndPlot.right, closeTo(plot.right, 0.01));
+      double lastBottom = plot.top;
+      for (var band = 1; band <= 4; band++) {
+        final control = tester.getRect(digit(band));
+        final text = tester.getRect(caption(band));
+        expect(control.left - plot.right, closeTo(6, 0.01));
+        expect(control.top, closeTo(lastBottom, 0.01));
+        expect(control.right, lessThan(variant.width));
+        expect(control.size, Size(44, variant.target));
+        expect(text.center, control.center.translate(0, -0.75));
+        expect(text.width, lessThan(variant.badge));
+        expect(text.height, lessThan(variant.badge));
+        expect(control.intersect(axisAndPlot).isEmpty, isTrue);
+        lastBottom = control.bottom;
+      }
+      expect(tester.takeException(), isNull);
+    }
+
+    final noClip = await _captureImage(tester, repaintKey);
+    final onRect = tester.getRect(button1);
+    final offRect = tester.getRect(button3);
+    final origin = tester.getTopLeft(find.byKey(repaintKey));
+    Offset inside(Rect rect) => rect.center - origin + const Offset(14, 0);
+    final scheme = Theme.of(tester.element(button1)).colorScheme;
+    expect(
+      _maxChannelDiff(_pixelAt(noClip, inside(onRect)), scheme.primary),
+      lessThanOrEqualTo(2),
+    );
+    expect(
+      _maxChannelDiff(_pixelAt(noClip, inside(offRect)), scheme.primary),
+      greaterThan(20),
+    );
+
+    for (final band in [2, 4]) {
+      final data = tester.getSemantics(digit(band)).getSemanticsData();
+      expect(
+        data.flagsCollection.isToggled,
+        ui.Tristate.isFalse,
+        reason: 'Band $band',
+      );
+      expect(data.flagsCollection.isEnabled, ui.Tristate.isFalse);
+      expect(data.hasAction(ui.SemanticsAction.tap), isFalse);
+      await tester.tap(digit(band));
+    }
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, 'Enabled'),
+          )
+          .onChanged,
+      isNull,
+    );
+    Focus.of(tester.element(caption(1))).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(caption(3))).hasPrimaryFocus, isTrue);
+    final focused = await _captureImage(tester, repaintKey);
+    expect(
+      _pixelAt(focused, offRect.center - origin + const Offset(19, 0)),
+      isNot(_pixelAt(noClip, offRect.center - origin + const Offset(19, 0))),
+      reason: 'keyboard focus has a visible overlay outside the badge',
+    );
+    expect(writes, isEmpty);
+
+    await tester.binding.setSurfaceSize(const Size(840, 440));
+    await tester.pumpAndSettle();
+    final scroll = Scrollable.of(tester.element(digit(1))).position;
+    final plot = tester.getRect(surface);
+    final before = scroll.pixels;
+    await tester.dragFrom(
+      Offset(plot.right + 3, plot.center.dy),
+      const Offset(0, -78),
+    );
+    await tester.pumpAndSettle();
+    expect(scroll.pixels, greaterThan(before));
+    expect(writes, isEmpty);
+  });
+
   group('Parametric EQ native interaction walkthrough', () {
     testWidgets(
       'grab badge, cross neighbor with stable ID, per-plot drag dimming with before/during/after pixel + PNG capture, and multi-channel isolation',
@@ -2449,8 +2872,8 @@ void main() {
             );
             final ch1ReadoutRect = tester.getRect(readouts.at(0));
             final ch2ReadoutRect = tester.getRect(readouts.at(1));
-            final plotFrames = find.byKey(
-              const ValueKey('algorithm-controller-canvas-plot-frame'),
+            final plotFrames = find.byType(
+              AlgorithmControllerCanvasPlotFrameView,
             );
             final surfaces = find.byKey(
               const ValueKey('algorithm-controller-canvas-surface'),
@@ -2766,7 +3189,8 @@ void main() {
 
           final rect = tester.getRect(surfaceFinder);
           final b1Center = _bandPoint(rect, 2800 / 16383, 5.0);
-          final offCenterStart = b1Center + const Offset(0, -6);
+          final radius = 0.072 * math.min(rect.width, rect.height);
+          final offCenterStart = b1Center + Offset(0, -radius * 0.75);
 
           // 1) Off-center horizontal drag -> Editing during drag, zero Gain writes, neutral + raw on release.
           final drag = await tester.startGesture(
@@ -4076,7 +4500,7 @@ void main() {
             label: 'compact-1x-light',
           ),
           (
-            size: Size(360, 900),
+            size: Size(410, 900),
             scale: 2.0,
             brightness: Brightness.dark,
             label: 'compact-2x-dark',
@@ -4138,6 +4562,7 @@ void main() {
             textTheme: theme.textTheme,
             textScaler: TextScaler.linear(cfg.scale),
             textDirection: TextDirection.ltr,
+            fitWidth: true,
           );
 
           // Authoritative single plot rect matches rendered surface within <= 0.5 px.
@@ -7407,9 +7832,16 @@ void main() {
           );
 
           // 5) Selected handle (Band 1): primary fill, onPrimary text, onSurface outer ring.
-          final b1FillPixel = _pixelAt(
+          final b1FillPixel = _closestColorInRect(
             snap,
-            px(b1Local + Offset(radiusPx * 0.52, 0)),
+            pxRect(
+              Rect.fromCenter(
+                center: b1Local + Offset(radiusPx * 0.52, 0),
+                width: radiusPx * 0.36,
+                height: radiusPx * 0.8,
+              ),
+            ),
+            cs.primary,
           );
           expect(
             _maxChannelDiff(b1FillPixel, cs.primary),

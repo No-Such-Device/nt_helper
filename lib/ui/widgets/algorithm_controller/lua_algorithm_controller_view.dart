@@ -684,19 +684,111 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
     if (binding == null) {
       return _missingParameter(context, node.label, node.parameterNumber);
     }
-    final enabled = node.enabled && !binding.disabled;
     return SwitchListTile.adaptive(
       contentPadding: EdgeInsets.zero,
       title: Text(node.label),
       value: binding.value == node.onValue,
-      onChanged: enabled
-          ? (selected) => _writeParameter(
-              context,
-              node.parameterNumber,
-              selected ? node.onValue : node.offValue,
-              changing: false,
-            )
-          : null,
+      onChanged: _toggleOnChanged(context, node, binding),
+    );
+  }
+
+  ValueChanged<bool>? _toggleOnChanged(
+    BuildContext context,
+    AlgorithmControllerToggle node,
+    _AlgorithmControllerParameterBinding binding,
+  ) {
+    if (!node.enabled || binding.disabled) return null;
+    return (selected) => _writeParameter(
+      context,
+      node.parameterNumber,
+      selected ? node.onValue : node.offValue,
+      changing: false,
+    );
+  }
+
+  Widget _buildPlotToggles(
+    BuildContext context,
+    List<AlgorithmControllerCanvasPlotToggle> toggles,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final style = theme.textTheme.labelMedium!.copyWith(
+      fontSize: 12,
+      height: 1,
+    );
+    final textSize = MediaQuery.textScalerOf(context).scale(12);
+    final badgeSize = math.max(24.0, textSize + 8);
+    final buttonStyle = TextButton.styleFrom(
+      minimumSize: Size.zero,
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
+      overlayColor: scheme.primary,
+    );
+
+    Widget buildToggle(AlgorithmControllerCanvasPlotToggle item) {
+      final toggle = item.toggle;
+      final binding = toggle == null ? null : _binding(toggle.parameterNumber);
+      final selected = toggle != null && binding?.value == toggle.onValue;
+      final onChanged = toggle == null || binding == null
+          ? null
+          : _toggleOnChanged(context, toggle, binding);
+      final enabled = onChanged != null;
+      final (fill, border, foreground) = switch ((selected, enabled)) {
+        (true, true) => (scheme.primary, scheme.primary, scheme.onPrimary),
+        (true, false) => (
+          scheme.outlineVariant,
+          scheme.outlineVariant,
+          scheme.surface,
+        ),
+        (false, true) => (null, scheme.outline, scheme.onSurface),
+        (false, false) => (
+          null,
+          scheme.outlineVariant,
+          scheme.onSurfaceVariant,
+        ),
+      };
+
+      return MergeSemantics(
+        key: ValueKey(item.targetId),
+        child: Semantics(
+          label: item.label,
+          toggled: selected,
+          child: SizedBox(
+            width: math.max(44.0, badgeSize + 8),
+            height: math.max(32.0, badgeSize + 4),
+            child: TextButton(
+              style: buttonStyle,
+              onPressed: onChanged == null ? null : () => onChanged(!selected),
+              child: ExcludeSemantics(
+                child: Container(
+                  width: badgeSize,
+                  height: badgeSize,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: fill,
+                    border: Border.all(color: border),
+                  ),
+                  child: Transform.translate(
+                    offset: const Offset(0, -0.75),
+                    transformHitTests: false,
+                    child: Text(
+                      item.badge,
+                      style: style.copyWith(color: foreground),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: toggles.map(buildToggle).toList(),
     );
   }
 
@@ -758,6 +850,9 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
       onWriteParameter: (parameterNumber, value, {required changing}) =>
           _writeParameter(context, parameterNumber, value, changing: changing),
       onInteraction: onCanvasInteraction,
+      plotTrailing: node.plotToggles.isEmpty
+          ? null
+          : _buildPlotToggles(context, node.plotToggles),
     );
 
     if (node.selectionSlider != null) {
