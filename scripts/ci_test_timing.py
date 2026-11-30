@@ -26,6 +26,10 @@ EVENT_FIELDS = {
 }
 
 
+class TimingError(ValueError):
+    pass
+
+
 def drain(source, capture):
     while chunk := os.read(source, 64 * 1024):
         if len(capture) <= MAX_RAW:
@@ -63,25 +67,29 @@ def run_suite(directory):
 
 def suite_path(value, root):
     if not isinstance(value, str):
-        raise ValueError("missing suite path")
+        raise TimingError("missing suite path")
     path = value.removeprefix(str(root) + "/")
     if len(path) > 300 or not TEST_PATH.fullmatch(path) or {"..", "."}.intersection(path.split("/")):
-        raise ValueError("invalid suite path")
+        raise TimingError("invalid suite path")
     return path
 
 
 def case_name(value):
     if not isinstance(value, str):
-        raise ValueError("invalid test name")
+        raise TimingError("invalid test name")
     name = PRIVATE_PATH.sub("[path withheld]", " ".join(value.split()))
-    if not 0 < len(name) <= 600 or not name.isprintable():
-        raise ValueError("invalid test name")
+    if not name:
+        raise TimingError("empty test name")
+    name = "".join(char if char.isprintable() else repr(char)[1:-1] for char in name)
+    if len(name) > 600:
+        suffix = hashlib.sha256(name.encode()).hexdigest()[:12]
+        name = name[:584] + "... " + suffix
     return name
 
 
 def integer(value, limit):
     if type(value) is not int or not 0 <= value <= limit:
-        raise ValueError("invalid numeric field")
+        raise TimingError("invalid numeric field")
     return value
 
 
@@ -119,13 +127,13 @@ def project_events(raw, root):
                 row["result"] not in ("success", "failure", "error")
                 or type(row["hidden"]) is not bool or type(row["skipped"]) is not bool
             ):
-                raise ValueError("invalid test result")
+                raise TimingError("invalid test result")
         elif kind == "allSuites":
             integer(row["count"], MAX_CASES)
         elif kind == "start" and not re.fullmatch(r"0\.1\.\d{1,3}", row["protocolVersion"]):
-            raise ValueError("unknown reporter protocol")
+            raise TimingError("unknown reporter protocol")
         elif kind == "done" and row["success"] is not None and type(row["success"]) is not bool:
-            raise ValueError("invalid reporter outcome")
+            raise TimingError("invalid reporter outcome")
         yield row
 
 
@@ -153,7 +161,7 @@ def pack(raw, directory, output, local, status):
     root = Path.cwd().resolve()
     meta = manifest(root, local, status)
     if not local and meta["sha"] != os.environ["GITHUB_SHA"]:
-        raise ValueError("checkout differs from the main-push SHA")
+        raise TimingError("checkout differs from the main-push SHA")
     upload = directory / "upload"
     upload.mkdir(mode=0o700)
     metadata = json.dumps(meta, separators=(",", ":")).encode() + b"\n"
@@ -164,7 +172,7 @@ def pack(raw, directory, output, local, status):
             data = json.dumps(event, separators=(",", ":")).encode() + b"\n"
             length += len(data)
             if length > MAX_REPORT:
-                raise ValueError("timing report exceeds size bound")
+                raise TimingError("timing report exceeds size bound")
             handle.write(data)
     upload.rename(output)
 
@@ -184,8 +192,10 @@ def main():
         try:
             if raw:
                 pack(raw, directory, destination / "nt-helper-ci-timing", local, status)
-        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-            print("CI timing report unavailable.", file=sys.stderr)
+        except TimingError as error:
+            print(f"CI timing report unavailable ({error}).", file=sys.stderr)
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+            print(f"CI timing report unavailable ({type(error).__name__}).", file=sys.stderr)
     return status if status >= 0 else 128 - status
 
 

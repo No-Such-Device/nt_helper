@@ -56,7 +56,13 @@ class TestCiTiming(unittest.TestCase):
         with self.assertRaises(ValueError):
             timing.suite_path("/outside/test/a_test.dart", Path("/workspace"))
         with self.assertRaises(ValueError):
-            timing.case_name("case\x00message")
+            timing.case_name({})
+
+    def test_names_keep_control_characters_out_of_the_export(self):
+        self.assertEqual(timing.case_name("case\x00message"), r"case\x00message")
+        long_name = "case " + "long " * 200
+        self.assertEqual(len(timing.case_name(long_name)), 600)
+        self.assertNotEqual(timing.case_name(long_name), timing.case_name(long_name + "different"))
 
 
 if __name__ == "__main__":
