@@ -27,9 +27,15 @@ final class ScientificPlotPalette {
     required this.handleDimmedFill,
     required this.handleDimmedBorder,
     required this.handleDimmedText,
+    required this.bandTrace1,
+    required this.bandTrace2,
+    required this.bandTrace3,
+    required this.bandTrace4,
   });
 
   factory ScientificPlotPalette.fromColorScheme(ColorScheme colorScheme) {
+    final isDark = colorScheme.brightness == Brightness.dark;
+    final bandAlpha = isDark ? 0.52 : 0.48;
     return ScientificPlotPalette(
       field: colorScheme.surfaceContainerLowest,
       frameBorder: colorScheme.outline,
@@ -50,6 +56,14 @@ final class ScientificPlotPalette {
       handleDimmedFill: colorScheme.surfaceContainer,
       handleDimmedBorder: colorScheme.outline,
       handleDimmedText: colorScheme.onSurfaceVariant,
+      bandTrace1: colorScheme.secondary.withValues(alpha: bandAlpha),
+      bandTrace2: colorScheme.tertiary.withValues(alpha: bandAlpha),
+      bandTrace3: Color.lerp(
+        colorScheme.primary,
+        colorScheme.tertiary,
+        0.55,
+      )!.withValues(alpha: bandAlpha),
+      bandTrace4: colorScheme.onSurfaceVariant.withValues(alpha: bandAlpha),
     );
   }
 
@@ -72,6 +86,10 @@ final class ScientificPlotPalette {
   final Color handleDimmedFill;
   final Color handleDimmedBorder;
   final Color handleDimmedText;
+  final Color bandTrace1;
+  final Color bandTrace2;
+  final Color bandTrace3;
+  final Color bandTrace4;
 
   @override
   bool operator ==(Object other) {
@@ -95,11 +113,15 @@ final class ScientificPlotPalette {
             other.handleActiveOuterRing == handleActiveOuterRing &&
             other.handleDimmedFill == handleDimmedFill &&
             other.handleDimmedBorder == handleDimmedBorder &&
-            other.handleDimmedText == handleDimmedText;
+            other.handleDimmedText == handleDimmedText &&
+            other.bandTrace1 == bandTrace1 &&
+            other.bandTrace2 == bandTrace2 &&
+            other.bandTrace3 == bandTrace3 &&
+            other.bandTrace4 == bandTrace4;
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     field,
     frameBorder,
     gridLine,
@@ -119,7 +141,11 @@ final class ScientificPlotPalette {
     handleDimmedFill,
     handleDimmedBorder,
     handleDimmedText,
-  );
+    bandTrace1,
+    bandTrace2,
+    bandTrace3,
+    bandTrace4,
+  ]);
 }
 
 /// Measured paint geometry for a single axis tick and its optional gutter label.

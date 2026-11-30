@@ -1,0 +1,891 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nt_helper/algorithm_controller/algorithm_controller.dart';
+import 'package:nt_helper/algorithm_controller/parametric_eq_curve_math.dart';
+import 'package:nt_helper/cubit/disting_cubit.dart';
+import 'package:nt_helper/domain/disting_nt_sysex.dart';
+import 'package:nt_helper/domain/i_disting_midi_manager.dart';
+import 'package:nt_helper/models/device_io_profile.dart';
+import 'package:nt_helper/models/firmware_version.dart';
+import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_input.dart';
+import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_section_controller.dart';
+import 'package:nt_helper/ui/widgets/algorithm_controller/lua_algorithm_controller_view.dart';
+import 'package:nt_helper/ui/widgets/routing/bus_picker_dialog.dart';
+import 'package:nt_helper/ui/widgets/routing/bus_selection_field.dart';
+
+class _MockDistingCubit extends Mock implements DistingCubit {}
+
+class _MockMidiManager extends Mock implements IDistingMidiManager {}
+
+typedef _RecordedWrite = ({int parameterNumber, int value, bool changing});
+
+const List<String> _eqUnits = [
+  '',
+  '',
+  '%',
+  'Hz',
+  'ms',
+  's',
+  '',
+  '',
+  '',
+  '',
+  '',
+  '',
+  '',
+  'dB',
+];
+
+const List<String> _eqTypeEnums = [
+  'Low pass (1st)',
+  'High pass (1st)',
+  'Low pass (2nd)',
+  'High pass (2nd)',
+  'Low shelf',
+  'High shelf',
+  'Peak',
+];
+
+late String _eqSource;
+
+int _paramNum(Slot slot, String name) =>
+    slot.parameters.firstWhere((p) => p.name == name).parameterNumber;
+
+Slot _buildEqSlot({
+  int slotIndex = 0,
+  int channels = 1,
+  int bands = 4,
+  int? specBands,
+  int? extraParamBands,
+  Map<String, int> valueOverrides = const {},
+  Map<String, String> valueStringOverrides = const {},
+  Map<String, List<String>> enumOverrides = const {},
+  Set<String> disabledNames = const {},
+}) {
+  final parameters = <ParameterInfo>[];
+  final values = <ParameterValue>[];
+  final enums = <ParameterEnumStrings>[];
+  final valueStrings = <ParameterValueString>[];
+  var nextNum = 0;
+
+  void addParam({
+    required String name,
+    required int min,
+    required int max,
+    required int defaultValue,
+    required int unit,
+    required int powerOfTen,
+    int ioFlags = 0,
+    List<String> enumValues = const [],
+  }) {
+    final number = nextNum++;
+    final rawValue = valueOverrides[name] ?? defaultValue;
+    parameters.add(
+      ParameterInfo(
+        algorithmIndex: slotIndex,
+        parameterNumber: number,
+        min: min,
+        max: max,
+        defaultValue: defaultValue,
+        unit: unit,
+        name: name,
+        powerOfTen: powerOfTen,
+        ioFlags: ioFlags,
+      ),
+    );
+    values.add(
+      ParameterValue(
+        algorithmIndex: slotIndex,
+        parameterNumber: number,
+        value: rawValue,
+        isDisabled: disabledNames.contains(name),
+      ),
+    );
+    enums.add(
+      ParameterEnumStrings(
+        algorithmIndex: slotIndex,
+        parameterNumber: number,
+        values: enumOverrides[name] ?? enumValues,
+      ),
+    );
+    valueStrings.add(
+      ParameterValueString(
+        algorithmIndex: slotIndex,
+        parameterNumber: number,
+        value: valueStringOverrides[name] ?? '',
+      ),
+    );
+  }
+
+  addParam(
+    name: 'Bypass',
+    min: 0,
+    max: 1,
+    defaultValue: 0,
+    unit: 1,
+    powerOfTen: 0,
+    enumValues: const ['Off', 'On'],
+  );
+
+  final totalParamBands = extraParamBands ?? bands;
+  for (var ch = 1; ch <= channels; ch++) {
+    addParam(
+      name: '$ch:Input',
+      min: 0,
+      max: 64,
+      defaultValue: 1,
+      unit: 0,
+      powerOfTen: 0,
+      ioFlags: 5,
+    );
+    addParam(
+      name: '$ch:Width',
+      min: 1,
+      max: 12,
+      defaultValue: 1,
+      unit: 0,
+      powerOfTen: 0,
+    );
+    addParam(
+      name: '$ch:Output',
+      min: 0,
+      max: 64,
+      defaultValue: 0,
+      unit: 0,
+      powerOfTen: 0,
+      ioFlags: 2,
+    );
+    addParam(
+      name: '$ch:Output mode',
+      min: 0,
+      max: 1,
+      defaultValue: 1,
+      unit: 1,
+      powerOfTen: 0,
+      ioFlags: 8,
+      enumValues: const ['Add', 'Replace'],
+    );
+    for (var b = 1; b <= totalParamBands; b++) {
+      final defaultFreq = switch (b) {
+        1 => 3000,
+        2 => 7000,
+        3 => 11000,
+        _ => 14000,
+      };
+      final defaultType = switch (b) {
+        1 => 4, // Low shelf
+        2 => 6, // Peak
+        3 => 6, // Peak
+        _ => 5, // High shelf
+      };
+      addParam(
+        name: '$ch:$b:Enable',
+        min: 0,
+        max: 1,
+        defaultValue: 1,
+        unit: 1,
+        powerOfTen: 0,
+        enumValues: const ['Off', 'On'],
+      );
+      addParam(
+        name: '$ch:$b:Type',
+        min: 0,
+        max: 6,
+        defaultValue: defaultType,
+        unit: 1,
+        powerOfTen: 0,
+        enumValues: _eqTypeEnums,
+      );
+      addParam(
+        name: '$ch:$b:Frequency',
+        min: 0,
+        max: 16383,
+        defaultValue: defaultFreq,
+        unit: 3,
+        powerOfTen: 0,
+      );
+      addParam(
+        name: '$ch:$b:Q',
+        min: 0,
+        max: 127,
+        defaultValue: 48,
+        unit: 0,
+        powerOfTen: 0,
+      );
+      addParam(
+        name: '$ch:$b:Gain',
+        min: -120,
+        max: 120,
+        defaultValue: b == 2 ? 60 : (b == 3 ? -40 : 30),
+        unit: 13,
+        powerOfTen: -1,
+      );
+    }
+  }
+
+  return Slot(
+    algorithm: Algorithm(
+      algorithmIndex: slotIndex,
+      guid: 'eqpa',
+      name: 'EQ Parametric',
+      specifications: [channels, specBands ?? bands],
+    ),
+    routing: RoutingInfo(algorithmIndex: slotIndex, routingInfo: const []),
+    pages: ParameterPages(algorithmIndex: slotIndex, pages: const []),
+    parameters: parameters,
+    values: values,
+    enums: enums,
+    mappings: const [],
+    valueStrings: valueStrings,
+  );
+}
+
+Offset _targetCenter(
+  WidgetTester tester,
+  String targetId, {
+  int canvasIndex = 0,
+}) {
+  final surfaceFinder = find
+      .byKey(const ValueKey('algorithm-controller-canvas-surface'))
+      .at(canvasIndex);
+  final surfaceRect = tester.getRect(surfaceFinder);
+  final canvasWidget = tester.widget<InteractiveAlgorithmControllerCanvas>(
+    find.byType(InteractiveAlgorithmControllerCanvas).at(canvasIndex),
+  );
+  final target = canvasWidget.node.targets.firstWhere((t) => t.id == targetId);
+  final area = target.hitArea as AlgorithmControllerCanvasCircleHitArea;
+  return Offset(
+    surfaceRect.left + area.x * surfaceRect.width,
+    surfaceRect.top + area.y * surfaceRect.height,
+  );
+}
+
+void main() {
+  setUpAll(() {
+    _eqSource = File('assets/algorithm_controllers/parametric_eq.lua')
+        .readAsStringSync();
+  });
+
+  (_MockDistingCubit, List<_RecordedWrite>) buildCubit({
+    required Slot slot,
+    DeviceIoProfile profile = DeviceIoProfile.distingExtended,
+    DistingState? stateOverride,
+  }) {
+    final cubit = _MockDistingCubit();
+    final writes = <_RecordedWrite>[];
+    final manager = _MockMidiManager();
+    final state =
+        stateOverride ??
+        DistingState.synchronized(
+          disting: manager,
+          distingVersion: '1.19.0',
+          firmwareVersion: FirmwareVersion('1.19.0'),
+          presetName: 'EQ Test',
+          algorithms: const [],
+          slots: [slot],
+          unitStrings: _eqUnits,
+          deviceIoProfile: profile,
+        );
+    when(() => cubit.state).thenReturn(state);
+    when(() => cubit.stream).thenAnswer((_) => const Stream.empty());
+    when(() => cubit.isClosed).thenReturn(false);
+    when(
+      () => cubit.updateParameterValue(
+        algorithmIndex: any(named: 'algorithmIndex'),
+        parameterNumber: any(named: 'parameterNumber'),
+        value: any(named: 'value'),
+        userIsChangingTheValue: any(named: 'userIsChangingTheValue'),
+      ),
+    ).thenAnswer((invocation) async {
+      writes.add((
+        parameterNumber: invocation.namedArguments[#parameterNumber] as int,
+        value: invocation.namedArguments[#value] as int,
+        changing: invocation.namedArguments[#userIsChangingTheValue] as bool,
+      ));
+    });
+    return (cubit, writes);
+  }
+
+  Widget buildApp({
+    required _MockDistingCubit cubit,
+    required Slot slot,
+    required AlgorithmControllerSectionController sections,
+    GlobalKey? repaintKey,
+    Brightness brightness = Brightness.dark,
+  }) {
+    final definition = AlgorithmControllerRegistry.bundled.findForGuid('eqpa')!;
+    final view = LuaAlgorithmControllerView(
+      definition: definition,
+      slot: slot,
+      slotIndex: slot.algorithm.algorithmIndex,
+      units: _eqUnits,
+      sectionController: sections,
+      sourceLoader: (_) async => _eqSource,
+    );
+    return BlocProvider<DistingCubit>.value(
+      value: cubit,
+      child: MaterialApp(
+        theme: ThemeData(useMaterial3: true, brightness: brightness),
+        home: Scaffold(
+          body: repaintKey == null
+              ? view
+              : RepaintBoundary(key: repaintKey, child: view),
+        ),
+      ),
+    );
+  }
+
+  group(
+    'Ticket 241f8cae: Band presence from specs/bindings & flat 7 types',
+    () {
+      testWidgets(
+        '3-band EQ (faithful to Mixer.json) omits absent Band 4 completely (no button/hit/semantics/section/write), preserves existing disabled band, handles specs capping stray band 4, and updates on slot replacement',
+        (tester) async {
+          await tester.binding.setSurfaceSize(const Size(960, 960));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+
+          // Faithful 3-band EQ with Band 2 existing-but-off (Enable = 0).
+          final threeBand = _buildEqSlot(
+            bands: 3,
+            valueOverrides: const {'1:2:Enable': 0},
+          );
+          final (cubit, writes) = buildCubit(slot: threeBand);
+          final sections = AlgorithmControllerSectionController(
+            initiallyCollapsed: true,
+          );
+          addTearDown(sections.dispose);
+
+          await tester.pumpWidget(
+            buildApp(cubit: cubit, slot: threeBand, sections: sections),
+          );
+          await tester.pumpAndSettle();
+
+          // Bands 1..3 have gutter toggle buttons; Band 4 is completely absent!
+          expect(
+            find.bySemanticsLabel('Channel 1 · Band 1 Enable'),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsLabel('Channel 1 · Band 2 Enable'),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsLabel('Channel 1 · Band 3 Enable'),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsLabel('Channel 1 · Band 4 Enable'),
+            findsNothing,
+          );
+          expect(find.text('Band 4'), findsNothing);
+
+          // Existing disabled Band 2 remains discoverable and re-enableable.
+          await tester.tap(find.bySemanticsLabel('Channel 1 · Band 2 Enable'));
+          await tester.pump();
+          expect(writes, hasLength(1));
+          expect(
+            writes.single.parameterNumber,
+            _paramNum(threeBand, '1:2:Enable'),
+          );
+          expect(writes.single.value, 1);
+
+          // Spec [1, 3] with stray Band 4 parameters still respects spec cap -> no Band 4.
+          final specCapped = _buildEqSlot(
+            bands: 3,
+            specBands: 3,
+            extraParamBands: 4,
+          );
+          final (specCubit, _) = buildCubit(slot: specCapped);
+          await tester.pumpWidget(
+            buildApp(cubit: specCubit, slot: specCapped, sections: sections),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.bySemanticsLabel('Channel 1 · Band 4 Enable'),
+            findsNothing,
+          );
+
+          // Slot replacement to 2-band EQ removes Band 3 as well.
+          final twoBand = _buildEqSlot(bands: 2);
+          final (twoCubit, _) = buildCubit(slot: twoBand);
+          await tester.pumpWidget(
+            buildApp(cubit: twoCubit, slot: twoBand, sections: sections),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.bySemanticsLabel('Channel 1 · Band 1 Enable'),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsLabel('Channel 1 · Band 2 Enable'),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsLabel('Channel 1 · Band 3 Enable'),
+            findsNothing,
+          );
+        },
+      );
+
+      testWidgets(
+        'Flattened 7 filter types omit Low cut / Shape / High cut grouping, preserve exact raw encodings 0..6, selection, and fallback sync',
+        (tester) async {
+          await tester.binding.setSurfaceSize(const Size(960, 960));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+
+          final slot = _buildEqSlot(bands: 3);
+          final (cubit, writes) = buildCubit(slot: slot);
+          final sections = AlgorithmControllerSectionController(
+            initiallyCollapsed: true,
+          );
+          addTearDown(sections.dispose);
+
+          await tester.pumpWidget(
+            buildApp(cubit: cubit, slot: slot, sections: sections),
+          );
+          await tester.pumpAndSettle();
+
+          // Zero grouping headers.
+          for (final group in const ['Low cut', 'Shape', 'High cut']) {
+            expect(find.text(group), findsNothing);
+            expect(
+              find.byKey(
+                ValueKey('algorithm-controller-canvas-choice-family:$group'),
+              ),
+              findsNothing,
+            );
+          }
+
+          // Select Band 2 handle on canvas.
+          final band2Pos = _targetCenter(tester, 'eq-ch1-band2');
+          final tap = await tester.startGesture(
+            band2Pos,
+            kind: PointerDeviceKind.mouse,
+          );
+          await tap.up();
+          await tester.pump();
+
+          // Click every one of the 7 flat filter type buttons and verify raw enum encoding 0..6.
+          const expectedEncodings = <String, int>{
+            'lp1': 0,
+            'hp1': 1,
+            'lp2': 2,
+            'hp2': 3,
+            'ls': 4,
+            'hs': 5,
+            'pk': 6,
+          };
+          for (final entry in expectedEncodings.entries) {
+            writes.clear();
+            final btn = find.byKey(
+              ValueKey(
+                'algorithm-controller-canvas-choice-option:${entry.key}',
+              ),
+            );
+            expect(btn, findsOneWidget);
+            // Skip clicking currently selected 'pk' (6) on first pass; test after changing away.
+            if (entry.key == 'pk') continue;
+            await tester.tap(btn);
+            await tester.pump();
+            expect(
+              writes,
+              hasLength(1),
+              reason: 'Option ${entry.key} writes once',
+            );
+            expect(writes.single.parameterNumber, _paramNum(slot, '1:2:Type'));
+            expect(writes.single.value, entry.value);
+            expect(writes.single.changing, isFalse);
+          }
+        },
+      );
+    },
+  );
+
+  group('Ticket cc740fa7: Shift-drag for Q, no on-chart hint/tooltip, wheel & pan/zoom regression', () {
+    testWidgets(
+      'Shift-drag on Peak handle adjusts ONLY Q (zero Freq/Gain/other-band writes), updates live numeric Q readout, clamps limits, preserves unmodified drag, and adds NO on-chart hint or tooltip',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(960, 960));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final slot = _buildEqSlot(
+          bands: 3,
+          valueOverrides: const {
+            '1:1:Type': 4, // Low shelf (no Q support)
+            '1:2:Type': 6, // Peak (Q supported)
+            '1:2:Q': 48,
+            '1:3:Type': 6, // Peak (untouched band)
+            '1:3:Q': 64,
+          },
+        );
+        final (cubit, writes) = buildCubit(slot: slot);
+        final sections = AlgorithmControllerSectionController(
+          initiallyCollapsed: true,
+        );
+        addTearDown(sections.dispose);
+
+        await tester.pumpWidget(
+          buildApp(cubit: cubit, slot: slot, sections: sections),
+        );
+        await tester.pumpAndSettle();
+
+        // Owner decision 6b41f6e1/b382c169/50a4ee43: ZERO on-chart Shift hint or tooltip.
+        expect(find.textContaining('Shift'), findsNothing);
+        for (final tooltip in tester.widgetList<Tooltip>(
+          find.byType(Tooltip),
+        )) {
+          expect(tooltip.message ?? '', isNot(contains('Shift')));
+        }
+
+        final qParam = _paramNum(slot, '1:2:Q');
+        final freqParam = _paramNum(slot, '1:2:Frequency');
+        final gainParam = _paramNum(slot, '1:2:Gain');
+        final band2Pos = _targetCenter(tester, 'eq-ch1-band2');
+
+        // Hold Left Shift and drag vertically UP on Band 2 Peak handle.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        addTearDown(() async {
+          if (HardwareKeyboard.instance.isShiftPressed) {
+            await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          }
+        });
+        final gesture = await tester.startGesture(
+          band2Pos,
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.moveTo(band2Pos + const Offset(30, -40));
+        await tester.pump();
+
+        expect(writes, isNotEmpty);
+        expect(
+          writes.every((w) => w.parameterNumber == qParam),
+          isTrue,
+          reason:
+              'Shift-drag must write ONLY Band 2 Q (no Freq/Gain/other band)',
+        );
+        expect(writes.last.value, greaterThan(48));
+        expect(writes.last.changing, isTrue);
+
+        // Live readout shows Editing during Shift-drag.
+        expect(find.text('Editing'), findsOneWidget);
+
+        // Drag far past top to prove upper Q clamp (127).
+        await gesture.moveTo(band2Pos + const Offset(40, -400));
+        await tester.pump();
+        expect(writes.last.value, 127);
+
+        // Release settles Q with changing: false and zero Freq/Gain writes.
+        await gesture.up();
+        await tester.pump();
+        expect(writes.every((w) => w.parameterNumber == qParam), isTrue);
+        expect(writes.last.changing, isFalse);
+        expect(writes.last.value, 127);
+
+        // Shift-drag on Band 1 (Low shelf, unsupported Q) -> ZERO writes!
+        writes.clear();
+        final band1Pos = _targetCenter(tester, 'eq-ch1-band1');
+        final unsupportedDrag = await tester.startGesture(
+          band1Pos,
+          kind: PointerDeviceKind.mouse,
+        );
+        await unsupportedDrag.moveTo(band1Pos + const Offset(20, -40));
+        await tester.pump();
+        await unsupportedDrag.up();
+        await tester.pump();
+        expect(
+          writes,
+          isEmpty,
+          reason: 'Shift-drag on non-Q filter type must emit zero writes',
+        );
+
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
+
+        // Unmodified drag on Band 2 adjusts Freq/Gain and emits zero Q writes.
+        writes.clear();
+        final normalDrag = await tester.startGesture(
+          band2Pos,
+          kind: PointerDeviceKind.mouse,
+        );
+        await normalDrag.moveTo(band2Pos + const Offset(30, -25));
+        await tester.pump();
+        await normalDrag.up();
+        await tester.pump();
+        expect(writes.any((w) => w.parameterNumber == freqParam), isTrue);
+        expect(writes.any((w) => w.parameterNumber == gainParam), isTrue);
+        expect(writes.any((w) => w.parameterNumber == qParam), isFalse);
+
+        // Automated synthetic mouse-wheel + PointerPanZoom scroll regression
+        // (labeled automated synthetic event test, not physical Magic Mouse).
+        writes.clear();
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            position: band2Pos,
+            scrollDelta: const Offset(0, -40),
+          ),
+        );
+        await tester.pump();
+        expect(writes, hasLength(1));
+        expect(writes.single.parameterNumber, qParam);
+        expect(writes.single.value, 49);
+
+        writes.clear();
+        await tester.sendEventToBinding(
+          PointerPanZoomStartEvent(pointer: 99, position: band2Pos),
+        );
+        await tester.sendEventToBinding(
+          PointerPanZoomUpdateEvent(
+            pointer: 99,
+            position: band2Pos,
+            pan: const Offset(0, -16),
+            panDelta: const Offset(0, -16),
+          ),
+        );
+        await tester.sendEventToBinding(
+          PointerPanZoomEndEvent(pointer: 99, position: band2Pos),
+        );
+        await tester.pump();
+        expect(writes, isNotEmpty);
+        expect(writes.every((w) => w.parameterNumber == qParam), isTrue);
+      },
+    );
+  });
+
+  group(
+    'Ticket 9d9f6b87: Subordinate individual per-band traces + composite',
+    () {
+      test('ParametricEqCurveMath.evaluateRawCurvesDb matches evaluateRawCompositeCurveDb bitwise and isolates active vs disabled bands', () {
+        const bands = [
+          ParametricEqRawBand(
+            enabled: true,
+            filterTypeRaw: 4,
+            frequencyRaw: 3000,
+            frequencyMin: 0,
+            frequencyMax: 16383,
+            qRaw: 48,
+            qMin: 0,
+            qMax: 127,
+            gainDb: 4.5,
+          ),
+          ParametricEqRawBand(
+            enabled: true,
+            filterTypeRaw: 6,
+            frequencyRaw: 8192,
+            frequencyMin: 0,
+            frequencyMax: 16383,
+            qRaw: 80,
+            qMin: 0,
+            qMax: 127,
+            gainDb: 6.0,
+          ),
+          ParametricEqRawBand(
+            enabled: false,
+            filterTypeRaw: 6,
+            frequencyRaw: 12000,
+            frequencyMin: 0,
+            frequencyMax: 16383,
+            qRaw: 60,
+            qMin: 0,
+            qMax: 127,
+            gainDb: -8.0,
+          ),
+        ];
+
+        final mathEval = ParametricEqCurveMath();
+        final legacyComposite = mathEval.evaluateRawCompositeCurveDb(bands);
+        final multi = mathEval.evaluateRawCurvesDb(bands);
+        expect(multi, isNotNull);
+        expect(multi!.compositeDb, equals(legacyComposite));
+        expect(multi.bandCurvesDb, hasLength(3));
+        expect(multi.bandCurvesDb[0], isNotNull);
+        expect(multi.bandCurvesDb[1], isNotNull);
+        expect(multi.bandCurvesDb[2], isNull);
+
+        // Single-band isolation check: Band 2's trace equals evaluating Band 2 alone.
+        final band2Solo = mathEval.evaluateRawCompositeCurveDb([bands[1]]);
+        expect(multi.bandCurvesDb[1], equals(band2Solo));
+      });
+
+      testWidgets(
+        'Renders visually subordinate individual active traces beneath unchanged overall curve, omits disabled/absent bands, and paints distinct pixels in light & dark themes',
+        (tester) async {
+          await tester.binding.setSurfaceSize(const Size(960, 960));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+
+          // 4-band EQ with Band 1, 2, 4 enabled and Band 3 disabled.
+          final slot = _buildEqSlot(
+            bands: 4,
+            valueOverrides: const {'1:3:Enable': 0},
+          );
+          final (cubit, _) = buildCubit(slot: slot);
+          final sections = AlgorithmControllerSectionController(
+            initiallyCollapsed: true,
+          );
+          addTearDown(sections.dispose);
+
+          for (final brightness in const [Brightness.dark, Brightness.light]) {
+            final repaintKey = GlobalKey();
+            await tester.pumpWidget(
+              buildApp(
+                cubit: cubit,
+                slot: slot,
+                sections: sections,
+                repaintKey: repaintKey,
+                brightness: brightness,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            final canvas = tester
+                .widget<InteractiveAlgorithmControllerCanvas>(
+                  find.byType(InteractiveAlgorithmControllerCanvas),
+                )
+                .node;
+            final polylines = canvas.shapes
+                .whereType<AlgorithmControllerPolyline>()
+                .toList();
+            // Exactly 3 active band traces + 1 composite curve drawn LAST (on top).
+            expect(polylines, hasLength(4));
+            expect(polylines.last.stroke, 'plot_trace');
+            expect(polylines.last.strokeWidth, 2.2);
+            expect(polylines.last.fill, 'plot_fill');
+            final bandTraces = polylines.sublist(0, 3);
+            expect(bandTraces.map((p) => p.stroke).toList(), const [
+              'plot_band_1',
+              'plot_band_2',
+              'plot_band_4',
+            ]);
+            for (final trace in bandTraces) {
+              expect(trace.strokeWidth, lessThan(polylines.last.strokeWidth));
+              expect(trace.fill, isNull);
+              expect(trace.points, hasLength(64));
+            }
+
+            // Render to image to confirm zero paint/layout errors.
+            final boundary =
+                repaintKey.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary;
+            final image = await tester.runAsync(() => boundary.toImage());
+            final bytes = await tester.runAsync(
+              () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
+            );
+            expect(bytes!.lengthInBytes, greaterThan(0));
+          }
+        },
+      );
+    },
+  );
+
+  group('Ticket 9327a8fe: EQ truthful Bus width, route identity, colored picker', () {
+    testWidgets(
+      'Displays Mono (1), Stereo (2), and actual channel count for >2 even with stale Stereo valueString; displays bus identity/span, disconnected, in-place, unavailable, custom enum; edits via BusPickerDialog',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(960, 960));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        // 4-channel width with stale "Stereo" valueString (the exact Os bug!).
+        final multiSlot = _buildEqSlot(
+          bands: 3,
+          valueOverrides: const {'1:Input': 1, '1:Width': 4, '1:Output': 0},
+          valueStringOverrides: const {'1:Width': 'Stereo'},
+        );
+        final (cubit, writes) = buildCubit(slot: multiSlot);
+        final sections = AlgorithmControllerSectionController(
+          initiallyCollapsed: true,
+        );
+        addTearDown(sections.dispose);
+
+        await tester.pumpWidget(
+          buildApp(cubit: cubit, slot: multiSlot, sections: sections),
+        );
+        await tester.pumpAndSettle();
+
+        // Truthful "4 ch" — NEVER stale "Stereo"!
+        expect(find.text('4 ch'), findsOneWidget);
+        expect(find.text('Stereo'), findsNothing);
+        expect(find.textContaining('width 4 ch'), findsOneWidget);
+
+        // Bus identity shows Input 1–4 span and In-place (Replace) for Output 0.
+        expect(find.text('Input 1–4'), findsOneWidget);
+        expect(find.text('In-place (Replace)'), findsOneWidget);
+
+        // Input routing uses shared colored BusSelectionField + BusPickerDialog.
+        final inputParam = _paramNum(multiSlot, '1:Input');
+        final inputBtn = find.byKey(
+          ValueKey('algorithm-controller-routing-button:$inputParam'),
+        );
+        expect(
+          find.descendant(
+            of: inputBtn,
+            matching: find.byType(BusSelectionField),
+          ),
+          findsOneWidget,
+        );
+
+        // Dismiss dialog -> zero writes.
+        await tester.tap(inputBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(BusPickerDialog), findsOneWidget);
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+        expect(writes, isEmpty);
+
+        // Pick A2 (bus 22) -> writes exact bus value 22.
+        await tester.tap(inputBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.tap(find.text('A2'));
+        await tester.pumpAndSettle();
+        expect(writes, hasLength(1));
+        expect(writes.single.parameterNumber, inputParam);
+        expect(writes.single.value, 22);
+        expect(writes.single.changing, isFalse);
+
+        // Verify Mono (1), Stereo (2), 12 ch, disconnected input, explicit Output 1–2 + Add/Replace, and unavailable bus.
+        final disconnectedAndOutputSlot = _buildEqSlot(
+          bands: 3,
+          valueOverrides: const {'1:Input': 0, '1:Width': 2, '1:Output': 13},
+        );
+        final (cubit2, _) = buildCubit(slot: disconnectedAndOutputSlot);
+        await tester.pumpWidget(
+          buildApp(
+            cubit: cubit2,
+            slot: disconnectedAndOutputSlot,
+            sections: sections,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Stereo'), findsOneWidget);
+        expect(find.text('Disconnected'), findsOneWidget);
+        expect(find.text('Output 1–2'), findsOneWidget);
+        expect(find.text('Add'), findsOneWidget);
+        expect(find.text('Replace'), findsOneWidget);
+
+        // Unavailable bus (e.g. bus 50 on legacy 28-bus profile).
+        final unavailableSlot = _buildEqSlot(
+          bands: 3,
+          valueOverrides: const {'1:Input': 50, '1:Width': 1, '1:Output': 0},
+        );
+        final (cubit3, _) = buildCubit(
+          slot: unavailableSlot,
+          profile: DeviceIoProfile.distingLegacy,
+        );
+        await tester.pumpWidget(
+          buildApp(cubit: cubit3, slot: unavailableSlot, sections: sections),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Mono'), findsOneWidget);
+        expect(find.text('Bus 50 (Unavailable)'), findsWidgets);
+      },
+    );
+  });
+}

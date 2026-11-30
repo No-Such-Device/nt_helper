@@ -1975,13 +1975,16 @@ void main() {
 
         await pumpDetail();
 
-        // Controller mode shows top strip + Main mix + Aux sends (timing & width) + lower Channel strips.
+        // Controller mode shows top strip (with Main peer fader) + compact Sends (Position & Width) + lower Channel strips.
         expect(find.byType(MixerTopStripView), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('mixer-top-strip:main:gain:control')),
+          findsOneWidget,
+        );
         expect(find.text('Main mix'), findsOneWidget);
-        expect(find.text('Output gain'), findsOneWidget);
-        expect(find.text('Aux sends'), findsOneWidget);
-        expect(find.text('Send 1 timing'), findsOneWidget);
-        expect(find.text('Send 1 width'), findsOneWidget);
+        expect(find.text('Sends'), findsOneWidget);
+        expect(find.text('Position'), findsWidgets);
+        expect(find.text('Width'), findsWidgets);
         expect(
           find.descendant(
             of: find.byType(ExpansionTile),
@@ -2858,6 +2861,8 @@ void main() {
 
         final ch1Keys = const [
           'mixer-top-strip:channel:1:name',
+          'mixer-top-strip:channel:1:routing:input-left',
+          'mixer-top-strip:channel:1:routing:input-right',
           'mixer-top-strip:channel:1:send:1:control',
           'mixer-top-strip:channel:1:send:2:control',
           'mixer-top-strip:channel:1:pan:control',
@@ -2948,6 +2953,8 @@ void main() {
         final lookupKeys = [
           for (var ch = 2; ch <= 3; ch++) ...[
             'mixer-top-strip:channel:$ch:name',
+            'mixer-top-strip:channel:$ch:routing:input-left',
+            'mixer-top-strip:channel:$ch:routing:input-right',
             'mixer-top-strip:channel:$ch:send:1:control',
             'mixer-top-strip:channel:$ch:send:2:control',
             if (ch != 3) 'mixer-top-strip:channel:$ch:pan:control',
@@ -5283,22 +5290,17 @@ void main() {
           final baselineSend5RowRect = tester.getRect(ch2Send5RowFinder);
 
           // 1) Non-target controls must NEVER become editors on double-click:
-          //    send name, send slider track, fader rail, tick mark, Pan readout/slider.
+          //    send name, tick mark, Pan readout, and disabled/constant readouts
+          //    emit zero writes; fader/slider controls reset to declared default
+          //    without opening the inline text editor.
           for (final nonTarget in [
             find.byKey(
               const ValueKey('mixer-top-strip:channel:2:send:5:label'),
             ),
             find.byKey(
-              const ValueKey('mixer-top-strip:channel:2:send:5:control'),
-            ),
-            find.byKey(
-              const ValueKey('mixer-top-strip:channel:2:gain:control'),
-            ),
-            find.byKey(
               const ValueKey('mixer-top-strip:channel:2:gain:tick:-120'),
             ),
             find.byKey(const ValueKey('mixer-top-strip:channel:2:pan:readout')),
-            find.byKey(const ValueKey('mixer-top-strip:channel:2:pan:control')),
             // Disabled Gain, disabled Send 5, constant Send 6 never become editors.
             find.byKey(const ValueKey('mixer-top-strip:channel:3:gain:value')),
             find.byKey(
@@ -5313,6 +5315,20 @@ void main() {
             expect(editorFinder, findsNothing);
           }
           expect(writes, isEmpty);
+          for (final resetControl in [
+            find.byKey(
+              const ValueKey('mixer-top-strip:channel:1:send:5:control'),
+            ),
+            find.byKey(
+              const ValueKey('mixer-top-strip:channel:1:gain:control'),
+            ),
+            find.byKey(const ValueKey('mixer-top-strip:channel:1:pan:control')),
+          ]) {
+            expect(resetControl, findsOneWidget);
+            await doubleClickAt(tester, tester.getCenter(resetControl));
+            expect(editorFinder, findsNothing);
+          }
+          writes.clear();
 
           // 2) Real double-click on Channel 2 Gain numeric readout:
           //    prefilled & fully selected, opening writes nothing, 0.0 px reflow.

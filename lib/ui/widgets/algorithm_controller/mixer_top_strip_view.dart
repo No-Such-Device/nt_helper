@@ -11,17 +11,21 @@ import 'package:nt_helper/algorithm_controller/algorithm_controller.dart';
 import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/domain/disting_nt_sysex.dart';
 import 'package:nt_helper/domain/parameter_number_lookup.dart';
+import 'package:nt_helper/models/device_io_profile.dart';
 import 'package:nt_helper/ui/parameter_editor_registry.dart';
 import 'package:nt_helper/ui/theme/app_theme.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_input.dart';
 import 'package:nt_helper/ui/widgets/digit_shortcut_blocker.dart';
 import 'package:nt_helper/ui/widgets/parameter_numeric_editing.dart';
+import 'package:nt_helper/ui/widgets/routing_parameter_value.dart';
 
 const double _kMinStripWidth = 124.0;
 const double _kMaxStripWidth = 176.0;
 const double _kHeaderBarHeight = 44.0;
 const double _kTopTintHeight = 3.0;
 const double _kStripHeaderHeight = 48.0;
+const double _kRoutingBandHeight = 66.0;
+const int _kMainStripChannelNumber = 0;
 const double _kSendRowHeight = 48.0;
 const double _kSendBankVerticalPadding = 8.0;
 const double _kPanBandHeight = 58.0;
@@ -832,6 +836,109 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
     }
   }
 
+  void _resetParameterToDeclaredDefault({
+    required int parameterNumber,
+    required String label,
+    required bool isPan,
+  }) {
+    if (!_isSessionLive()) return;
+    final liveSlot = _currentLiveSlot();
+    final info = liveSlot.parameters.byParameterNumber(parameterNumber);
+    if (info == null || info.ioFlags != 0) return;
+    final range = resolveWritableParameterRange(
+      slot: liveSlot,
+      parameterNumber: parameterNumber,
+      minimumOverride: null,
+      maximumOverride: null,
+      step: 1,
+      bindingEnabled: true,
+    );
+    if (range == null) return;
+    final targetValue = info.defaultValue;
+    if (targetValue < range.minimum || targetValue > range.maximum) return;
+    final currentVal = _effectiveValue(
+      liveSlot,
+      parameterNumber,
+      range.value,
+    ).clamp(range.minimum, range.maximum).toInt();
+    if (targetValue == currentVal) return;
+
+    final baseline = liveSlot.values.byParameterNumber(parameterNumber);
+    setState(() {
+      _pendingValues[parameterNumber] = (
+        value: targetValue,
+        baseline: baseline,
+      );
+    });
+    widget.onWriteParameter(parameterNumber, targetValue, changing: false);
+    if (mounted) {
+      final formatted = isPan
+          ? formatMixerPanValue(
+              slot: liveSlot,
+              parameterNumber: parameterNumber,
+              value: targetValue,
+              units: widget.units,
+            )
+          : formatMixerLevelValue(
+              slot: liveSlot,
+              parameterNumber: parameterNumber,
+              value: targetValue,
+              units: widget.units,
+            );
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        '$label reset to $formatted',
+        Directionality.of(context),
+      );
+    }
+  }
+
+  DeviceIoProfile _deviceIoProfile({required int parameterMax}) {
+    final state = _cubit?.state;
+    if (state is DistingStateSynchronized) {
+      return state.deviceIoProfile;
+    }
+    return parameterMax > DeviceIoProfile.distingLegacy.maxBus
+        ? DeviceIoProfile.distingExtended
+        : DeviceIoProfile.distingLegacy;
+  }
+
+  void _writeRoutingParameter({
+    required Slot liveSlot,
+    required int parameterNumber,
+    required int newBus,
+    required String portLabel,
+  }) {
+    if (!_isSessionLive()) return;
+    final info = liveSlot.parameters.byParameterNumber(parameterNumber);
+    if (info == null || (!info.isInput && !info.isOutput)) return;
+    final paramValue = liveSlot.values.byParameterNumber(parameterNumber);
+    if (paramValue?.isDisabled ?? false) return;
+    if (newBus < info.min || newBus > info.max) return;
+    final currentVal = _effectiveValue(
+      liveSlot,
+      parameterNumber,
+      info.defaultValue,
+    );
+    if (newBus == currentVal) return;
+
+    setState(() {
+      _pendingValues[parameterNumber] = (value: newBus, baseline: paramValue);
+    });
+    widget.onWriteParameter(parameterNumber, newBus, changing: false);
+    if (mounted) {
+      final profile = _deviceIoProfile(parameterMax: info.max);
+      final busLabel = newBus == 0
+          ? 'None'
+          : (profile.labelForBus(newBus) ?? 'Bus $newBus');
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        '$portLabel routed to $busLabel',
+        Directionality.of(context),
+      );
+    }
+  }
+
   void _nudgeParameter({
     required int parameterNumber,
     required int delta,
@@ -934,35 +1041,42 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
       return null;
     }
 
-    AlgorithmControllerMixerChannel? matchingChannel;
-    for (final channel in widget.node.channels) {
-      if (channel.channelNumber == active.channelNumber) {
-        matchingChannel = channel;
-        break;
-      }
-    }
-    if (matchingChannel == null) return null;
-
-    if (active.sendNumber == null) {
-      if (matchingChannel.gainParameterNumber != active.parameterNumber) {
+    if (active.channelNumber == _kMainStripChannelNumber) {
+      if (active.sendNumber != null ||
+          widget.node.mainGainParameterNumber != active.parameterNumber) {
         return null;
       }
     } else {
-      final sendSlots = _resolveStripSendSlots(widget.node);
-      final slotPresent = sendSlots.any(
-        (slot) => slot.sendNumber == active.sendNumber,
-      );
-      if (!slotPresent) return null;
-      AlgorithmControllerMixerSend? matchingSend;
-      for (final send in matchingChannel.sends) {
-        if (send.sendNumber == active.sendNumber) {
-          matchingSend = send;
+      AlgorithmControllerMixerChannel? matchingChannel;
+      for (final channel in widget.node.channels) {
+        if (channel.channelNumber == active.channelNumber) {
+          matchingChannel = channel;
           break;
         }
       }
-      if (matchingSend == null ||
-          matchingSend.parameterNumber != active.parameterNumber) {
-        return null;
+      if (matchingChannel == null) return null;
+
+      if (active.sendNumber == null) {
+        if (matchingChannel.gainParameterNumber != active.parameterNumber) {
+          return null;
+        }
+      } else {
+        final sendSlots = _resolveStripSendSlots(widget.node);
+        final slotPresent = sendSlots.any(
+          (slot) => slot.sendNumber == active.sendNumber,
+        );
+        if (!slotPresent) return null;
+        AlgorithmControllerMixerSend? matchingSend;
+        for (final send in matchingChannel.sends) {
+          if (send.sendNumber == active.sendNumber) {
+            matchingSend = send;
+            break;
+          }
+        }
+        if (matchingSend == null ||
+            matchingSend.parameterNumber != active.parameterNumber) {
+          return null;
+        }
       }
     }
 
@@ -1774,6 +1888,18 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
     final minStripWidth = (_kMinStripWidth * textScale).ceilToDouble();
     final maxStripWidth = (_kMaxStripWidth * textScale).ceilToDouble();
     final stripHeaderHeight = (_kStripHeaderHeight * textScale).ceilToDouble();
+    final hasMainStrip =
+        widget.node.mainGainParameterNumber != null ||
+        widget.node.mainOutputParameterNumber != null;
+    final hasRoutingBand =
+        widget.node.channels.any(
+          (channel) =>
+              channel.inputParameterNumber != null ||
+              channel.rightInputParameterNumber != null,
+        ) ||
+        widget.node.mainOutputParameterNumber != null ||
+        widget.node.mainSecondaryOutputParameterNumber != null;
+    final routingBandHeight = (_kRoutingBandHeight * textScale).ceilToDouble();
     final sendRowHeight = useStackedControlLabels
         ? (52.0 * textScale).ceilToDouble()
         : (_kSendRowHeight * textScale).ceilToDouble();
@@ -1813,17 +1939,21 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
               ? outerConstraints.maxWidth
               : 0.0;
           final channelCount = widget.node.channels.length;
-          final naturalPanelWidth = channelCount <= 0
+          final totalStripCount = channelCount + (hasMainStrip ? 1 : 0);
+          final naturalPanelWidth = totalStripCount <= 0
               ? outerAvailableWidth
-              : math.max(360.0, channelCount * maxStripWidth + 2.0);
+              : math.max(360.0, totalStripCount * maxStripWidth + 2.0);
           final panelWidth = outerAvailableWidth > 0
               ? math.min(outerAvailableWidth, naturalPanelWidth)
               : naturalPanelWidth;
           final innerWidth = math.max(0.0, panelWidth - 2.0);
-          final stripWidth = channelCount <= 0
+          final stripWidth = totalStripCount <= 0
               ? 0.0
-              : (innerWidth / channelCount).clamp(minStripWidth, maxStripWidth);
-          final totalStripsWidth = stripWidth * channelCount;
+              : (innerWidth / totalStripCount).clamp(
+                  minStripWidth,
+                  maxStripWidth,
+                );
+          final totalStripsWidth = stripWidth * totalStripCount;
           final hasHorizontalOverflow = totalStripsWidth > innerWidth + 0.5;
 
           final innerHeaderWidth = math.max(0.0, innerWidth - 24.0);
@@ -1975,6 +2105,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                                                 stripWidth: stripWidth,
                                                 textScale: textScale,
                                                 showTrailingDivider:
+                                                    !hasMainStrip &&
                                                     index ==
                                                         widget
                                                                 .node
@@ -1987,6 +2118,9 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                                                     useStackedControlLabels,
                                                 stripHeaderHeight:
                                                     stripHeaderHeight,
+                                                hasRoutingBand: hasRoutingBand,
+                                                routingBandHeight:
+                                                    routingBandHeight,
                                                 sendRowHeight: sendRowHeight,
                                                 horizontalSliderHeight:
                                                     horizontalSliderHeight,
@@ -2004,6 +2138,33 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                                                 stateRowHeight: stateRowHeight,
                                                 switchWidth: switchWidth,
                                                 switchHeight: switchHeight,
+                                              ),
+                                            if (hasMainStrip)
+                                              _buildMainStrip(
+                                                context: context,
+                                                liveSlot: liveSlot,
+                                                sendCount: sendSlots.length,
+                                                stripWidth: stripWidth,
+                                                textScale: textScale,
+                                                showTrailingDivider:
+                                                    totalStripsWidth <
+                                                    innerWidth - 0.5,
+                                                stripHeaderHeight:
+                                                    stripHeaderHeight,
+                                                hasRoutingBand: hasRoutingBand,
+                                                routingBandHeight:
+                                                    routingBandHeight,
+                                                sendRowHeight: sendRowHeight,
+                                                panBandHeight: panBandHeight,
+                                                gainBandHeight: gainBandHeight,
+                                                gainRailHeight: gainRailHeight,
+                                                gainRailWidth: gainRailWidth,
+                                                gainTicksWidth: gainTicksWidth,
+                                                scaledTickHeight:
+                                                    scaledTickHeight,
+                                                gainReadoutHeight:
+                                                    gainReadoutHeight,
+                                                stateRowHeight: stateRowHeight,
                                               ),
                                           ],
                                         ),
@@ -2150,6 +2311,8 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
     required bool showTrailingDivider,
     required bool useStackedControlLabels,
     required double stripHeaderHeight,
+    required bool hasRoutingBand,
+    required double routingBandHeight,
     required double sendRowHeight,
     required double horizontalSliderHeight,
     required double panBandHeight,
@@ -2295,6 +2458,25 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
               ),
             ),
           ),
+          // Channel routing directly beneath editable channel name.
+          if (hasRoutingBand)
+            Container(
+              key: ValueKey(
+                'mixer-top-strip:channel:${channel.channelNumber}:routing',
+              ),
+              height: routingBandHeight,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: colorScheme.outlineVariant),
+                ),
+              ),
+              child: _buildChannelRoutingContent(
+                context: context,
+                liveSlot: liveSlot,
+                channel: channel,
+              ),
+            ),
           // Configured Sends bank (omitted entirely on zero-send slots).
           if (sendSlots.isNotEmpty)
             Container(
@@ -2431,6 +2613,832 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildRoutingSlotRow({
+    required BuildContext context,
+    required Slot liveSlot,
+    required Key buttonKey,
+    required String shortLabel,
+    required String portLabel,
+    required int? parameterNumber,
+  }) {
+    if (parameterNumber == null) return const SizedBox.shrink();
+    final info = liveSlot.parameters.byParameterNumber(parameterNumber);
+    if (info == null || (!info.isInput && !info.isOutput)) {
+      return const SizedBox.shrink();
+    }
+    final paramVal = liveSlot.values.byParameterNumber(parameterNumber);
+    final disabled = paramVal?.isDisabled ?? false;
+    final enabled = !disabled && _isSessionLive();
+    final currentBus = _effectiveValue(
+      liveSlot,
+      parameterNumber,
+      info.defaultValue,
+    );
+    final profile = _deviceIoProfile(parameterMax: info.max);
+    final theme = Theme.of(context);
+
+    return Row(
+      children: [
+        SizedBox(
+          width: 24,
+          child: Text(
+            shortLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+              fontSize: 10.5,
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: RoutingParameterValue(
+              key: buttonKey,
+              portLabel: portLabel,
+              currentBus: currentBus,
+              parameterMin: info.min,
+              parameterMax: info.max,
+              showEs5: false,
+              deviceIoProfile: profile,
+              canDisconnect: info.min <= 0 && info.max >= 0,
+              enabled: enabled,
+              compact: true,
+              showDisconnectButton: false,
+              onValueChanged: (newBus) => _writeRoutingParameter(
+                liveSlot: liveSlot,
+                parameterNumber: parameterNumber,
+                newBus: newBus,
+                portLabel: portLabel,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildChannelRoutingContent({
+    required BuildContext context,
+    required Slot liveSlot,
+    required AlgorithmControllerMixerChannel channel,
+  }) {
+    final isStereo =
+        widget.node.variant == AlgorithmControllerMixerVariant.stereo;
+    final leftParam = channel.inputParameterNumber;
+    final rightParam = channel.rightInputParameterNumber;
+    if (leftParam == null && rightParam == null) {
+      return const SizedBox.shrink();
+    }
+    if (!isStereo || rightParam == null) {
+      return Center(
+        child: _buildRoutingSlotRow(
+          context: context,
+          liveSlot: liveSlot,
+          buttonKey: ValueKey(
+            'mixer-top-strip:channel:${channel.channelNumber}:routing:input',
+          ),
+          shortLabel: 'In',
+          portLabel: '${channel.code} Input',
+          parameterNumber: leftParam ?? rightParam,
+        ),
+      );
+    }
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildRoutingSlotRow(
+          context: context,
+          liveSlot: liveSlot,
+          buttonKey: ValueKey(
+            'mixer-top-strip:channel:${channel.channelNumber}:routing:input-left',
+          ),
+          shortLabel: 'L',
+          portLabel: '${channel.code} Left input',
+          parameterNumber: leftParam,
+        ),
+        const SizedBox(height: 2),
+        _buildRoutingSlotRow(
+          context: context,
+          liveSlot: liveSlot,
+          buttonKey: ValueKey(
+            'mixer-top-strip:channel:${channel.channelNumber}:routing:input-right',
+          ),
+          shortLabel: 'R',
+          portLabel: '${channel.code} Right input',
+          parameterNumber: rightParam,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMainRoutingContent({
+    required BuildContext context,
+    required Slot liveSlot,
+  }) {
+    final isStereo =
+        widget.node.variant == AlgorithmControllerMixerVariant.stereo;
+    final primaryParam = widget.node.mainOutputParameterNumber;
+    final secondaryParam = widget.node.mainSecondaryOutputParameterNumber;
+    if (primaryParam == null && secondaryParam == null) {
+      return const SizedBox.shrink();
+    }
+    if (secondaryParam == null) {
+      return Center(
+        child: _buildRoutingSlotRow(
+          context: context,
+          liveSlot: liveSlot,
+          buttonKey: const ValueKey('mixer-top-strip:main:routing:output'),
+          shortLabel: 'Out',
+          portLabel: 'Main Output',
+          parameterNumber: primaryParam,
+        ),
+      );
+    }
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildRoutingSlotRow(
+          context: context,
+          liveSlot: liveSlot,
+          buttonKey: const ValueKey('mixer-top-strip:main:routing:output'),
+          shortLabel: isStereo ? 'L' : 'Out',
+          portLabel: isStereo ? 'Main Left output' : 'Main Output',
+          parameterNumber: primaryParam,
+        ),
+        const SizedBox(height: 2),
+        _buildRoutingSlotRow(
+          context: context,
+          liveSlot: liveSlot,
+          buttonKey: const ValueKey(
+            'mixer-top-strip:main:routing:output-secondary',
+          ),
+          shortLabel: isStereo ? 'R' : 'Dup',
+          portLabel: isStereo ? 'Main Right output' : 'Main Duplicate output',
+          parameterNumber: secondaryParam,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMainStrip({
+    required BuildContext context,
+    required Slot liveSlot,
+    required int sendCount,
+    required double stripWidth,
+    required double textScale,
+    required bool showTrailingDivider,
+    required double stripHeaderHeight,
+    required bool hasRoutingBand,
+    required double routingBandHeight,
+    required double sendRowHeight,
+    required double panBandHeight,
+    required double gainBandHeight,
+    required double gainRailHeight,
+    required double gainRailWidth,
+    required double gainTicksWidth,
+    required double scaledTickHeight,
+    required double gainReadoutHeight,
+    required double stateRowHeight,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final sendsBankHeight = sendCount > 0
+        ? sendCount * sendRowHeight + _kSendBankVerticalPadding * 2 + 1.0
+        : 0.0;
+
+    return Container(
+      key: const ValueKey('mixer-top-strip:main'),
+      width: stripWidth,
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainer,
+        border: Border(
+          left: BorderSide(color: colorScheme.outline, width: 1.5),
+          right: showTrailingDivider
+              ? BorderSide(color: colorScheme.outlineVariant)
+              : BorderSide.none,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(height: _kTopTintHeight, color: colorScheme.primary),
+          Semantics(
+            container: true,
+            label: 'Main mix output strip',
+            child: Container(
+              key: const ValueKey('mixer-top-strip:main:header'),
+              height: stripHeaderHeight,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'MAIN',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                      height: 1.2,
+                    ),
+                  ),
+                  Text(
+                    'Main mix',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (hasRoutingBand)
+            Container(
+              key: const ValueKey('mixer-top-strip:main:routing'),
+              height: routingBandHeight,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: colorScheme.outlineVariant),
+                ),
+              ),
+              child: _buildMainRoutingContent(
+                context: context,
+                liveSlot: liveSlot,
+              ),
+            ),
+          if (sendCount > 0)
+            Container(
+              height: sendsBankHeight,
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: colorScheme.outlineVariant),
+                ),
+              ),
+            ),
+          // Aligned neutral Pan band — Main NEVER has a Pan control in Mono or Stereo.
+          Container(
+            height: panBandHeight,
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: colorScheme.outlineVariant),
+              ),
+            ),
+          ),
+          Container(
+            key: const ValueKey('mixer-top-strip:main:gain:rail'),
+            height: gainBandHeight,
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerLow,
+              border: Border(
+                top: BorderSide(color: colorScheme.outlineVariant),
+              ),
+            ),
+            child: _buildMainGainRailContent(
+              context: context,
+              liveSlot: liveSlot,
+              railHeight: gainRailHeight,
+              railWidth: gainRailWidth,
+              ticksWidth: gainTicksWidth,
+              scaledTickHeight: scaledTickHeight,
+            ),
+          ),
+          Container(
+            key: const ValueKey('mixer-top-strip:main:gain:readout'),
+            height: gainReadoutHeight,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            alignment: Alignment.center,
+            child: _buildMainGainReadoutContent(
+              context: context,
+              liveSlot: liveSlot,
+              textScale: textScale,
+            ),
+          ),
+          Container(
+            height: stateRowHeight,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: colorScheme.outlineVariant),
+              ),
+            ),
+            child: _buildMainOutputModeControl(
+              context: context,
+              liveSlot: liveSlot,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMainGainRailContent({
+    required BuildContext context,
+    required Slot liveSlot,
+    required double railHeight,
+    required double railWidth,
+    required double ticksWidth,
+    required double scaledTickHeight,
+  }) {
+    final paramNumber = widget.node.mainGainParameterNumber;
+    if (paramNumber == null) return const SizedBox.shrink();
+    final info = liveSlot.parameters.byParameterNumber(paramNumber);
+    if (info == null || info.ioFlags != 0) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final writableRange = resolveWritableParameterRange(
+      slot: liveSlot,
+      parameterNumber: paramNumber,
+      minimumOverride: null,
+      maximumOverride: null,
+      step: 1,
+      bindingEnabled: true,
+    );
+    final currentValue = _effectiveValue(
+      liveSlot,
+      paramNumber,
+      info.defaultValue,
+    ).clamp(info.min, info.max).toInt();
+    final fraction = _gainFractionForValue(currentValue, info.min, info.max);
+    final double? zeroFraction = (info.min < 0 && info.max > 0)
+        ? _gainFractionForValue(0, info.min, info.max)
+        : null;
+    final wheelStep = _stepForLevelParameter(info);
+    const controlLabel = 'Main Gain';
+    final ticks = _buildGainTicks(
+      info,
+      railHeight: railHeight,
+      labelHeight: scaledTickHeight,
+    );
+    final tickFractions = [for (final tick in ticks) tick.fraction];
+    final fillColor = writableRange == null
+        ? colorScheme.outlineVariant
+        : colorScheme.primary;
+
+    final Widget faderControl;
+    if (writableRange != null) {
+      final canvasNode = AlgorithmControllerCanvas(
+        semanticsLabel: controlLabel,
+        aspectRatio: railWidth / railHeight,
+        dragThreshold: 4,
+        shapes: const [],
+        targets: [
+          AlgorithmControllerCanvasTarget(
+            id: 'mixer-main-gain',
+            label: controlLabel,
+            hitArea: const AlgorithmControllerCanvasRectHitArea(
+              x: 0,
+              y: 0,
+              width: 1,
+              height: 1,
+            ),
+            selectable: true,
+            order: 0,
+            yAxis: AlgorithmControllerCanvasAxisBinding(
+              parameterNumber: paramNumber,
+              from: _kGainRailFrom,
+              to: _kGainRailTo,
+              step: 1,
+              invert: true,
+            ),
+            wheel: AlgorithmControllerCanvasWheelBinding(
+              parameterNumber: paramNumber,
+              step: wheelStep,
+              invert: false,
+            ),
+          ),
+        ],
+      );
+      faderControl = Semantics(
+        customSemanticsActions: {
+          const CustomSemanticsAction(
+            label: 'Reset Main Gain to default',
+          ): () => _resetParameterToDeclaredDefault(
+            parameterNumber: paramNumber,
+            label: controlLabel,
+            isPan: false,
+          ),
+        },
+        child: _MixerInteractiveControlFrame(
+          isDragging: _draggingParameters.contains(paramNumber),
+          cancelGeneration: _cancelGeneration,
+          builder: (context, visualState) {
+            final painter = _MixerVerticalFaderPainter(
+              fraction: fraction,
+              zeroFraction: zeroFraction,
+              tickFractions: tickFractions,
+              enabled: true,
+              fillColor: fillColor,
+              colorScheme: colorScheme,
+              focused: visualState.focused,
+              hovered: visualState.hovered,
+              active: visualState.active,
+            );
+            return CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                    _nudgeParameter(
+                      parameterNumber: paramNumber,
+                      delta: wheelStep,
+                      label: controlLabel,
+                      isPan: false,
+                    ),
+                const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+                    _nudgeParameter(
+                      parameterNumber: paramNumber,
+                      delta: wheelStep,
+                      label: controlLabel,
+                      isPan: false,
+                    ),
+                const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                    _nudgeParameter(
+                      parameterNumber: paramNumber,
+                      delta: -wheelStep,
+                      label: controlLabel,
+                      isPan: false,
+                    ),
+                const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+                    _nudgeParameter(
+                      parameterNumber: paramNumber,
+                      delta: -wheelStep,
+                      label: controlLabel,
+                      isPan: false,
+                    ),
+                const SingleActivator(LogicalKeyboardKey.pageUp): () =>
+                    _nudgeParameter(
+                      parameterNumber: paramNumber,
+                      delta: wheelStep * 5,
+                      label: controlLabel,
+                      isPan: false,
+                    ),
+                const SingleActivator(LogicalKeyboardKey.pageDown): () =>
+                    _nudgeParameter(
+                      parameterNumber: paramNumber,
+                      delta: -wheelStep * 5,
+                      label: controlLabel,
+                      isPan: false,
+                    ),
+                const SingleActivator(LogicalKeyboardKey.enter): () =>
+                    _beginInlineEdit(
+                      channelNumber: _kMainStripChannelNumber,
+                      parameterNumber: paramNumber,
+                      controlLabel: controlLabel,
+                      returnFocusNode: FocusManager.instance.primaryFocus,
+                    ),
+                const SingleActivator(LogicalKeyboardKey.numpadEnter): () =>
+                    _beginInlineEdit(
+                      channelNumber: _kMainStripChannelNumber,
+                      parameterNumber: paramNumber,
+                      controlLabel: controlLabel,
+                      returnFocusNode: FocusManager.instance.primaryFocus,
+                    ),
+                const SingleActivator(LogicalKeyboardKey.f2): () =>
+                    _beginInlineEdit(
+                      channelNumber: _kMainStripChannelNumber,
+                      parameterNumber: paramNumber,
+                      controlLabel: controlLabel,
+                      returnFocusNode: FocusManager.instance.primaryFocus,
+                    ),
+              },
+              child: InteractiveAlgorithmControllerCanvas(
+                key: const ValueKey('mixer-top-strip:main:gain:control'),
+                node: canvasNode,
+                slot: liveSlot,
+                slotIndex: widget.slotIndex,
+                units: widget.units,
+                documentGeneration: widget.documentGeneration,
+                painter: painter,
+                onWriteParameter: widget.onWriteParameter,
+                onTargetDoubleClick: (_) => _resetParameterToDeclaredDefault(
+                  parameterNumber: paramNumber,
+                  label: controlLabel,
+                  isPan: false,
+                ),
+                onInteraction: (event) => _handleCanvasInteraction(
+                  parameterNumber: paramNumber,
+                  isHorizontal: false,
+                  event: event,
+                  channelNumber: _kMainStripChannelNumber,
+                  controlLabel: controlLabel,
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    } else {
+      final formatted = formatMixerLevelValue(
+        slot: liveSlot,
+        parameterNumber: paramNumber,
+        value: currentValue,
+        units: widget.units,
+      );
+      final painter = _MixerVerticalFaderPainter(
+        fraction: fraction,
+        zeroFraction: zeroFraction,
+        tickFractions: tickFractions,
+        enabled: false,
+        fillColor: fillColor,
+        colorScheme: colorScheme,
+      );
+      faderControl = Semantics(
+        key: const ValueKey('mixer-top-strip:main:gain:control'),
+        enabled: false,
+        readOnly: true,
+        label: controlLabel,
+        value: formatted,
+        child: ExcludeSemantics(child: CustomPaint(painter: painter)),
+      );
+    }
+
+    final tickBoxHeight = scaledTickHeight.ceilToDouble() + 2.0;
+    return Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          ExcludeSemantics(
+            child: SizedBox(
+              width: ticksWidth,
+              height: railHeight,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  for (final tick in ticks)
+                    Positioned(
+                      top:
+                          _gainYForFraction(tick.fraction, railHeight) -
+                          tickBoxHeight / 2,
+                      left: 0,
+                      right: 0,
+                      height: tickBoxHeight,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          tick.label,
+                          key: ValueKey(
+                            'mixer-top-strip:main:gain:tick:${tick.rawValue}',
+                          ),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: _kGainTickFontSize,
+                            height: 1.0,
+                            color: colorScheme.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(width: railWidth, height: railHeight, child: faderControl),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMainGainReadoutContent({
+    required BuildContext context,
+    required Slot liveSlot,
+    required double textScale,
+  }) {
+    final paramNumber = widget.node.mainGainParameterNumber;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    if (paramNumber == null) {
+      return ExcludeSemantics(
+        child: Text(
+          '—',
+          maxLines: 1,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+    final info = liveSlot.parameters.byParameterNumber(paramNumber);
+    if (info == null || info.ioFlags != 0) return const SizedBox.shrink();
+
+    final writableRange = resolveWritableParameterRange(
+      slot: liveSlot,
+      parameterNumber: paramNumber,
+      minimumOverride: null,
+      maximumOverride: null,
+      step: 1,
+      bindingEnabled: true,
+    );
+    final currentValue = _effectiveValue(
+      liveSlot,
+      paramNumber,
+      info.defaultValue,
+    ).clamp(info.min, info.max).toInt();
+    final formatted = formatMixerLevelValue(
+      slot: liveSlot,
+      parameterNumber: paramNumber,
+      value: currentValue,
+      units: widget.units,
+    );
+    final pending = _isPending(paramNumber);
+    const controlLabel = 'Main Gain';
+    final isEditing =
+        writableRange != null &&
+        _isEditingTarget(channelNumber: _kMainStripChannelNumber);
+    final valueSlotHeight = (24.0 * textScale).ceilToDouble();
+    final valueStyle = theme.textTheme.labelLarge?.copyWith(
+      fontWeight: FontWeight.w700,
+      height: 1.15,
+      color: colorScheme.primary,
+      fontStyle: pending ? FontStyle.italic : FontStyle.normal,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+    final Widget valueWidget;
+    if (isEditing) {
+      valueWidget = SizedBox(
+        key: const ValueKey('mixer-top-strip:main:gain:value'),
+        height: valueSlotHeight,
+        child: _MixerInlineDbEditor(
+          controller: _editTextController,
+          focusNode: _editFocusNode,
+          textStyle: valueStyle,
+          textAlign: TextAlign.center,
+          semanticLabel: 'Edit $controlLabel value',
+          errorMessage: _editErrorMessage,
+          allowNegative: info.min < 0,
+          allowDecimal: info.powerOfTen < 0,
+          onSubmitted: _submitInlineEdit,
+          onTapOutside: () => _cancelInlineEdit(restoreFocus: false),
+        ),
+      );
+    } else {
+      final valueText = Center(
+        child: Text(
+          formatted,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: valueStyle,
+        ),
+      );
+      if (writableRange != null) {
+        const editActionLabel = 'Edit $controlLabel value';
+        valueWidget = Semantics(
+          container: true,
+          button: true,
+          label: editActionLabel,
+          value: formatted,
+          hint: 'Double-click or activate to type dB value',
+          onTap: () => _beginInlineEdit(
+            channelNumber: _kMainStripChannelNumber,
+            parameterNumber: paramNumber,
+            controlLabel: controlLabel,
+          ),
+          customSemanticsActions: {
+            const CustomSemanticsAction(label: editActionLabel): () =>
+                _beginInlineEdit(
+                  channelNumber: _kMainStripChannelNumber,
+                  parameterNumber: paramNumber,
+                  controlLabel: controlLabel,
+                ),
+          },
+          child: ExcludeSemantics(
+            child: MouseRegion(
+              cursor: SystemMouseCursors.text,
+              child: GestureDetector(
+                key: const ValueKey('mixer-top-strip:main:gain:value'),
+                behavior: HitTestBehavior.opaque,
+                onDoubleTap: () => _beginInlineEdit(
+                  channelNumber: _kMainStripChannelNumber,
+                  parameterNumber: paramNumber,
+                  controlLabel: controlLabel,
+                ),
+                child: SizedBox(height: valueSlotHeight, child: valueText),
+              ),
+            ),
+          ),
+        );
+      } else {
+        valueWidget = ExcludeSemantics(
+          child: SizedBox(
+            key: const ValueKey('mixer-top-strip:main:gain:value'),
+            height: valueSlotHeight,
+            child: valueText,
+          ),
+        );
+      }
+    }
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        valueWidget,
+        ExcludeSemantics(
+          child: Text(
+            'MAIN',
+            maxLines: 1,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 9.5,
+              height: 1.15,
+              letterSpacing: 0.7,
+              color: colorScheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMainOutputModeControl({
+    required BuildContext context,
+    required Slot liveSlot,
+  }) {
+    final paramNumber = widget.node.mainOutputModeParameterNumber;
+    if (paramNumber == null) return const SizedBox.shrink();
+    final info = liveSlot.parameters.byParameterNumber(paramNumber);
+    if (info == null || !info.isOutputMode) return const SizedBox.shrink();
+    final paramVal = liveSlot.values.byParameterNumber(paramNumber);
+    final disabled = paramVal?.isDisabled ?? false;
+    final enabled = !disabled && _isSessionLive();
+    final currentVal = _effectiveValue(
+      liveSlot,
+      paramNumber,
+      info.defaultValue,
+    ).clamp(info.min, info.max).toInt();
+    final enums =
+        liveSlot.enums.byParameterNumber(paramNumber)?.values ??
+        const ['Add', 'Replace'];
+    final label = (currentVal >= 0 && currentVal < enums.length)
+        ? enums[currentVal].trim()
+        : (currentVal == 0 ? 'Add' : 'Replace');
+    final nextVal = currentVal == info.min ? info.max : info.min;
+    final theme = Theme.of(context);
+
+    return Center(
+      child: Semantics(
+        button: true,
+        label: 'Main output mode: $label',
+        enabled: enabled,
+        child: OutlinedButton(
+          key: const ValueKey('mixer-top-strip:main:output-mode'),
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            minimumSize: const Size(72, 30),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: enabled
+              ? () {
+                  setState(() {
+                    _pendingValues[paramNumber] = (
+                      value: nextVal,
+                      baseline: paramVal,
+                    );
+                  });
+                  widget.onWriteParameter(
+                    paramNumber,
+                    nextVal,
+                    changing: false,
+                  );
+                  final nextLabel = (nextVal >= 0 && nextVal < enums.length)
+                      ? enums[nextVal].trim()
+                      : (nextVal == 0 ? 'Add' : 'Replace');
+                  SemanticsService.sendAnnouncement(
+                    View.of(context),
+                    'Main output mode $nextLabel',
+                    Directionality.of(context),
+                  );
+                }
+              : null,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -2606,24 +3614,40 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                     returnFocusNode: FocusManager.instance.primaryFocus,
                   ),
             },
-            child: InteractiveAlgorithmControllerCanvas(
-              key: ValueKey(
-                'mixer-top-strip:channel:${channel.channelNumber}:send:$sendNumber:control',
-              ),
-              node: canvasNode,
-              slot: liveSlot,
-              slotIndex: widget.slotIndex,
-              units: widget.units,
-              documentGeneration: widget.documentGeneration,
-              painter: sliderPainter,
-              onWriteParameter: widget.onWriteParameter,
-              onInteraction: (event) => _handleCanvasInteraction(
-                parameterNumber: paramNumber,
-                isHorizontal: true,
-                event: event,
-                channelNumber: channel.channelNumber,
-                sendNumber: sendNumber,
-                controlLabel: controlLabel,
+            child: Semantics(
+              customSemanticsActions: {
+                CustomSemanticsAction(
+                  label: 'Reset $controlLabel to default',
+                ): () => _resetParameterToDeclaredDefault(
+                  parameterNumber: paramNumber,
+                  label: controlLabel,
+                  isPan: false,
+                ),
+              },
+              child: InteractiveAlgorithmControllerCanvas(
+                key: ValueKey(
+                  'mixer-top-strip:channel:${channel.channelNumber}:send:$sendNumber:control',
+                ),
+                node: canvasNode,
+                slot: liveSlot,
+                slotIndex: widget.slotIndex,
+                units: widget.units,
+                documentGeneration: widget.documentGeneration,
+                painter: sliderPainter,
+                onWriteParameter: widget.onWriteParameter,
+                onTargetDoubleClick: (_) => _resetParameterToDeclaredDefault(
+                  parameterNumber: paramNumber,
+                  label: controlLabel,
+                  isPan: false,
+                ),
+                onInteraction: (event) => _handleCanvasInteraction(
+                  parameterNumber: paramNumber,
+                  isHorizontal: true,
+                  event: event,
+                  channelNumber: channel.channelNumber,
+                  sendNumber: sendNumber,
+                  controlLabel: controlLabel,
+                ),
               ),
             ),
           );
@@ -2991,21 +4015,38 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                         isPan: true,
                       ),
                 },
-                child: InteractiveAlgorithmControllerCanvas(
-                  key: ValueKey(
-                    'mixer-top-strip:channel:${channel.channelNumber}:pan:control',
-                  ),
-                  node: canvasNode,
-                  slot: liveSlot,
-                  slotIndex: widget.slotIndex,
-                  units: widget.units,
-                  documentGeneration: widget.documentGeneration,
-                  painter: painter,
-                  onWriteParameter: widget.onWriteParameter,
-                  onInteraction: (event) => _handleCanvasInteraction(
-                    parameterNumber: paramNumber,
-                    isHorizontal: true,
-                    event: event,
+                child: Semantics(
+                  customSemanticsActions: {
+                    CustomSemanticsAction(
+                      label: 'Reset $controlLabel to default',
+                    ): () => _resetParameterToDeclaredDefault(
+                      parameterNumber: paramNumber,
+                      label: controlLabel,
+                      isPan: true,
+                    ),
+                  },
+                  child: InteractiveAlgorithmControllerCanvas(
+                    key: ValueKey(
+                      'mixer-top-strip:channel:${channel.channelNumber}:pan:control',
+                    ),
+                    node: canvasNode,
+                    slot: liveSlot,
+                    slotIndex: widget.slotIndex,
+                    units: widget.units,
+                    documentGeneration: widget.documentGeneration,
+                    painter: painter,
+                    onWriteParameter: widget.onWriteParameter,
+                    onTargetDoubleClick: (_) =>
+                        _resetParameterToDeclaredDefault(
+                          parameterNumber: paramNumber,
+                          label: controlLabel,
+                          isPan: true,
+                        ),
+                    onInteraction: (event) => _handleCanvasInteraction(
+                      parameterNumber: paramNumber,
+                      isHorizontal: true,
+                      event: event,
+                    ),
                   ),
                 ),
               );
@@ -3187,23 +4228,39 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                     returnFocusNode: FocusManager.instance.primaryFocus,
                   ),
             },
-            child: InteractiveAlgorithmControllerCanvas(
-              key: ValueKey(
-                'mixer-top-strip:channel:${channel.channelNumber}:gain:control',
-              ),
-              node: canvasNode,
-              slot: liveSlot,
-              slotIndex: widget.slotIndex,
-              units: widget.units,
-              documentGeneration: widget.documentGeneration,
-              painter: painter,
-              onWriteParameter: widget.onWriteParameter,
-              onInteraction: (event) => _handleCanvasInteraction(
-                parameterNumber: paramNumber,
-                isHorizontal: false,
-                event: event,
-                channelNumber: channel.channelNumber,
-                controlLabel: controlLabel,
+            child: Semantics(
+              customSemanticsActions: {
+                CustomSemanticsAction(
+                  label: 'Reset $controlLabel to default',
+                ): () => _resetParameterToDeclaredDefault(
+                  parameterNumber: paramNumber,
+                  label: controlLabel,
+                  isPan: false,
+                ),
+              },
+              child: InteractiveAlgorithmControllerCanvas(
+                key: ValueKey(
+                  'mixer-top-strip:channel:${channel.channelNumber}:gain:control',
+                ),
+                node: canvasNode,
+                slot: liveSlot,
+                slotIndex: widget.slotIndex,
+                units: widget.units,
+                documentGeneration: widget.documentGeneration,
+                painter: painter,
+                onWriteParameter: widget.onWriteParameter,
+                onTargetDoubleClick: (_) => _resetParameterToDeclaredDefault(
+                  parameterNumber: paramNumber,
+                  label: controlLabel,
+                  isPan: false,
+                ),
+                onInteraction: (event) => _handleCanvasInteraction(
+                  parameterNumber: paramNumber,
+                  isHorizontal: false,
+                  event: event,
+                  channelNumber: channel.channelNumber,
+                  controlLabel: controlLabel,
+                ),
               ),
             ),
           );

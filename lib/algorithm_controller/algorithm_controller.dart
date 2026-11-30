@@ -437,6 +437,7 @@ final class AlgorithmControllerCanvasTarget {
     this.enabled = true,
     this.xAxis,
     this.yAxis,
+    this.shiftYAxis,
     this.wheel,
     this.selectionSlider,
     this.badge,
@@ -455,6 +456,7 @@ final class AlgorithmControllerCanvasTarget {
   final bool enabled;
   final AlgorithmControllerCanvasAxisBinding? xAxis;
   final AlgorithmControllerCanvasAxisBinding? yAxis;
+  final AlgorithmControllerCanvasAxisBinding? shiftYAxis;
   final AlgorithmControllerCanvasWheelBinding? wheel;
   final AlgorithmControllerCanvasTargetSliderBinding? selectionSlider;
   final String? badge;
@@ -508,13 +510,20 @@ final class AlgorithmControllerCanvasChoiceFamily {
 final class AlgorithmControllerCanvasChoiceRail {
   const AlgorithmControllerCanvasChoiceRail({
     required this.label,
-    required this.families,
+    this.families = const [],
+    this.options = const [],
     this.idleLabel,
   });
 
   final String label;
   final List<AlgorithmControllerCanvasChoiceFamily> families;
+  final List<AlgorithmControllerCanvasChoiceOption> options;
   final String? idleLabel;
+
+  bool get isFlat => options.isNotEmpty;
+
+  List<AlgorithmControllerCanvasChoiceOption> get allOptions =>
+      isFlat ? options : [for (final family in families) ...family.options];
 }
 
 enum AlgorithmControllerCanvasPlotStyle { scientific }
@@ -623,6 +632,7 @@ final class AlgorithmControllerCanvas extends AlgorithmControllerNode {
     this.cycleOverlappingSelection = false,
     this.dimOtherTargetsOnDrag = false,
     this.preserveGrabOffset = false,
+    this.enableShiftYDrag = false,
     this.showReadout = false,
     this.readoutTopSpacing = 0,
     this.idleReadout,
@@ -640,6 +650,7 @@ final class AlgorithmControllerCanvas extends AlgorithmControllerNode {
   final bool cycleOverlappingSelection;
   final bool dimOtherTargetsOnDrag;
   final bool preserveGrabOffset;
+  final bool enableShiftYDrag;
   final bool showReadout;
   final double readoutTopSpacing;
   final String? idleReadout;
@@ -727,6 +738,8 @@ final class AlgorithmControllerMixerChannel {
     required this.code,
     required this.name,
     this.nameParameterNumber,
+    this.inputParameterNumber,
+    this.rightInputParameterNumber,
     this.gainParameterNumber,
     this.panParameterNumber,
     this.muteParameterNumber,
@@ -738,6 +751,8 @@ final class AlgorithmControllerMixerChannel {
   final String code;
   final String name;
   final int? nameParameterNumber;
+  final int? inputParameterNumber;
+  final int? rightInputParameterNumber;
   final int? gainParameterNumber;
   final int? panParameterNumber;
   final int? muteParameterNumber;
@@ -752,6 +767,10 @@ final class AlgorithmControllerMixerStrip extends AlgorithmControllerNode {
     required this.channels,
     this.sendLabels = const [],
     this.caption,
+    this.mainGainParameterNumber,
+    this.mainOutputParameterNumber,
+    this.mainSecondaryOutputParameterNumber,
+    this.mainOutputModeParameterNumber,
   });
 
   final String semanticsLabel;
@@ -759,6 +778,52 @@ final class AlgorithmControllerMixerStrip extends AlgorithmControllerNode {
   final List<AlgorithmControllerMixerChannel> channels;
   final List<String> sendLabels;
   final String? caption;
+  final int? mainGainParameterNumber;
+  final int? mainOutputParameterNumber;
+  final int? mainSecondaryOutputParameterNumber;
+  final int? mainOutputModeParameterNumber;
+}
+
+final class AlgorithmControllerRoutingField extends AlgorithmControllerNode {
+  const AlgorithmControllerRoutingField({
+    required this.label,
+    required this.parameterNumber,
+    this.modeParameterNumber,
+    this.widthParameterNumber,
+    this.inPlaceWhenNone = false,
+    this.enabled = true,
+  });
+
+  final String label;
+  final int parameterNumber;
+  final int? modeParameterNumber;
+  final int? widthParameterNumber;
+  final bool inPlaceWhenNone;
+  final bool enabled;
+}
+
+final class AlgorithmControllerMixerSendConfig {
+  const AlgorithmControllerMixerSendConfig({
+    required this.sendNumber,
+    required this.label,
+    this.destinationParameterNumber,
+    this.outputModeParameterNumber,
+    this.positionParameterNumber,
+    this.widthParameterNumber,
+  });
+
+  final int sendNumber;
+  final String label;
+  final int? destinationParameterNumber;
+  final int? outputModeParameterNumber;
+  final int? positionParameterNumber;
+  final int? widthParameterNumber;
+}
+
+final class AlgorithmControllerMixerSends extends AlgorithmControllerNode {
+  const AlgorithmControllerMixerSends({required this.sends});
+
+  final List<AlgorithmControllerMixerSendConfig> sends;
 }
 
 final class AlgorithmControllerDocument {

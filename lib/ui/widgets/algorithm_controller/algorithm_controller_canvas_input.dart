@@ -633,6 +633,7 @@ final class InteractiveAlgorithmControllerCanvas extends StatefulWidget {
     required this.onWriteParameter,
     this.units = const [],
     this.onInteraction,
+    this.onTargetDoubleClick,
     this.plotTrailing,
   });
 
@@ -644,6 +645,7 @@ final class InteractiveAlgorithmControllerCanvas extends StatefulWidget {
   final AlgorithmControllerCanvasWriteCallback onWriteParameter;
   final List<String> units;
   final ValueChanged<AlgorithmControllerCanvasInteractionEvent>? onInteraction;
+  final ValueChanged<String>? onTargetDoubleClick;
   final Widget? plotTrailing;
 
   @override
@@ -664,6 +666,20 @@ final class _LastStackClick {
 
   final List<String> stackIds;
   final Offset localPosition;
+}
+
+final class _LastTargetClick {
+  const _LastTargetClick({
+    required this.targetId,
+    required this.localPosition,
+    required this.timeStamp,
+    required this.generation,
+  });
+
+  final String targetId;
+  final Offset localPosition;
+  final Duration timeStamp;
+  final int generation;
 }
 
 final class _TrackedCanvasWrite {
@@ -698,8 +714,11 @@ final class _ActiveCanvasInteraction {
     required this.preserveGrabOffset,
     required this.initialX,
     required this.initialY,
+    this.isShiftYDrag = false,
+    this.initialShiftY,
   }) : lastX = initialX,
-       lastY = initialY;
+       lastY = initialY,
+       lastShiftY = initialShiftY;
 
   final int pointer;
   final int generation;
@@ -713,12 +732,16 @@ final class _ActiveCanvasInteraction {
   final bool preserveGrabOffset;
   final int? initialX;
   final int? initialY;
+  final bool isShiftYDrag;
+  final int? initialShiftY;
 
   bool dragging = false;
   int? lastX;
   int? lastY;
+  int? lastShiftY;
   bool dirtyX = false;
   bool dirtyY = false;
+  bool dirtyShiftY = false;
 }
 
 final class _CanvasWheelSession {
@@ -840,6 +863,7 @@ final class _InteractiveAlgorithmControllerCanvasState
   String? _hoveredTargetId;
   bool _hoveredTargetWheelEligible = false;
   _LastStackClick? _lastStackClick;
+  _LastTargetClick? _lastTargetClick;
   String? _expectedFocusTargetIdFromClick;
   final Map<int, _TrackedCanvasWrite> _trackedWrites = {};
   final Set<int> _untrustedDeviceStringParams = {};
@@ -891,6 +915,7 @@ final class _InteractiveAlgorithmControllerCanvasState
       _cancelActivePanZoomSession();
       _invalidateSelectionSliderSession(clearNow: true);
       _lastStackClick = null;
+      _lastTargetClick = null;
       _wheelReadoutTargetId = null;
       _hoveredTargetId = null;
       _hoveredTargetWheelEligible = false;
@@ -918,6 +943,7 @@ final class _InteractiveAlgorithmControllerCanvasState
           _cancelActivePanZoomSession();
           _invalidateSelectionSliderSession();
           _lastStackClick = null;
+          _lastTargetClick = null;
           _wheelReadoutTargetId = null;
           _hoveredTargetId = null;
           _hoveredTargetWheelEligible = false;
@@ -954,6 +980,7 @@ final class _InteractiveAlgorithmControllerCanvasState
       _cancelActivePanZoomSession();
       _invalidateSelectionSliderSession(clearNow: true);
       _lastStackClick = null;
+      _lastTargetClick = null;
       _wheelReadoutTargetId = null;
       _hoveredTargetId = null;
       _hoveredTargetWheelEligible = false;
@@ -978,6 +1005,7 @@ final class _InteractiveAlgorithmControllerCanvasState
           _cancelActivePanZoomSession();
           _invalidateSelectionSliderSession();
           _lastStackClick = null;
+          _lastTargetClick = null;
           _releaseRequestedOverrideForTarget(active.capturedTarget.id);
           _cancelActiveInteraction(
             AlgorithmControllerCanvasCancelReason.bindingChanged,
@@ -1166,6 +1194,7 @@ final class _InteractiveAlgorithmControllerCanvasState
             _cancelActivePanZoomSession();
             _invalidateSelectionSliderSession();
             _lastStackClick = null;
+            _lastTargetClick = null;
             _wheelReadoutTargetId = null;
             _hoveredTargetId = null;
             _hoveredTargetWheelEligible = false;
@@ -1195,6 +1224,7 @@ final class _InteractiveAlgorithmControllerCanvasState
           _cancelActivePanZoomSession();
           _invalidateSelectionSliderSession();
           _lastStackClick = null;
+          _lastTargetClick = null;
           _wheelReadoutTargetId = null;
           _hoveredTargetId = null;
           _hoveredTargetWheelEligible = false;
@@ -1218,6 +1248,7 @@ final class _InteractiveAlgorithmControllerCanvasState
           _cancelActivePanZoomSession();
           _invalidateSelectionSliderSession();
           _lastStackClick = null;
+          _lastTargetClick = null;
           _wheelReadoutTargetId = null;
           _hoveredTargetId = null;
           _hoveredTargetWheelEligible = false;
@@ -1249,6 +1280,7 @@ final class _InteractiveAlgorithmControllerCanvasState
             _cancelActivePanZoomSession();
             _invalidateSelectionSliderSession();
             _lastStackClick = null;
+            _lastTargetClick = null;
             _releaseRequestedOverrideForTarget(active.capturedTarget.id);
             _cancelActiveInteraction(
               AlgorithmControllerCanvasCancelReason.bindingChanged,
@@ -1295,6 +1327,7 @@ final class _InteractiveAlgorithmControllerCanvasState
           _cancelActivePanZoomSession();
           _invalidateSelectionSliderSession();
           _lastStackClick = null;
+          _lastTargetClick = null;
           _wheelReadoutTargetId = null;
           _hoveredTargetId = null;
           _hoveredTargetWheelEligible = false;
@@ -1317,6 +1350,7 @@ final class _InteractiveAlgorithmControllerCanvasState
         _cancelActivePanZoomSession();
         _invalidateSelectionSliderSession();
         _lastStackClick = null;
+        _lastTargetClick = null;
         _wheelReadoutTargetId = null;
         _hoveredTargetId = null;
         _hoveredTargetWheelEligible = false;
@@ -1667,6 +1701,7 @@ final class _InteractiveAlgorithmControllerCanvasState
     }
     if (current.xAxis != active.capturedTarget.xAxis ||
         current.yAxis != active.capturedTarget.yAxis ||
+        current.shiftYAxis != active.capturedTarget.shiftYAxis ||
         current.wheel != active.capturedTarget.wheel ||
         !const ListEquality<int>().equals(
           current.guardParameterNumbers,
@@ -1697,6 +1732,17 @@ final class _InteractiveAlgorithmControllerCanvasState
         maximumOverride: current.yAxis!.maximum,
         step: current.yAxis!.step,
         bindingEnabled: current.yAxis!.enabled,
+      );
+      if (range == null) return false;
+    }
+    if (active.initialShiftY != null && current.shiftYAxis != null) {
+      final range = resolveWritableParameterRange(
+        slot: liveSlot,
+        parameterNumber: current.shiftYAxis!.parameterNumber,
+        minimumOverride: current.shiftYAxis!.minimum,
+        maximumOverride: current.shiftYAxis!.maximum,
+        step: current.shiftYAxis!.step,
+        bindingEnabled: current.shiftYAxis!.enabled,
       );
       if (range == null) return false;
     }
@@ -1765,7 +1811,25 @@ final class _InteractiveAlgorithmControllerCanvasState
     return hits.isNotEmpty;
   }
 
-  bool _hasWritableAxis(AlgorithmControllerCanvasTarget target, Slot liveSlot) {
+  bool _hasWritableAxis(
+    AlgorithmControllerCanvasTarget target,
+    Slot liveSlot, {
+    bool shiftYDrag = false,
+  }) {
+    if (shiftYDrag) {
+      if (target.shiftYAxis case final shiftYAxis?) {
+        return resolveWritableParameterRange(
+              slot: liveSlot,
+              parameterNumber: shiftYAxis.parameterNumber,
+              minimumOverride: shiftYAxis.minimum,
+              maximumOverride: shiftYAxis.maximum,
+              step: shiftYAxis.step,
+              bindingEnabled: shiftYAxis.enabled,
+            ) !=
+            null;
+      }
+      return false;
+    }
     if (target.xAxis case final xAxis?) {
       if (resolveWritableParameterRange(
             slot: liveSlot,
@@ -1814,20 +1878,23 @@ final class _InteractiveAlgorithmControllerCanvasState
 
   AlgorithmControllerCanvasTarget _resolveDragTarget(
     List<AlgorithmControllerCanvasTarget> hits,
-    Slot liveSlot,
-  ) {
+    Slot liveSlot, {
+    bool shiftYDrag = false,
+  }) {
     if (!widget.node.cycleOverlappingSelection) {
       return hits.first;
     }
     if (_focusedTargetId != null) {
       final focused = hits.firstWhereOrNull((t) => t.id == _focusedTargetId);
-      if (focused != null && _hasWritableAxis(focused, liveSlot)) {
+      if (focused != null &&
+          _hasWritableAxis(focused, liveSlot, shiftYDrag: shiftYDrag)) {
         return focused;
       }
     }
     if (_selectedTargetId != null) {
       final selected = hits.firstWhereOrNull((t) => t.id == _selectedTargetId);
-      if (selected != null && _hasWritableAxis(selected, liveSlot)) {
+      if (selected != null &&
+          _hasWritableAxis(selected, liveSlot, shiftYDrag: shiftYDrag)) {
         return selected;
       }
     }
@@ -1854,6 +1921,7 @@ final class _InteractiveAlgorithmControllerCanvasState
     );
     if (hits.isEmpty) {
       _lastStackClick = null;
+      _lastTargetClick = null;
     }
   }
 
@@ -1875,9 +1943,16 @@ final class _InteractiveAlgorithmControllerCanvasState
     _invalidateSelectionSliderSession();
 
     final liveSlot = _currentLiveSlot();
-    final capturedTarget = _resolveDragTarget(hits, liveSlot);
+    final isShiftYDrag =
+        widget.node.enableShiftYDrag &&
+        HardwareKeyboard.instance.isShiftPressed;
+    final capturedTarget = _resolveDragTarget(
+      hits,
+      liveSlot,
+      shiftYDrag: isShiftYDrag,
+    );
 
-    final xRange = capturedTarget.xAxis == null
+    final xRange = isShiftYDrag || capturedTarget.xAxis == null
         ? null
         : resolveWritableParameterRange(
             slot: liveSlot,
@@ -1887,7 +1962,7 @@ final class _InteractiveAlgorithmControllerCanvasState
             step: capturedTarget.xAxis!.step,
             bindingEnabled: capturedTarget.xAxis!.enabled,
           );
-    final yRange = capturedTarget.yAxis == null
+    final yRange = isShiftYDrag || capturedTarget.yAxis == null
         ? null
         : resolveWritableParameterRange(
             slot: liveSlot,
@@ -1896,6 +1971,16 @@ final class _InteractiveAlgorithmControllerCanvasState
             maximumOverride: capturedTarget.yAxis!.maximum,
             step: capturedTarget.yAxis!.step,
             bindingEnabled: capturedTarget.yAxis!.enabled,
+          );
+    final shiftYRange = !isShiftYDrag || capturedTarget.shiftYAxis == null
+        ? null
+        : resolveWritableParameterRange(
+            slot: liveSlot,
+            parameterNumber: capturedTarget.shiftYAxis!.parameterNumber,
+            minimumOverride: capturedTarget.shiftYAxis!.minimum,
+            maximumOverride: capturedTarget.shiftYAxis!.maximum,
+            step: capturedTarget.shiftYAxis!.step,
+            bindingEnabled: capturedTarget.shiftYAxis!.enabled,
           );
 
     final state = _cubit?.state;
@@ -1920,6 +2005,8 @@ final class _InteractiveAlgorithmControllerCanvasState
       preserveGrabOffset: widget.node.preserveGrabOffset,
       initialX: xRange?.value,
       initialY: yRange?.value,
+      isShiftYDrag: isShiftYDrag,
+      initialShiftY: shiftYRange?.value,
     );
     if (!_canvasFocusNode.hasFocus && _canvasFocusNode.canRequestFocus) {
       _canvasFocusNode.requestFocus();
@@ -1956,9 +2043,10 @@ final class _InteractiveAlgorithmControllerCanvasState
         return false;
       }
 
-      final hasWritableAxis =
-          (target.xAxis != null && active.initialX != null) ||
-          (target.yAxis != null && active.initialY != null);
+      final hasWritableAxis = active.isShiftYDrag
+          ? (target.shiftYAxis != null && active.initialShiftY != null)
+          : ((target.xAxis != null && active.initialX != null) ||
+                (target.yAxis != null && active.initialY != null));
       if (!hasWritableAxis) {
         _activeInteraction = null;
         return null;
@@ -1966,6 +2054,7 @@ final class _InteractiveAlgorithmControllerCanvasState
 
       active.dragging = true;
       _lastStackClick = null;
+      _lastTargetClick = null;
       _wheelReadoutTargetId = null;
       setState(() {
         _activeDragTargetId = target.id;
@@ -2002,6 +2091,7 @@ final class _InteractiveAlgorithmControllerCanvasState
     final invalidReason = _invalidationReasonFor(active);
     if (invalidReason != null) {
       _lastStackClick = null;
+      _lastTargetClick = null;
       if (invalidReason ==
           AlgorithmControllerCanvasCancelReason.bindingChanged) {
         _releaseRequestedOverrideForTarget(active.capturedTarget.id);
@@ -2022,13 +2112,93 @@ final class _InteractiveAlgorithmControllerCanvasState
     }
 
     if (!wasDragging) {
+      final onDoubleClick = widget.onTargetDoubleClick;
+      final clickedTarget = active.capturedTarget;
       _handleClickSelection(active);
+      if (onDoubleClick != null && _isSessionLive()) {
+        final previousClick = _lastTargetClick;
+        final isDoubleClick =
+            previousClick != null &&
+            previousClick.targetId == clickedTarget.id &&
+            previousClick.generation == _sessionGeneration &&
+            event.timeStamp >= previousClick.timeStamp &&
+            (event.timeStamp - previousClick.timeStamp) <= kDoubleTapTimeout &&
+            (active.downPosition - previousClick.localPosition).distance <=
+                kDoubleTapSlop;
+        if (isDoubleClick) {
+          _lastTargetClick = null;
+          final liveTarget = _findTargetById(clickedTarget.id);
+          if (liveTarget != null &&
+              liveTarget.enabled &&
+              isCanvasTargetValid(liveTarget)) {
+            onDoubleClick(clickedTarget.id);
+          }
+        } else {
+          _lastTargetClick = _LastTargetClick(
+            targetId: clickedTarget.id,
+            localPosition: active.downPosition,
+            timeStamp: event.timeStamp,
+            generation: _sessionGeneration,
+          );
+        }
+      }
       return;
     }
 
     final box = _canvasRenderBox();
     final target = active.capturedTarget;
     final liveSlot = _currentLiveSlot();
+
+    if (active.isShiftYDrag) {
+      int? finalShiftY = active.lastShiftY;
+      if (box != null &&
+          box.size.width > 0 &&
+          box.size.height > 0 &&
+          target.shiftYAxis != null &&
+          active.initialShiftY != null) {
+        final localPosition = box.globalToLocal(event.position);
+        final computed = resolveCanvasRelativeAxisValue(
+          slot: liveSlot,
+          axis: target.shiftYAxis!,
+          initialValue: active.initialShiftY!,
+          normalizedDelta:
+              (localPosition.dy - active.downPosition.dy) / box.size.height,
+        );
+        if (computed != null) {
+          if (computed != active.lastShiftY) {
+            active.dirtyShiftY = true;
+          }
+          finalShiftY = computed;
+        }
+      }
+
+      if (target.shiftYAxis case final shiftYAxis?
+          when active.dirtyShiftY && finalShiftY != null) {
+        _recordAndDispatchWrite(
+          targetId: target.id,
+          parameterNumber: shiftYAxis.parameterNumber,
+          value: finalShiftY,
+          changing: false,
+          liveSlot: liveSlot,
+          guardParameters: target.guardParameterNumbers,
+        );
+      }
+      if ((widget.node.showReadout || widget.node.selectionSlider != null) &&
+          mounted) {
+        setState(() {});
+      }
+
+      widget.onInteraction?.call(
+        AlgorithmControllerCanvasInteractionEvent(
+          type: AlgorithmControllerCanvasInteractionEventType.dragEnd,
+          targetId: target.id,
+          pointer: active.pointer,
+          yValue: active.dirtyShiftY ? finalShiftY : null,
+        ),
+      );
+      return;
+    }
+
     int? finalX = active.lastX;
     int? finalY = active.lastY;
 
@@ -2144,6 +2314,7 @@ final class _InteractiveAlgorithmControllerCanvasState
     final active = _activeInteraction;
     _activeInteraction = null;
     _lastStackClick = null;
+    _lastTargetClick = null;
     if (!_isSameSessionCancelReason(reason)) {
       if (reason == AlgorithmControllerCanvasCancelReason.bindingChanged &&
           active != null) {
@@ -2178,62 +2349,96 @@ final class _InteractiveAlgorithmControllerCanvasState
         _isSameSessionCancelReason(reason) &&
         _invalidationReasonFor(active) == null) {
       final target = active.capturedTarget;
-      if (target.xAxis case final xAxis?
-          when active.dirtyX && active.lastX != null) {
-        final liveSlot = _currentLiveSlot();
-        final xRange = resolveWritableParameterRange(
-          slot: liveSlot,
-          parameterNumber: xAxis.parameterNumber,
-          minimumOverride: xAxis.minimum,
-          maximumOverride: xAxis.maximum,
-          step: xAxis.step,
-          bindingEnabled: xAxis.enabled,
-        );
-        if (xRange != null) {
-          final settledX = active.lastX!
-              .clamp(xRange.minimum, xRange.maximum)
-              .toInt();
-          finalizedX = settledX;
-          _recordAndDispatchWrite(
-            targetId: target.id,
+      if (active.isShiftYDrag) {
+        if (target.shiftYAxis case final shiftYAxis?
+            when active.dirtyShiftY && active.lastShiftY != null) {
+          final liveSlot = _currentLiveSlot();
+          final shiftYRange = resolveWritableParameterRange(
+            slot: liveSlot,
+            parameterNumber: shiftYAxis.parameterNumber,
+            minimumOverride: shiftYAxis.minimum,
+            maximumOverride: shiftYAxis.maximum,
+            step: shiftYAxis.step,
+            bindingEnabled: shiftYAxis.enabled,
+          );
+          if (shiftYRange != null) {
+            final settledShiftY = active.lastShiftY!
+                .clamp(shiftYRange.minimum, shiftYRange.maximum)
+                .toInt();
+            finalizedY = settledShiftY;
+            _recordAndDispatchWrite(
+              targetId: target.id,
+              parameterNumber: shiftYAxis.parameterNumber,
+              value: settledShiftY,
+              changing: false,
+              liveSlot: liveSlot,
+              guardParameters: target.guardParameterNumbers,
+            );
+          }
+        }
+        if (notifyRebuild &&
+            (widget.node.showReadout || widget.node.selectionSlider != null) &&
+            mounted) {
+          setState(() {});
+        }
+      } else {
+        if (target.xAxis case final xAxis?
+            when active.dirtyX && active.lastX != null) {
+          final liveSlot = _currentLiveSlot();
+          final xRange = resolveWritableParameterRange(
+            slot: liveSlot,
             parameterNumber: xAxis.parameterNumber,
-            value: settledX,
-            changing: false,
-            liveSlot: liveSlot,
-            guardParameters: target.guardParameterNumbers,
+            minimumOverride: xAxis.minimum,
+            maximumOverride: xAxis.maximum,
+            step: xAxis.step,
+            bindingEnabled: xAxis.enabled,
           );
+          if (xRange != null) {
+            final settledX = active.lastX!
+                .clamp(xRange.minimum, xRange.maximum)
+                .toInt();
+            finalizedX = settledX;
+            _recordAndDispatchWrite(
+              targetId: target.id,
+              parameterNumber: xAxis.parameterNumber,
+              value: settledX,
+              changing: false,
+              liveSlot: liveSlot,
+              guardParameters: target.guardParameterNumbers,
+            );
+          }
         }
-      }
-      if (target.yAxis case final yAxis?
-          when active.dirtyY &&
-              active.lastY != null &&
-              _invalidationReasonFor(active) == null) {
-        final liveSlot = _currentLiveSlot();
-        final yRange = resolveWritableParameterRange(
-          slot: liveSlot,
-          parameterNumber: yAxis.parameterNumber,
-          minimumOverride: yAxis.minimum,
-          maximumOverride: yAxis.maximum,
-          step: yAxis.step,
-          bindingEnabled: yAxis.enabled,
-        );
-        if (yRange != null) {
-          final settledY = active.lastY!
-              .clamp(yRange.minimum, yRange.maximum)
-              .toInt();
-          finalizedY = settledY;
-          _recordAndDispatchWrite(
-            targetId: target.id,
+        if (target.yAxis case final yAxis?
+            when active.dirtyY &&
+                active.lastY != null &&
+                _invalidationReasonFor(active) == null) {
+          final liveSlot = _currentLiveSlot();
+          final yRange = resolveWritableParameterRange(
+            slot: liveSlot,
             parameterNumber: yAxis.parameterNumber,
-            value: settledY,
-            changing: false,
-            liveSlot: liveSlot,
-            guardParameters: target.guardParameterNumbers,
+            minimumOverride: yAxis.minimum,
+            maximumOverride: yAxis.maximum,
+            step: yAxis.step,
+            bindingEnabled: yAxis.enabled,
           );
+          if (yRange != null) {
+            final settledY = active.lastY!
+                .clamp(yRange.minimum, yRange.maximum)
+                .toInt();
+            finalizedY = settledY;
+            _recordAndDispatchWrite(
+              targetId: target.id,
+              parameterNumber: yAxis.parameterNumber,
+              value: settledY,
+              changing: false,
+              liveSlot: liveSlot,
+              guardParameters: target.guardParameterNumbers,
+            );
+          }
         }
-      }
-      if (notifyRebuild && widget.node.showReadout && mounted) {
-        setState(() {});
+        if (notifyRebuild && widget.node.showReadout && mounted) {
+          setState(() {});
+        }
       }
     }
 
@@ -2265,6 +2470,49 @@ final class _InteractiveAlgorithmControllerCanvasState
 
     final target = active.capturedTarget;
     final liveSlot = _currentLiveSlot();
+
+    if (active.isShiftYDrag) {
+      int? writtenShiftY;
+      if (target.shiftYAxis case final shiftYAxis?
+          when active.initialShiftY != null) {
+        final nextShiftY = resolveCanvasRelativeAxisValue(
+          slot: liveSlot,
+          axis: shiftYAxis,
+          initialValue: active.initialShiftY!,
+          normalizedDelta:
+              (localPosition.dy - active.downPosition.dy) / canvasSize.height,
+        );
+        if (nextShiftY != null && nextShiftY != active.lastShiftY) {
+          active.lastShiftY = nextShiftY;
+          active.dirtyShiftY = true;
+          writtenShiftY = nextShiftY;
+          _recordAndDispatchWrite(
+            targetId: target.id,
+            parameterNumber: shiftYAxis.parameterNumber,
+            value: nextShiftY,
+            changing: changing,
+            liveSlot: liveSlot,
+            guardParameters: target.guardParameterNumbers,
+          );
+        }
+      }
+      if (identical(_activeInteraction, active) && writtenShiftY != null) {
+        if ((widget.node.showReadout || widget.node.selectionSlider != null) &&
+            mounted) {
+          setState(() {});
+        }
+        widget.onInteraction?.call(
+          AlgorithmControllerCanvasInteractionEvent(
+            type: AlgorithmControllerCanvasInteractionEventType.dragUpdate,
+            targetId: target.id,
+            pointer: active.pointer,
+            yValue: writtenShiftY,
+          ),
+        );
+      }
+      return;
+    }
+
     int? writtenX;
     int? writtenY;
 
@@ -2404,6 +2652,7 @@ final class _InteractiveAlgorithmControllerCanvasState
     }
     if (!preserveStackClick) {
       _lastStackClick = null;
+      _lastTargetClick = null;
       _expectedFocusTargetIdFromClick = null;
     } else {
       _expectedFocusTargetIdFromClick = target.id;
@@ -2572,6 +2821,7 @@ final class _InteractiveAlgorithmControllerCanvasState
       } else {
         _expectedFocusTargetIdFromClick = null;
         _lastStackClick = null;
+        _lastTargetClick = null;
       }
       if (_focusedTargetId != target.id || _wheelReadoutTargetId != null) {
         setState(() {
@@ -3143,15 +3393,24 @@ final class _InteractiveAlgorithmControllerCanvasState
     if (active != null &&
         active.dragging &&
         active.capturedTarget.id == targetId) {
-      if (active.capturedTarget.xAxis?.parameterNumber == parameterNumber &&
-          active.dirtyX &&
-          active.lastX != null) {
-        return active.lastX!;
-      }
-      if (active.capturedTarget.yAxis?.parameterNumber == parameterNumber &&
-          active.dirtyY &&
-          active.lastY != null) {
-        return active.lastY!;
+      if (active.isShiftYDrag) {
+        if (active.capturedTarget.shiftYAxis?.parameterNumber ==
+                parameterNumber &&
+            active.dirtyShiftY &&
+            active.lastShiftY != null) {
+          return active.lastShiftY!;
+        }
+      } else {
+        if (active.capturedTarget.xAxis?.parameterNumber == parameterNumber &&
+            active.dirtyX &&
+            active.lastX != null) {
+          return active.lastX!;
+        }
+        if (active.capturedTarget.yAxis?.parameterNumber == parameterNumber &&
+            active.dirtyY &&
+            active.lastY != null) {
+          return active.lastY!;
+        }
       }
     }
     final tracked = _trackedWrites[parameterNumber];
@@ -3246,7 +3505,14 @@ final class _InteractiveAlgorithmControllerCanvasState
     if (active != null &&
         active.dragging &&
         active.capturedTarget.id == targetId) {
-      if ((active.capturedTarget.xAxis?.parameterNumber == parameterNumber &&
+      if (active.isShiftYDrag) {
+        if (active.capturedTarget.shiftYAxis?.parameterNumber ==
+                parameterNumber &&
+            active.dirtyShiftY) {
+          return CanvasReadbackStatus.editing;
+        }
+      } else if ((active.capturedTarget.xAxis?.parameterNumber ==
+                  parameterNumber &&
               active.dirtyX) ||
           (active.capturedTarget.yAxis?.parameterNumber == parameterNumber &&
               active.dirtyY)) {
@@ -3369,6 +3635,7 @@ final class _InteractiveAlgorithmControllerCanvasState
     }
     final wheelParameter =
         target.wheel?.parameterNumber ??
+        target.shiftYAxis?.parameterNumber ??
         target.parametricEqQReadoutParameterNumber;
     if (wheelParameter != null) appendParam(wheelParameter);
 

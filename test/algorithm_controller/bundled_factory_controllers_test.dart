@@ -222,6 +222,8 @@ List<AlgorithmControllerNode> _flatten(AlgorithmControllerNode root) {
       case AlgorithmControllerXYPad():
       case AlgorithmControllerNoteMask():
       case AlgorithmControllerMixerStrip():
+      case AlgorithmControllerRoutingField():
+      case AlgorithmControllerMixerSends():
         break;
     }
   }

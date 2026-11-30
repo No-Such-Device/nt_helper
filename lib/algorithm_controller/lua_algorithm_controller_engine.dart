@@ -45,6 +45,8 @@ function ui.canvas(props) return element("canvas", props) end
 function ui.xy_pad(props) return element("xy_pad", props) end
 function ui.note_mask(props) return element("note_mask", props) end
 function ui.mixer_strip(props) return element("mixer_strip", props) end
+function ui.routing_field(props) return element("routing_field", props) end
+function ui.mixer_sends(props) return element("mixer_sends", props) end
 function ui.circle(props) return element("circle", props) end
 function ui.line(props) return element("line", props) end
 function ui.rect(props) return element("rect", props) end
@@ -115,6 +117,7 @@ end
     state.setGlobal('algorithm');
     if (slot.algorithm.guid == 'eqpa') {
       state.register('_nt_eqpa_curve_db', _evaluateParametricEqCurveDb);
+      state.register('_nt_eqpa_curves_db', _evaluateParametricEqCurvesDb);
     }
 
     final loadStatus = state.loadString('$_runtimePrelude\n$source');
@@ -195,50 +198,33 @@ end
     }
   }
 
-  int _evaluateParametricEqCurveDb(LuaState state) {
+  ({List<ParametricEqRawBand> bands, double sampleRateHz, int pointCount})?
+  _parseParametricEqCurveArgs(LuaState state) {
     final argCount = state.getTop();
-    if (argCount < 1) {
-      state.pushNil();
-      return 1;
-    }
+    if (argCount < 1) return null;
 
     final rawBandsValue = _readValue(state, 1);
-    if (rawBandsValue is! List<Object?>) {
-      state.pushNil();
-      return 1;
-    }
+    if (rawBandsValue is! List<Object?>) return null;
 
     var sampleRateHz = kParametricEqReferenceSampleRateHz;
     if (argCount >= 2 && state.type(2) != LuaType.luaNil) {
       final rawRate = _readValue(state, 2);
-      if (rawRate is! num || !rawRate.isFinite) {
-        state.pushNil();
-        return 1;
-      }
+      if (rawRate is! num || !rawRate.isFinite) return null;
       sampleRateHz = rawRate.toDouble();
     }
 
     var pointCount = kParametricEqCurvePointCount;
     if (argCount >= 3 && state.type(3) != LuaType.luaNil) {
       final rawCount = _readValue(state, 3);
-      if (rawCount is! int || rawCount < 2 || rawCount > 256) {
-        state.pushNil();
-        return 1;
-      }
+      if (rawCount is! int || rawCount < 2 || rawCount > 256) return null;
       pointCount = rawCount;
     }
 
     final bands = <ParametricEqRawBand>[];
     for (final entry in rawBandsValue) {
-      if (entry is! Map<Object, Object?>) {
-        state.pushNil();
-        return 1;
-      }
+      if (entry is! Map<Object, Object?>) return null;
       final enabled = entry['enabled'];
-      if (enabled is! bool) {
-        state.pushNil();
-        return 1;
-      }
+      if (enabled is! bool) return null;
       if (!enabled) {
         bands.add(
           const ParametricEqRawBand(
@@ -259,8 +245,7 @@ end
           freqRaw is! num ||
           freqMin is! num ||
           freqMax is! num) {
-        state.pushNil();
-        return 1;
+        return null;
       }
       final qRaw = entry['q_raw'];
       final qMin = entry['q_min'];
@@ -270,8 +255,7 @@ end
           (qMin != null && qMin is! num) ||
           (qMax != null && qMax is! num) ||
           (gainDb != null && gainDb is! num)) {
-        state.pushNil();
-        return 1;
+        return null;
       }
       bands.add(
         ParametricEqRawBand(
@@ -288,16 +272,49 @@ end
       );
     }
 
+    return (bands: bands, sampleRateHz: sampleRateHz, pointCount: pointCount);
+  }
+
+  int _evaluateParametricEqCurveDb(LuaState state) {
+    final parsed = _parseParametricEqCurveArgs(state);
+    if (parsed == null) {
+      state.pushNil();
+      return 1;
+    }
+
     final curveDb = ParametricEqCurveMath().evaluateRawCompositeCurveDb(
-      bands,
-      sampleRateHz: sampleRateHz,
-      pointCount: pointCount,
+      parsed.bands,
+      sampleRateHz: parsed.sampleRateHz,
+      pointCount: parsed.pointCount,
     );
     if (curveDb == null) {
       state.pushNil();
       return 1;
     }
     _pushValue(state, curveDb);
+    return 1;
+  }
+
+  int _evaluateParametricEqCurvesDb(LuaState state) {
+    final parsed = _parseParametricEqCurveArgs(state);
+    if (parsed == null) {
+      state.pushNil();
+      return 1;
+    }
+
+    final result = ParametricEqCurveMath().evaluateRawCurvesDb(
+      parsed.bands,
+      sampleRateHz: parsed.sampleRateHz,
+      pointCount: parsed.pointCount,
+    );
+    if (result == null) {
+      state.pushNil();
+      return 1;
+    }
+    _pushValue(state, {
+      'composite': result.compositeDb,
+      'bands': [for (final curve in result.bandCurvesDb) curve ?? false],
+    });
     return 1;
   }
 
@@ -331,6 +348,7 @@ end
         'io_flags': info.ioFlags,
         'is_input': info.isInput,
         'is_output': info.isOutput,
+        'is_output_mode': info.isOutputMode,
       });
     }
 
@@ -362,14 +380,28 @@ end
       AlgorithmControllerNoteMask(:final notes) => [
         for (final note in notes) note.parameterNumber,
       ],
-      AlgorithmControllerMixerStrip(:final channels) => [
-        for (final channel in channels) ...[
-          ?channel.nameParameterNumber,
-          ?channel.gainParameterNumber,
-          ?channel.panParameterNumber,
-          ?channel.muteParameterNumber,
-          ?channel.soloParameterNumber,
-          for (final send in channel.sends) ?send.parameterNumber,
+      AlgorithmControllerMixerStrip(
+        :final channels,
+        :final mainGainParameterNumber,
+      ) =>
+        [
+          ?mainGainParameterNumber,
+          for (final channel in channels) ...[
+            ?channel.nameParameterNumber,
+            ?channel.gainParameterNumber,
+            ?channel.panParameterNumber,
+            ?channel.muteParameterNumber,
+            ?channel.soloParameterNumber,
+            for (final send in channel.sends) ?send.parameterNumber,
+          ],
+        ],
+      AlgorithmControllerRoutingField(:final widthParameterNumber) => [
+        ?widthParameterNumber,
+      ],
+      AlgorithmControllerMixerSends(:final sends) => [
+        for (final send in sends) ...[
+          ?send.positionParameterNumber,
+          ?send.widthParameterNumber,
         ],
       ],
       AlgorithmControllerCanvas(:final targets, :final plotToggles) => [
@@ -378,6 +410,7 @@ end
         for (final target in targets) ...[
           if (target.xAxis case final axis?) axis.parameterNumber,
           if (target.yAxis case final axis?) axis.parameterNumber,
+          if (target.shiftYAxis case final axis?) axis.parameterNumber,
           if (target.wheel case final wheel?) wheel.parameterNumber,
           if (target.selectionSlider case final slider?) slider.parameterNumber,
           ?target.choiceParameterNumber,
@@ -390,6 +423,60 @@ end
       if (info != null && info.ioFlags != 0) {
         throw LuaAlgorithmControllerException(
           'Controller controls cannot bind I/O parameter '
+          '$parameterNumber (${info.name})',
+        );
+      }
+    }
+
+    final busRoutingParameterNumbers = switch (node) {
+      AlgorithmControllerRoutingField(:final parameterNumber) => [
+        parameterNumber,
+      ],
+      AlgorithmControllerMixerStrip(
+        :final channels,
+        :final mainOutputParameterNumber,
+        :final mainSecondaryOutputParameterNumber,
+      ) =>
+        [
+          ?mainOutputParameterNumber,
+          ?mainSecondaryOutputParameterNumber,
+          for (final channel in channels) ...[
+            ?channel.inputParameterNumber,
+            ?channel.rightInputParameterNumber,
+          ],
+        ],
+      AlgorithmControllerMixerSends(:final sends) => [
+        for (final send in sends) ?send.destinationParameterNumber,
+      ],
+      _ => const <int>[],
+    };
+    for (final parameterNumber in busRoutingParameterNumbers) {
+      final info = slot.parameters.byParameterNumber(parameterNumber);
+      if (info != null && !info.isInput && !info.isOutput) {
+        throw LuaAlgorithmControllerException(
+          'Routing control requires an input/output bus parameter: '
+          '$parameterNumber (${info.name})',
+        );
+      }
+    }
+
+    final outputModeParameterNumbers = switch (node) {
+      AlgorithmControllerRoutingField(:final modeParameterNumber) => [
+        ?modeParameterNumber,
+      ],
+      AlgorithmControllerMixerStrip(:final mainOutputModeParameterNumber) => [
+        ?mainOutputModeParameterNumber,
+      ],
+      AlgorithmControllerMixerSends(:final sends) => [
+        for (final send in sends) ?send.outputModeParameterNumber,
+      ],
+      _ => const <int>[],
+    };
+    for (final parameterNumber in outputModeParameterNumbers) {
+      final info = slot.parameters.byParameterNumber(parameterNumber);
+      if (info != null && !info.isOutputMode) {
+        throw LuaAlgorithmControllerException(
+          'Output mode control requires an output-mode parameter: '
           '$parameterNumber (${info.name})',
         );
       }
@@ -604,6 +691,8 @@ final class _AlgorithmControllerDocumentParser {
       ),
       'note_mask' => _noteMask(node, path),
       'mixer_strip' => _mixerStrip(node, path),
+      'routing_field' => _routingField(node, path),
+      'mixer_sends' => _mixerSends(node, path),
       _ => throw LuaAlgorithmControllerException(
         '$path has unknown UI node type "$type"',
       ),
@@ -752,6 +841,20 @@ final class _AlgorithmControllerDocumentParser {
         channel['name_parameter'],
         '$channelPath.name_parameter',
       );
+      final inputParameter = _optionalInteger(
+        channel['input_parameter'],
+        '$channelPath.input_parameter',
+      );
+      final rightInputParameter = _optionalInteger(
+        channel['right_input_parameter'],
+        '$channelPath.right_input_parameter',
+      );
+      if (variant == AlgorithmControllerMixerVariant.mono &&
+          rightInputParameter != null) {
+        throw LuaAlgorithmControllerException(
+          '$channelPath.right_input_parameter is not allowed for mono mixer strips',
+        );
+      }
       final gainParameter = _optionalInteger(
         channel['gain_parameter'],
         '$channelPath.gain_parameter',
@@ -817,6 +920,8 @@ final class _AlgorithmControllerDocumentParser {
           code: code,
           name: name,
           nameParameterNumber: nameParameter,
+          inputParameterNumber: inputParameter,
+          rightInputParameterNumber: rightInputParameter,
           gainParameterNumber: gainParameter,
           panParameterNumber: panParameter,
           muteParameterNumber: muteParameter,
@@ -832,7 +937,100 @@ final class _AlgorithmControllerDocumentParser {
       channels: List.unmodifiable(channels),
       sendLabels: List.unmodifiable(sendLabels),
       caption: _optionalString(node['caption'], '$path.caption'),
+      mainGainParameterNumber: _optionalInteger(
+        node['main_gain_parameter'],
+        '$path.main_gain_parameter',
+      ),
+      mainOutputParameterNumber: _optionalInteger(
+        node['main_output_parameter'],
+        '$path.main_output_parameter',
+      ),
+      mainSecondaryOutputParameterNumber: _optionalInteger(
+        node['main_secondary_output_parameter'],
+        '$path.main_secondary_output_parameter',
+      ),
+      mainOutputModeParameterNumber: _optionalInteger(
+        node['main_output_mode_parameter'],
+        '$path.main_output_mode_parameter',
+      ),
     );
+  }
+
+  AlgorithmControllerRoutingField _routingField(
+    Map<Object, Object?> node,
+    String path,
+  ) {
+    return AlgorithmControllerRoutingField(
+      label: _nonEmptyString(node['label'], '$path.label'),
+      parameterNumber: _integer(node['parameter'], '$path.parameter'),
+      modeParameterNumber: _optionalInteger(
+        node['mode_parameter'],
+        '$path.mode_parameter',
+      ),
+      widthParameterNumber: _optionalInteger(
+        node['width_parameter'],
+        '$path.width_parameter',
+      ),
+      inPlaceWhenNone:
+          _optionalBoolean(
+            node['in_place_when_none'],
+            '$path.in_place_when_none',
+          ) ??
+          false,
+      enabled: _optionalBoolean(node['enabled'], '$path.enabled') ?? true,
+    );
+  }
+
+  AlgorithmControllerMixerSends _mixerSends(
+    Map<Object, Object?> node,
+    String path,
+  ) {
+    final rawSends = _list(node['sends'], '$path.sends');
+    if (rawSends.length > 8) {
+      throw LuaAlgorithmControllerException(
+        '$path.sends must contain at most 8 sends',
+      );
+    }
+    final seenNumbers = <int>{};
+    final sends = <AlgorithmControllerMixerSendConfig>[];
+    for (var index = 0; index < rawSends.length; index++) {
+      final sendPath = '$path.sends[$index]';
+      final send = _map(rawSends[index], sendPath);
+      final number = _integer(send['number'], '$sendPath.number');
+      if (number < 1) {
+        throw LuaAlgorithmControllerException(
+          '$sendPath.number must be at least 1',
+        );
+      }
+      if (!seenNumbers.add(number)) {
+        throw LuaAlgorithmControllerException(
+          '$sendPath.number duplicates send $number',
+        );
+      }
+      sends.add(
+        AlgorithmControllerMixerSendConfig(
+          sendNumber: number,
+          label: _nonEmptyString(send['label'], '$sendPath.label'),
+          destinationParameterNumber: _optionalInteger(
+            send['destination_parameter'],
+            '$sendPath.destination_parameter',
+          ),
+          outputModeParameterNumber: _optionalInteger(
+            send['output_mode_parameter'],
+            '$sendPath.output_mode_parameter',
+          ),
+          positionParameterNumber: _optionalInteger(
+            send['position_parameter'],
+            '$sendPath.position_parameter',
+          ),
+          widthParameterNumber: _optionalInteger(
+            send['width_parameter'],
+            '$sendPath.width_parameter',
+          ),
+        ),
+      );
+    }
+    return AlgorithmControllerMixerSends(sends: List.unmodifiable(sends));
   }
 
   AlgorithmControllerAction _action(Object? value, String path) {
@@ -940,6 +1138,12 @@ final class _AlgorithmControllerDocumentParser {
           _optionalBoolean(
             node['preserve_grab_offset'],
             '$path.preserve_grab_offset',
+          ) ??
+          false,
+      enableShiftYDrag:
+          _optionalBoolean(
+            node['enable_shift_y_drag'],
+            '$path.enable_shift_y_drag',
           ) ??
           false,
       showReadout:
@@ -1093,6 +1297,46 @@ final class _AlgorithmControllerDocumentParser {
     return List.unmodifiable(ticks);
   }
 
+  AlgorithmControllerCanvasChoiceOption _canvasChoiceOption(
+    Object? value,
+    String optPath,
+    Set<String> seenOptionIds,
+  ) {
+    final option = _map(value, optPath);
+    final id = _nonEmptyString(option['id'], '$optPath.id');
+    if (!seenOptionIds.add(id)) {
+      throw LuaAlgorithmControllerException(
+        '$optPath.id duplicates choice option "$id"',
+      );
+    }
+    final optLabel = _nonEmptyString(option['label'], '$optPath.label');
+    final matchLabel = _nonEmptyString(option['match'], '$optPath.match');
+    final glyphName = _string(option['glyph'], '$optPath.glyph');
+    final glyph = switch (glyphName) {
+      'high_pass_1st' => AlgorithmControllerCanvasChoiceGlyph.highPass1st,
+      'high_pass_2nd' => AlgorithmControllerCanvasChoiceGlyph.highPass2nd,
+      'low_shelf' => AlgorithmControllerCanvasChoiceGlyph.lowShelf,
+      'peak' => AlgorithmControllerCanvasChoiceGlyph.peak,
+      'high_shelf' => AlgorithmControllerCanvasChoiceGlyph.highShelf,
+      'low_pass_1st' => AlgorithmControllerCanvasChoiceGlyph.lowPass1st,
+      'low_pass_2nd' => AlgorithmControllerCanvasChoiceGlyph.lowPass2nd,
+      _ => throw LuaAlgorithmControllerException(
+        '$optPath.glyph has unknown glyph "$glyphName"',
+      ),
+    };
+    final orderBadge = _optionalOrderBadgeString(
+      option['order_badge'],
+      '$optPath.order_badge',
+    );
+    return AlgorithmControllerCanvasChoiceOption(
+      id: id,
+      label: optLabel,
+      matchLabel: matchLabel,
+      glyph: glyph,
+      orderBadge: orderBadge,
+    );
+  }
+
   AlgorithmControllerCanvasChoiceRail _canvasChoiceRail(
     Object? value,
     String path,
@@ -1103,13 +1347,41 @@ final class _AlgorithmControllerDocumentParser {
       rail['idle_label'],
       '$path.idle_label',
     );
-    final rawFamilies = _list(rail['families'], '$path.families');
+    final rawFlatOptions = rail['options'];
+    final rawFamiliesValue = rail['families'];
+    if (rawFlatOptions != null && rawFamiliesValue != null) {
+      throw LuaAlgorithmControllerException(
+        '$path cannot declare both options and families',
+      );
+    }
+    final seenOptionIds = <String>{};
+    if (rawFlatOptions != null) {
+      final rawOptions = _list(rawFlatOptions, '$path.options');
+      if (rawOptions.isEmpty || rawOptions.length > 16) {
+        throw LuaAlgorithmControllerException(
+          '$path.options must contain between 1 and 16 choice options',
+        );
+      }
+      final options = <AlgorithmControllerCanvasChoiceOption>[
+        for (var optIndex = 0; optIndex < rawOptions.length; optIndex++)
+          _canvasChoiceOption(
+            rawOptions[optIndex],
+            '$path.options[$optIndex]',
+            seenOptionIds,
+          ),
+      ];
+      return AlgorithmControllerCanvasChoiceRail(
+        label: label,
+        idleLabel: idleLabel,
+        options: List.unmodifiable(options),
+      );
+    }
+    final rawFamilies = _list(rawFamiliesValue, '$path.families');
     if (rawFamilies.isEmpty || rawFamilies.length > 8) {
       throw LuaAlgorithmControllerException(
         '$path.families must contain between 1 and 8 families',
       );
     }
-    final seenOptionIds = <String>{};
     var totalOptions = 0;
     final families = <AlgorithmControllerCanvasChoiceFamily>[];
     for (var familyIndex = 0; familyIndex < rawFamilies.length; familyIndex++) {
@@ -1140,40 +1412,8 @@ final class _AlgorithmControllerDocumentParser {
             '$path cannot declare more than 16 choice options',
           );
         }
-        final option = _map(rawOptions[optIndex], optPath);
-        final id = _nonEmptyString(option['id'], '$optPath.id');
-        if (!seenOptionIds.add(id)) {
-          throw LuaAlgorithmControllerException(
-            '$optPath.id duplicates choice option "$id"',
-          );
-        }
-        final optLabel = _nonEmptyString(option['label'], '$optPath.label');
-        final matchLabel = _nonEmptyString(option['match'], '$optPath.match');
-        final glyphName = _string(option['glyph'], '$optPath.glyph');
-        final glyph = switch (glyphName) {
-          'high_pass_1st' => AlgorithmControllerCanvasChoiceGlyph.highPass1st,
-          'high_pass_2nd' => AlgorithmControllerCanvasChoiceGlyph.highPass2nd,
-          'low_shelf' => AlgorithmControllerCanvasChoiceGlyph.lowShelf,
-          'peak' => AlgorithmControllerCanvasChoiceGlyph.peak,
-          'high_shelf' => AlgorithmControllerCanvasChoiceGlyph.highShelf,
-          'low_pass_1st' => AlgorithmControllerCanvasChoiceGlyph.lowPass1st,
-          'low_pass_2nd' => AlgorithmControllerCanvasChoiceGlyph.lowPass2nd,
-          _ => throw LuaAlgorithmControllerException(
-            '$optPath.glyph has unknown glyph "$glyphName"',
-          ),
-        };
-        final orderBadge = _optionalOrderBadgeString(
-          option['order_badge'],
-          '$optPath.order_badge',
-        );
         options.add(
-          AlgorithmControllerCanvasChoiceOption(
-            id: id,
-            label: optLabel,
-            matchLabel: matchLabel,
-            glyph: glyph,
-            orderBadge: orderBadge,
-          ),
+          _canvasChoiceOption(rawOptions[optIndex], optPath, seenOptionIds),
         );
       }
       families.add(
@@ -1243,6 +1483,13 @@ final class _AlgorithmControllerDocumentParser {
           : _canvasAxisBinding(
               target['y_axis'],
               '$path.y_axis',
+              defaultInvert: true,
+            ),
+      shiftYAxis: target['shift_y_axis'] == null
+          ? null
+          : _canvasAxisBinding(
+              target['shift_y_axis'],
+              '$path.shift_y_axis',
               defaultInvert: true,
             ),
       wheel: target['wheel'] == null
@@ -1472,20 +1719,53 @@ final class _AlgorithmControllerDocumentParser {
     Map<Object, Object?> shape,
     String path,
   ) {
-    final rawPoints = _list(shape['points'], '$path.points');
-    if (rawPoints.length < 2 || rawPoints.length > 256) {
-      throw LuaAlgorithmControllerException(
-        '$path.points must contain between 2 and 256 points',
-      );
-    }
-    final points = <AlgorithmControllerCanvasPoint>[];
-    for (var index = 0; index < rawPoints.length; index++) {
-      final pointPath = '$path.points[$index]';
-      final point = _map(rawPoints[index], pointPath);
-      points.add((
-        x: _number(point['x'], '$pointPath.x'),
-        y: _number(point['y'], '$pointPath.y'),
-      ));
+    final List<AlgorithmControllerCanvasPoint> points;
+    if (shape['values'] != null) {
+      final rawValues = _list(shape['values'], '$path.values');
+      if (rawValues.length < 2 || rawValues.length > 256) {
+        throw LuaAlgorithmControllerException(
+          '$path.values must contain between 2 and 256 values',
+        );
+      }
+      final xFrom = _number(shape['x_from'], '$path.x_from');
+      final xTo = _number(shape['x_to'], '$path.x_to');
+      final yOrigin = _number(shape['y_origin'], '$path.y_origin');
+      final yDivisor = _optionalNumber(shape['y_divisor'], '$path.y_divisor');
+      final yScale = _optionalNumber(shape['y_scale'], '$path.y_scale');
+      if (yDivisor != null && yDivisor == 0) {
+        throw LuaAlgorithmControllerException(
+          '$path.y_divisor must be non-zero',
+        );
+      }
+      final lastIndex = rawValues.length - 1;
+      final xSpan = xTo - xFrom;
+      points = List<AlgorithmControllerCanvasPoint>.generate(rawValues.length, (
+        index,
+      ) {
+        final rawVal = _number(rawValues[index], '$path.values[$index]');
+        final position = index / lastIndex;
+        final x = xFrom + position * xSpan;
+        final y = yDivisor != null
+            ? yOrigin - rawVal / yDivisor
+            : yOrigin + rawVal * (yScale ?? 1.0);
+        return (x: x, y: y);
+      }, growable: false);
+    } else {
+      final rawPoints = _list(shape['points'], '$path.points');
+      if (rawPoints.length < 2 || rawPoints.length > 256) {
+        throw LuaAlgorithmControllerException(
+          '$path.points must contain between 2 and 256 points',
+        );
+      }
+      points = <AlgorithmControllerCanvasPoint>[];
+      for (var index = 0; index < rawPoints.length; index++) {
+        final pointPath = '$path.points[$index]';
+        final point = _map(rawPoints[index], pointPath);
+        points.add((
+          x: _number(point['x'], '$pointPath.x'),
+          y: _number(point['y'], '$pointPath.y'),
+        ));
+      }
     }
     final strokeWidth =
         _optionalNumber(shape['stroke_width'], '$path.stroke_width') ?? 2;

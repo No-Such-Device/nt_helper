@@ -348,16 +348,15 @@ void main() {
         .toList();
     expect(
       mixerSections.map((section) => section.title),
-      containsAll(['Main mix', 'Aux sends', 'Channel 1']),
+      containsAll(['Sends', 'Channel 1']),
     );
-    expect(mixerSections.take(2).map((section) => section.title), [
-      'Main mix',
-      'Aux sends',
-    ]);
+    expect(mixerSections.first.title, 'Sends');
+    expect(monoMixer.whereType<AlgorithmControllerMixerSends>(), hasLength(1));
     final monoStrip = monoMixer
         .whereType<AlgorithmControllerMixerStrip>()
         .single;
     expect(monoStrip.variant, AlgorithmControllerMixerVariant.mono);
+    expect(monoStrip.mainGainParameterNumber, isNotNull);
     expect(
       monoStrip.channels.every((channel) => channel.panParameterNumber == null),
       isTrue,
@@ -1039,6 +1038,8 @@ List<AlgorithmControllerNode> _flatten(AlgorithmControllerNode root) {
       case AlgorithmControllerXYPad():
       case AlgorithmControllerNoteMask():
       case AlgorithmControllerMixerStrip():
+      case AlgorithmControllerRoutingField():
+      case AlgorithmControllerMixerSends():
         break;
     }
   }
