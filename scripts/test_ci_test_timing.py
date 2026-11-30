@@ -37,7 +37,8 @@ class TestCiTiming(unittest.TestCase):
         raw = [
             {"type": "suite", "time": 0, "suite": {"id": 0, "path": path, "other": "secret"}},
             {"type": "testStart", "time": 1, "test": {"id": 1, "suiteID": 0, "name": f"loading {path}"}},
-            {"type": "testStart", "time": 2, "test": {"id": 2, "suiteID": 0, "name": "case at /home/runner/x"}},
+            {"type": "testStart", "time": 2,
+             "test": {"id": 2, "suiteID": 0, "name": "case at /home/runner/x\nwith loader"}},
             {"type": "print", "time": 3, "message": "raw stdout"},
             {"type": "error", "time": 4, "testID": 2, "error": "raw error", "stackTrace": path},
             {"type": "testDone", "time": 5, "testID": 2, "result": "error", "hidden": False, "skipped": False},
@@ -45,7 +46,7 @@ class TestCiTiming(unittest.TestCase):
         rows = list(timing.project_events(b"\n".join(json.dumps(row).encode() for row in raw), root))
         self.assertEqual(rows[0]["suite"], {"id": 0, "path": "test/a_test.dart"})
         self.assertEqual(rows[1]["test"]["name"], "loading test/a_test.dart")
-        self.assertEqual(rows[2]["test"]["name"], "case at [path withheld]")
+        self.assertEqual(rows[2]["test"]["name"], "case at [path withheld] with loader")
         self.assertEqual(rows[3], {"type": "error", "time": 4, "testID": 2})
         self.assertEqual(rows[4]["result"], "error")
 
@@ -55,7 +56,7 @@ class TestCiTiming(unittest.TestCase):
         with self.assertRaises(ValueError):
             timing.suite_path("/outside/test/a_test.dart", Path("/workspace"))
         with self.assertRaises(ValueError):
-            timing.case_name("case\nmessage")
+            timing.case_name("case\x00message")
 
 
 if __name__ == "__main__":

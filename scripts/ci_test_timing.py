@@ -71,9 +71,12 @@ def suite_path(value, root):
 
 
 def case_name(value):
-    if not isinstance(value, str) or not 0 < len(value) <= 600 or not value.isprintable():
+    if not isinstance(value, str):
         raise ValueError("invalid test name")
-    return PRIVATE_PATH.sub("[path withheld]", value)
+    name = PRIVATE_PATH.sub("[path withheld]", " ".join(value.split()))
+    if not 0 < len(name) <= 600 or not name.isprintable():
+        raise ValueError("invalid test name")
+    return name
 
 
 def integer(value, limit):
