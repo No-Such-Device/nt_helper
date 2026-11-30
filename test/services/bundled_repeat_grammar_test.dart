@@ -13,13 +13,15 @@ void main() {
 
   late AppDatabase database;
   late Map<String, dynamic> bundle;
+  late List<Map<String, dynamic>> grammarRows;
   late OfflineAlgorithmShapeResolver resolver;
 
   setUpAll(() async {
-    final source = await File(
-      'assets/metadata/full_metadata.json',
-    ).readAsString();
+    final source = await File('assets/metadata/full_metadata.json')
+        .readAsString();
     bundle = jsonDecode(source) as Map<String, dynamic>;
+    grammarRows = ((bundle['tables'] as Map)['algorithmRepeatGrammars'] as List)
+        .cast<Map<String, dynamic>>();
     database = AppDatabase.forTesting(NativeDatabase.memory());
     expect(
       await MetadataImportService(database).importFromJson(source),
@@ -35,10 +37,8 @@ void main() {
   test('bundle is version 3 and contains the named repeat grammars', () {
     expect(bundle['exportType'], 'full_metadata');
     expect(bundle['exportVersion'], 3);
-    final rows = ((bundle['tables'] as Map)['algorithmRepeatGrammars'] as List)
-        .cast<Map<String, dynamic>>();
     expect(
-      rows.map((row) => row['algorithmGuid']),
+      grammarRows.map((row) => row['algorithmGuid']),
       containsAll(['quan', 'mix1']),
     );
   });
@@ -137,46 +137,42 @@ void main() {
     );
   });
 
-  test('mix1 expands 4 Channels x 2 Sends with valid relationships', () async {
-    final resolved = await resolver.resolve('mix1', [4, 2]);
-    final snapshot = resolved.snapshot;
-
-    expect(resolved.usedGrammar, isTrue);
-    expect(snapshot.parameters, hasLength(39));
-    expect(snapshot.pages.map((page) => page.name), [
-      'Common',
-      'Send 1',
-      'Send 2',
-      'Channel 1',
-      'Channel 2',
-      'Channel 3',
-      'Channel 4',
-      'Algorithm',
-    ]);
-    expect(
-      snapshot.parameters.map((parameter) => parameter.name),
-      contains('4:2:Send gain'),
-    );
-    expect(
-      snapshot.pageMemberships.every(
-        (edge) =>
-            edge.pageIndex >= 0 &&
-            edge.pageIndex < snapshot.pages.length &&
-            edge.parameterNumber >= 0 &&
-            edge.parameterNumber < snapshot.parameters.length,
-      ),
-      isTrue,
-    );
-    expect(
-      snapshot.outputUsage.every(
-        (edge) =>
-            edge.parameterNumber >= 0 &&
-            edge.parameterNumber < snapshot.parameters.length &&
-            edge.affectedParameterNumber >= 0 &&
-            edge.affectedParameterNumber < snapshot.parameters.length,
-      ),
-      isTrue,
-    );
+  test('bundled grammars resolve nearby specs with valid references', () async {
+    final specs = ((bundle['tables'] as Map)['specifications'] as List)
+        .cast<Map<String, dynamic>>();
+    for (final row in grammarRows) {
+      final guid = row['algorithmGuid'] as String;
+      final grammar = AlgorithmRepeatGrammar.fromCompactJson(row['grammar']);
+      final requested = [...grammar.baselineSpecifications];
+      for (final spec in specs.where((spec) => spec['algorithmGuid'] == guid)) {
+        final index = spec['specIndex'] as int;
+        final baseline = requested[index];
+        if (baseline < (spec['maxValue'] as int)) {
+          requested[index]++;
+        } else if (baseline > (spec['minValue'] as int)) {
+          requested[index]--;
+        }
+      }
+      final reason = '$guid at $requested';
+      expect(requested, isNot(grammar.baselineSpecifications), reason: reason);
+      final resolved = await resolver.resolve(guid, requested);
+      final snapshot = resolved.snapshot;
+      expect(resolved.usedGrammar, isTrue, reason: reason);
+      expect(snapshot.specificationValues, requested, reason: reason);
+      final pageIndex = inInclusiveRange(0, snapshot.pages.length - 1);
+      final parameterIndex = inInclusiveRange(
+        0,
+        snapshot.parameters.length - 1,
+      );
+      for (final edge in snapshot.pageMemberships) {
+        expect(edge.pageIndex, pageIndex, reason: reason);
+        expect(edge.parameterNumber, parameterIndex, reason: reason);
+      }
+      for (final edge in snapshot.outputUsage) {
+        expect(edge.parameterNumber, parameterIndex, reason: reason);
+        expect(edge.affectedParameterNumber, parameterIndex, reason: reason);
+      }
+    }
   });
 
   test(
@@ -196,10 +192,7 @@ void main() {
   test(
     'every grammar decodes and reconstructs its canonical flat rows',
     () async {
-      final rows =
-          ((bundle['tables'] as Map)['algorithmRepeatGrammars'] as List)
-              .cast<Map<String, dynamic>>();
-      for (final row in rows) {
+      for (final row in grammarRows) {
         final grammar = AlgorithmRepeatGrammar.fromCompactJson(row['grammar']);
         final guid = row['algorithmGuid'] as String;
         final fallback = await resolver.resolve(guid, const []);
