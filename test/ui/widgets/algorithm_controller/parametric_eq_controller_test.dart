@@ -125,6 +125,275 @@ void main() {
     await stateStream.close();
   });
 
+  testWidgets('EQ Frequency follows the Peak thumb before and after release', (
+    tester,
+  ) async {
+    final slot = await _eqpaSlot(
+      resolver,
+      channels: 1,
+      bands: 1,
+      overrides: {'1:1:Type': 6, '1:1:Frequency': 2800, '1:1:Gain': 0},
+      displayStrings: {'1:1:Frequency': '140 Hz'},
+    );
+    await tester.binding.setSurfaceSize(const Size(900, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    Future<void> mount(Slot slot) async {
+      await tester.pumpWidget(
+        _EqHarness(
+          cubit: cubit,
+          slot: slot,
+          source: eqSource,
+          units: metadataUnits,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await mount(slot);
+    final surface = find.byKey(
+      const ValueKey('algorithm-controller-canvas-surface'),
+    );
+    final readout = find.byKey(
+      const ValueKey('algorithm-controller-canvas-readout'),
+    );
+    final rect = tester.getRect(surface);
+    final readoutRect = tester.getRect(readout);
+    final frequency = _paramNum(slot, '1:1:Frequency');
+    final badge = find.byKey(
+      const ValueKey('algorithm-controller-canvas-target:eq-ch1-band1'),
+    );
+    final readouts = <String>[];
+    void sample({int? plottedRaw}) {
+      if (plottedRaw != null) {
+        final expected = _bandPoint(rect, plottedRaw / 16383, 0);
+        expect((tester.getCenter(badge) - expected).distance, lessThan(0.5));
+      }
+      final summary = find.descendant(
+        of: readout,
+        matching: find.textContaining('Channel 1 · Band 1 · Peak'),
+      );
+      readouts.add(tester.widget<Text>(summary).data!);
+      expect(tester.getRect(surface), rect);
+      expect(tester.getRect(readout), readoutRect);
+    }
+
+    final gesture = await tester.startGesture(
+      _bandPoint(rect, 2800 / 16383, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    for (final raw in [8192, 12336]) {
+      await gesture.moveTo(_bandPoint(rect, raw / 16383, 0));
+      await tester.pump();
+      expect(find.text('Editing'), findsOneWidget);
+      sample();
+    }
+    await gesture.up();
+    await tester.pump();
+    expect(find.text('Editing'), findsNothing);
+    sample();
+
+    // An independent string response is allowed to arrive before the raw refresh.
+    await mount(_withDisplayStrings(slot, {frequency: '740 Hz'}));
+    sample();
+    final settled = _withParamValues(slot, {frequency: 12336});
+    await mount(_withDisplayStrings(settled, {frequency: '3.29 kHz'}));
+    sample(plottedRaw: 12336);
+    await mount(_withDisplayStrings(settled, {frequency: '8192 (raw)'}));
+    sample(plottedRaw: 12336);
+
+    final nextGesture = await tester.startGesture(
+      _bandPoint(rect, 12336 / 16383, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await nextGesture.moveTo(_bandPoint(rect, 8192 / 16383, 0));
+    await mount(
+      _withDisplayStrings(_withParamValues(slot, {frequency: 12336}), {
+        frequency: '3.29 kHz',
+      }),
+    );
+    expect(find.text('Editing'), findsOneWidget);
+    sample();
+    await nextGesture.up();
+    await tester.pump();
+    sample();
+
+    await mount(_withParamValues(slot, {frequency: 17000}));
+    sample();
+    await mount(
+      slot.copyWith(
+        values: [
+          for (final value in slot.values)
+            if (value.parameterNumber != frequency) value,
+        ],
+      ),
+    );
+    sample();
+
+    expect(writes, [
+      (
+        algorithmIndex: 4,
+        parameterNumber: frequency,
+        value: 8192,
+        changing: true,
+      ),
+      (
+        algorithmIndex: 4,
+        parameterNumber: frequency,
+        value: 12336,
+        changing: true,
+      ),
+      (
+        algorithmIndex: 4,
+        parameterNumber: frequency,
+        value: 12336,
+        changing: false,
+      ),
+      (
+        algorithmIndex: 4,
+        parameterNumber: frequency,
+        value: 8192,
+        changing: true,
+      ),
+      (
+        algorithmIndex: 4,
+        parameterNumber: frequency,
+        value: 8192,
+        changing: false,
+      ),
+    ]);
+    expect(
+      readouts.map(
+        (summary) =>
+            summary.split(' · ').firstWhere((s) => s.startsWith('Frequency ')),
+      ),
+      [
+        'Frequency 469 Hz',
+        ...List.filled(5, 'Frequency 3.29 kHz'),
+        'Frequency 469 Hz',
+        'Frequency 469 Hz',
+        'Frequency —',
+        'Frequency —',
+      ],
+    );
+  });
+
+  testWidgets('EQ Q slider and plot readout use a dash for unpaired text', (
+    tester,
+  ) async {
+    final slot = await _eqpaSlot(
+      resolver,
+      channels: 1,
+      bands: 2,
+      overrides: {
+        '1:1:Type': 6,
+        '1:1:Frequency': 2800,
+        '1:1:Gain': 0,
+        '1:1:Q': 113,
+        '1:2:Type': 4,
+        '1:2:Frequency': 12000,
+        '1:2:Gain': 0,
+      },
+      displayStrings: {'1:1:Q': '0.71'},
+    );
+    await tester.binding.setSurfaceSize(const Size(900, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    Future<void> mount(Slot slot) async {
+      await tester.pumpWidget(
+        _EqHarness(
+          cubit: cubit,
+          slot: slot,
+          source: eqSource,
+          units: metadataUnits,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await mount(slot);
+    final surface = find.byKey(
+      const ValueKey('algorithm-controller-canvas-surface'),
+    );
+    final readout = find.byKey(
+      const ValueKey('algorithm-controller-canvas-readout'),
+    );
+    final qRow = find.byKey(
+      const ValueKey('algorithm-controller-canvas-selection-slider'),
+    );
+    final slider = find.descendant(of: qRow, matching: find.byType(Slider));
+    final rect = tester.getRect(surface);
+    final qRect = tester.getRect(qRow);
+    final q = _paramNum(slot, '1:1:Q');
+    final peak = _bandPoint(rect, 2800 / 16383, 0);
+    final readouts = <String>[];
+    final labels = <String>[];
+    void sample() {
+      final summary = find.descendant(
+        of: readout,
+        matching: find.textContaining('Channel 1 · Band 1 · Peak'),
+      );
+      readouts.add(tester.widget<Text>(summary).data!);
+      final value = find.descendant(
+        of: qRow,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Text && widget.data != 'Q' && widget.data != 'Band 1',
+        ),
+      );
+      labels.add(tester.widget<Text>(value).data!);
+      expect(tester.getRect(surface), rect);
+      expect(tester.getRect(qRow), qRect);
+    }
+
+    await _mouseClick(tester, peak);
+    sample();
+    tester.binding.handlePointerEvent(
+      PointerScrollEvent(
+        position: peak,
+        kind: PointerDeviceKind.mouse,
+        scrollDelta: const Offset(0, -40),
+      ),
+    );
+    await tester.pump();
+    expect(tester.widget<Slider>(slider).value, 114);
+    sample();
+
+    final sliderRect = tester.getRect(slider);
+    final drag = await tester.startGesture(
+      sliderRect.center,
+      kind: PointerDeviceKind.mouse,
+    );
+    await drag.moveTo(Offset(sliderRect.right - 1, sliderRect.center.dy));
+    await tester.pump();
+    expect(tester.widget<Slider>(slider).value, 127);
+    sample();
+    await drag.up();
+    await tester.pumpAndSettle();
+    sample();
+
+    await mount(
+      _withDisplayStrings(_withParamValues(slot, {q: 114}), {q: '1.25'}),
+    );
+    sample();
+
+    await _mouseClick(tester, _bandPoint(rect, 12000 / 16383, 0));
+    expect(
+      find.descendant(of: qRow, matching: find.text('N/A')),
+      findsOneWidget,
+    );
+
+    expect(writes, [
+      (algorithmIndex: 4, parameterNumber: q, value: 114, changing: false),
+      (algorithmIndex: 4, parameterNumber: q, value: 127, changing: true),
+      (algorithmIndex: 4, parameterNumber: q, value: 127, changing: false),
+    ]);
+    expect(
+      [labels, readouts.map((summary) => summary.split(' · ').last).toList()],
+      [List.filled(5, '—'), List.filled(5, 'Q —')],
+    );
+  });
+
   group('Parametric EQ engine model and curve-swap independence', () {
     test('covers all seven filter types, writability gating, disabled bands, and off-curve individual handle placement on canonical eqpa', () async {
       // Two channels, 4 bands each -> covers all 7 filter types across bands 1..4 of ch1 and ch2.
@@ -1215,12 +1484,15 @@ void main() {
                   .first,
             ) as Semantics).properties.value ??
             '';
-        expect(releaseReadout, contains('Frequency $writtenFreq (raw)'));
+        expect(
+          releaseReadout,
+          contains('Frequency ${_modelFrequencyLabel(writtenFreq)}'),
+        );
         expect(releaseReadout, isNot(contains('140 Hz')));
         expect(releaseReadout, isNot(contains('Unconfirmed')));
 
         // 4) Subsequent Cubit slot emit (e.g. from refresh) keeps normal band appearance,
-        // Band 2 still retains stable number "2", and readout remains neutral + raw!
+        // Band 2 retains its number, and the modeled readout stays neutral.
         final liveSlot = currentState.slots[slot.algorithm.algorithmIndex];
         final slotsWithString = List<Slot>.from(currentState.slots);
         slotsWithString[slot.algorithm.algorithmIndex] = _withDisplayStrings(
@@ -1246,7 +1518,7 @@ void main() {
         expect(find.text('Unconfirmed'), findsNothing);
         expect(find.text('Synced'), findsNothing);
         expect(
-          find.textContaining('Frequency $writtenFreq (raw)'),
+          find.textContaining('Frequency ${_modelFrequencyLabel(writtenFreq)}'),
           findsOneWidget,
         );
         expect(
@@ -1692,7 +1964,7 @@ void main() {
           find.textContaining('Channel 1 · Band 1 · Peak'),
           findsOneWidget,
         );
-        expect(find.textContaining('Q 49 (raw)'), findsOneWidget);
+        expect(find.textContaining('Q —'), findsOneWidget);
         expect(
           find.byKey(
             const ValueKey('algorithm-controller-canvas-readout-status'),
@@ -1719,7 +1991,7 @@ void main() {
           find.textContaining('Channel 1 · Band 2 · Low pass (2nd)'),
           findsOneWidget,
         );
-        expect(find.textContaining('Q 127'), findsOneWidget);
+        expect(find.textContaining('Q —'), findsOneWidget);
 
         // Wheel down over Band 2 steps 127 -> 126.
         tester.binding.handlePointerEvent(mouse.scroll(const Offset(0, 40)));
@@ -1987,7 +2259,7 @@ void main() {
     }
 
     testWidgets(
-      'P1+P5 regression on real DistingCubit + ParameterUpdateQueue: optimistic wheel & drag show raw intended values, Editing during drag, and neutral readout post-edit (never stale 140 Hz/0.71 or Unconfirmed/Synced/Sent/Adjusted)',
+      'P1+P5 regression on real DistingCubit + ParameterUpdateQueue: wheel and drag keep modeled Frequency, unavailable Q, and neutral post-edit status through delayed refresh',
       (tester) async {
         final env = await createRealEqCubit(
           tester,
@@ -2040,19 +2312,14 @@ void main() {
         final c = _bandPoint(rect, 2800 / 16383, 5.0);
         final b2Pos = _bandPoint(rect, 12000 / 16383, 2.0);
 
-        // 1) Click selects with original device strings and neutral status (no false Synced).
+        // 1) Selection uses modeled Frequency and neutral status.
         await _mouseClick(tester, c);
         expect(statusBadgeText(tester), '<none>');
         final afterClick = readoutSemanticValue(tester);
-        expect(
-          afterClick,
-          contains('Frequency 140 Hz · Gain +5.0 dB · Q 0.71'),
-        );
+        expect(afterClick, contains('Frequency 37 Hz · Gain +5.0 dB · Q —'));
         expect(afterClick, isNot(contains('(Synced)')));
 
-        // 2) Wheel Q 54 -> 55: optimistic emit updates slot.values synchronously,
-        // yet readout and target semantics MUST show "Q 55 (raw)" neutrally
-        // (NEVER stale 0.71, NEVER Unconfirmed/Synced/Sent/Pending), while untouched Frequency keeps 140 Hz.
+        // 2) The wheel updates raw Q while its readout remains unavailable.
         final pointer = TestPointer(11, PointerDeviceKind.mouse);
         await tester.sendEventToBinding(pointer.hover(c));
         await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
@@ -2060,18 +2327,18 @@ void main() {
 
         expect(statusBadgeText(tester), '<none>');
         final afterWheel = readoutSemanticValue(tester);
-        expect(afterWheel, contains('Frequency 140 Hz'));
-        expect(afterWheel, contains('Q 55 (raw)'));
+        expect(afterWheel, contains('Frequency 37 Hz'));
+        expect(afterWheel, contains('Q —'));
         expect(afterWheel, isNot(contains('Q 0.71')));
         expect(afterWheel, isNot(contains('Unconfirmed')));
         expect(afterWheel, isNot(contains('(Synced)')));
         expect(afterWheel, isNot(contains('Sent')));
         expect(
           targetSemanticValue(tester, 'eq-ch1-band1'),
-          contains('1:1:Q 55 (raw)'),
+          contains('1:1:Q —'),
         );
 
-        // 3) Drag Frequency horizontally: Editing during gesture, raw requested value (never 140 Hz).
+        // 3) Drag Frequency horizontally: Editing during gesture uses the requested value.
         final drag = await tester.startGesture(
           c,
           kind: PointerDeviceKind.mouse,
@@ -2090,22 +2357,28 @@ void main() {
             .values[freqParam]
             .value;
         expect(draggedFreq, greaterThan(2800));
-        expect(duringDrag, contains('Frequency $draggedFreq (raw)'));
+        expect(
+          duringDrag,
+          contains('Frequency ${_modelFrequencyLabel(draggedFreq)}'),
+        );
 
-        // 4) Release -> neutral readout (never Unconfirmed, Synced or Sent), raw value preserved.
+        // 4) Release -> neutral readout (never Unconfirmed, Synced or Sent), modeled value preserved.
         await drag.up();
         await tester.pump();
         expect(statusBadgeText(tester), '<none>');
         final afterRelease = readoutSemanticValue(tester);
-        expect(afterRelease, contains('Frequency $draggedFreq (raw)'));
-        expect(afterRelease, contains('Q 55 (raw)'));
+        expect(
+          afterRelease,
+          contains('Frequency ${_modelFrequencyLabel(draggedFreq)}'),
+        );
+        expect(afterRelease, contains('Q —'));
         expect(afterRelease, isNot(contains('Unconfirmed')));
         expect(afterRelease, isNot(contains('(Editing)')));
         expect(afterRelease, isNot(contains('(Synced)')));
 
         // 5) Let real scheduleParameterRefresh (300ms), ParameterUpdateQueue (0x46 + 0x50),
         // elapsed timeout (3s), and an unrelated Band 2 stream emit all complete:
-        // status stays neutral with raw labels (no Unconfirmed/Synced/Adjusted, no stale 140 Hz/0.71).
+        // status stays neutral with the same readout values.
         await tester.pump(const Duration(milliseconds: 500));
         await tester.pump(const Duration(seconds: 3));
         expect(
@@ -2125,19 +2398,21 @@ void main() {
 
         expect(statusBadgeText(tester), '<none>');
         final afterRefresh = readoutSemanticValue(tester);
-        expect(afterRefresh, contains('Frequency $draggedFreq (raw)'));
-        expect(afterRefresh, contains('Q 55 (raw)'));
+        expect(
+          afterRefresh,
+          contains('Frequency ${_modelFrequencyLabel(draggedFreq)}'),
+        );
+        expect(afterRefresh, contains('Q —'));
         expect(afterRefresh, isNot(contains('140 Hz')));
         expect(afterRefresh, isNot(contains('0.71')));
         expect(afterRefresh, isNot(contains('Unconfirmed')));
         expect(afterRefresh, isNot(contains('(Synced)')));
         expect(afterRefresh, isNot(contains('(Adjusted')));
 
-        // 6) Clicking untouched Band 2 shows its baseline device string and neutral status;
-        // clicking back to Band 1 still preserves neutral + raw!
+        // 6) Selection uses the independent Frequency value for each band.
         await _mouseClick(tester, b2Pos);
         expect(statusBadgeText(tester), '<none>');
-        expect(readoutSemanticValue(tester), contains('Frequency 6.20 kHz'));
+        expect(readoutSemanticValue(tester), contains('Frequency 2.56 kHz'));
         expect(readoutSemanticValue(tester), isNot(contains('(Synced)')));
 
         final movedB1 = _bandPoint(rect, draggedFreq / 16383, 5.0);
@@ -2145,7 +2420,7 @@ void main() {
         expect(statusBadgeText(tester), '<none>');
         expect(
           readoutSemanticValue(tester),
-          contains('Frequency $draggedFreq (raw)'),
+          contains('Frequency ${_modelFrequencyLabel(draggedFreq)}'),
         );
         expect(readoutSemanticValue(tester), isNot(contains('Unconfirmed')));
       },
@@ -2199,7 +2474,7 @@ void main() {
         final c = _bandPoint(rect, 2800 / 16383, 5.0);
 
         // 1) Drag Frequency + Gain diagonally: Gain MUST format from dB metadata (never stale "+5.0 dB"),
-        // Frequency MUST show raw (never stale "140 Hz").
+        // Frequency uses the display model.
         final drag = await tester.startGesture(
           c,
           kind: PointerDeviceKind.mouse,
@@ -2223,7 +2498,7 @@ void main() {
 
         // 2) Device refresh or external control updates Frequency to 4200 on the real Cubit:
         // let the queued setParameterValue flush first, then simulate hardware clamping to 4200
-        // before the 300ms debounced refresh fires. Canvas MUST follow 4200 (raw) immediately
+        // before the 300ms debounced refresh fires. Canvas follows the modeled value for raw 4200 immediately
         // rather than holding its previous requested value, WITHOUT claiming Synced, Adjusted, or Unconfirmed!
         await tester.pump(const Duration(milliseconds: 100));
         env.midi.deviceValues[4]![freqParam] = 4200;
@@ -2238,7 +2513,7 @@ void main() {
         );
         expect(statusBadgeText(tester), '<none>');
         final afterFollow = readoutSemanticValue(tester);
-        expect(afterFollow, contains('Frequency 4200 (raw)'));
+        expect(afterFollow, contains('Frequency 72 Hz'));
         expect(afterFollow, isNot(contains('140 Hz')));
         expect(afterFollow, isNot(contains('Unconfirmed')));
         expect(afterFollow, isNot(contains('(Synced)')));
@@ -2251,7 +2526,14 @@ void main() {
         await tester.sendEventToBinding(pointer.hover(updatedPos));
         await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
         await tester.pump();
-        expect(readoutSemanticValue(tester), contains('Q 55 (raw)'));
+        expect(
+          (env.realCubit.state as DistingStateSynchronized)
+              .slots[4]
+              .values[qParam]
+              .value,
+          55,
+        );
+        expect(readoutSemanticValue(tester), contains('Q —'));
         expect(statusBadgeText(tester), '<none>');
 
         final syncState = env.realCubit.state as DistingStateSynchronized;
@@ -2260,11 +2542,18 @@ void main() {
         // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
         env.realCubit.emit(syncState.copyWith(slots: externalQSlots));
         await tester.pump();
-        expect(readoutSemanticValue(tester), contains('Q 60 (raw)'));
+        expect(
+          (env.realCubit.state as DistingStateSynchronized)
+              .slots[4]
+              .values[qParam]
+              .value,
+          60,
+        );
+        expect(readoutSemanticValue(tester), contains('Q —'));
         expect(statusBadgeText(tester), '<none>');
 
         // 4) Semantic/keyboard adjustment on Band 2 Frequency updates readout & semantics
-        // immediately to raw + neutral without stale device string or Unconfirmed.
+        // with modeled Frequency and neutral status.
         final semantics = tester.ensureSemantics();
         try {
           await tester.pump();
@@ -2277,14 +2566,11 @@ void main() {
           await tester.pump();
           expect(statusBadgeText(tester), '<none>');
           expect(readoutSemanticValue(tester), contains('Band 2'));
-          expect(
-            readoutSemanticValue(tester),
-            contains('Frequency 12001 (raw)'),
-          );
+          expect(readoutSemanticValue(tester), contains('Frequency 2.81 kHz'));
           expect(readoutSemanticValue(tester), isNot(contains('Unconfirmed')));
           expect(
             targetSemanticValue(tester, 'eq-ch1-band2'),
-            contains('1:2:Frequency 12001 (raw)'),
+            contains('1:2:Frequency 2.81 kHz'),
           );
         } finally {
           semantics.dispose();
@@ -2294,7 +2580,7 @@ void main() {
     );
 
     testWidgets(
-      'same-session Type/Enable changes never claim Synced or reuse stale strings; slot rebuild preserves raw/neutral while slot replacement, preset change, and reconnect clear ownership',
+      'same-session Type/Enable changes never claim Synced or reuse stale strings; slot rebuild preserves the neutral readout while slot replacement, preset change, and reconnect clear ownership',
       (tester) async {
         final env = await createRealEqCubit(
           tester,
@@ -2360,12 +2646,12 @@ void main() {
         expect(statusBadgeText(tester), '<none>');
         expect(
           readoutSemanticValue(tester),
-          contains('Frequency $editedFreq (raw)'),
+          contains('Frequency ${_modelFrequencyLabel(editedFreq)}'),
         );
         expect(readoutSemanticValue(tester), isNot(contains('Unconfirmed')));
 
         // 1) Same-session Type change Peak -> 1st-order Low pass (0):
-        // Frequency MUST stay raw + neutral (NEVER briefly Synced or Unconfirmed, NEVER stale 140 Hz!).
+        // Frequency stays modeled with neutral status.
         void emitSlotTransform(Slot Function(Slot) transform) {
           final st = env.realCubit.state as DistingStateSynchronized;
           final nextSlots = List<Slot>.from(st.slots);
@@ -2379,25 +2665,31 @@ void main() {
         expect(statusBadgeText(tester), '<none>');
         final afterLp1 = readoutSemanticValue(tester);
         expect(afterLp1, contains('Low pass (1st)'));
-        expect(afterLp1, contains('Frequency $editedFreq (raw)'));
+        expect(
+          afterLp1,
+          contains('Frequency ${_modelFrequencyLabel(editedFreq)}'),
+        );
         expect(afterLp1, isNot(contains('140 Hz')));
         expect(afterLp1, isNot(contains('Unconfirmed')));
         expect(afterLp1, isNot(contains('(Synced)')));
         expect(afterLp1, isNot(contains('Q ')));
 
-        // Change Type back to Peak (6) in same session -> BOTH Frequency and Q still raw + neutral!
+        // Change Type back to Peak (6) in same session -> Frequency stays modeled and Q is unavailable.
         emitSlotTransform((s) => _withParamValues(s, {typeParam: 6}));
         await tester.pump();
         expect(statusBadgeText(tester), '<none>');
         final backToPeak = readoutSemanticValue(tester);
-        expect(backToPeak, contains('Frequency $editedFreq (raw)'));
-        expect(backToPeak, contains('Q 55 (raw)'));
+        expect(
+          backToPeak,
+          contains('Frequency ${_modelFrequencyLabel(editedFreq)}'),
+        );
+        expect(backToPeak, contains('Q —'));
         expect(backToPeak, isNot(contains('140 Hz')));
         expect(backToPeak, isNot(contains('0.71')));
         expect(backToPeak, isNot(contains('Unconfirmed')));
 
         // 2) Same-session Disable -> Enable toggle: disabled clears active readout to idle;
-        // re-enabling and selecting Band 1 still preserves raw + neutral (never stale 140 Hz).
+        // re-enabling and selecting Band 1 restores the modeled readout.
         emitSlotTransform((s) => _withParamValues(s, {enableParam: 0}));
         await tester.pump();
         expect(statusBadgeText(tester), '<none>');
@@ -2409,13 +2701,13 @@ void main() {
         expect(statusBadgeText(tester), '<none>');
         expect(
           readoutSemanticValue(tester),
-          contains('Frequency $editedFreq (raw)'),
+          contains('Frequency ${_modelFrequencyLabel(editedFreq)}'),
         );
         expect(readoutSemanticValue(tester), isNot(contains('140 Hz')));
         expect(readoutSemanticValue(tester), isNot(contains('Unconfirmed')));
 
         // 3) Same-instance Slot rebuild/recycle carrying stale "140 Hz" string:
-        // still raw + neutral (never shows stale 140 Hz or claims Synced/Unconfirmed!).
+        // the late string leaves the modeled readout and neutral status intact.
         emitSlotTransform(
           (s) => Slot(
             algorithm: s.algorithm,
@@ -2434,7 +2726,7 @@ void main() {
         expect(statusBadgeText(tester), '<none>');
         expect(
           readoutSemanticValue(tester),
-          contains('Frequency $editedFreq (raw)'),
+          contains('Frequency ${_modelFrequencyLabel(editedFreq)}'),
         );
         expect(readoutSemanticValue(tester), isNot(contains('140 Hz')));
         expect(readoutSemanticValue(tester), isNot(contains('Unconfirmed')));
@@ -3228,7 +3520,7 @@ void main() {
     );
 
     testWidgets(
-      'post-edit EQ readout has zero Unconfirmed or false confirmation in text, tooltip, and semantics across drag release, cancel, wheel, and keyboard while preserving raw fallback and off-center drag',
+      'post-edit EQ readout has zero Unconfirmed or false confirmation in text, tooltip, and semantics across drag release, cancel, wheel, and keyboard while preserving modeled Frequency and off-center drag',
       (tester) async {
         final slot = await _eqpaSlot(
           resolver,
@@ -3337,7 +3629,7 @@ void main() {
           final radius = 0.072 * math.min(rect.width, rect.height);
           final offCenterStart = b1Center + Offset(0, -radius * 0.75);
 
-          // 1) Off-center horizontal drag -> Editing during drag, zero Gain writes, neutral + raw on release.
+          // 1) Off-center horizontal drag -> Editing during drag, zero Gain writes, neutral status on release.
           final drag = await tester.startGesture(
             offCenterStart,
             kind: PointerDeviceKind.mouse,
@@ -3363,10 +3655,11 @@ void main() {
           final releaseSem =
               (tester.widget(readoutFinder) as Semantics).properties.value ??
               '';
-          expect(releaseSem, contains('(raw)'));
+          expect(releaseSem, matches(r'Frequency [0-9.]+ k?Hz'));
+          expect(releaseSem, isNot(contains('(raw)')));
           expect(releaseSem, isNot(contains('140 Hz')));
 
-          // 2) Second drag + pointer-cancel -> neutral + raw.
+          // 2) Second drag + pointer-cancel restores neutral status.
           final dragCancel = await tester.startGesture(
             b1Center,
             kind: PointerDeviceKind.mouse,
@@ -3378,7 +3671,7 @@ void main() {
           await tester.pump();
           expectCleanPostEditState('cancel');
 
-          // 3) Wheel Q -> neutral + raw.
+          // 3) Wheel Q keeps neutral status and unavailable Q.
           final mouse = TestPointer(77, PointerDeviceKind.mouse);
           tester.binding.handlePointerEvent(mouse.hover(b1Center));
           tester.binding.handlePointerEvent(mouse.scroll(const Offset(0, -40)));
@@ -3386,7 +3679,7 @@ void main() {
           expectCleanPostEditState('wheel');
           expect(
             (tester.widget(readoutFinder) as Semantics).properties.value,
-            contains('Q 55 (raw)'),
+            contains('Q —'),
           );
           expect(tester.takeException(), isNull);
         }
@@ -5120,6 +5413,8 @@ void main() {
           channels: 2,
           bands: 4,
           overrides: {
+            '1:Width': 2,
+            '2:Width': 2,
             // Channel 1: Band 1 Peak, Band 2 Low shelf (no Q), Band 3 HP 2nd (Q), Band 4 LP 1st (no Q)
             '1:1:Type': 6,
             '1:1:Frequency': 2600,
@@ -5398,7 +5693,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(of: ch1QRow, matching: find.text('0.71')),
+          find.descendant(of: ch1QRow, matching: find.text('—')),
           findsOneWidget,
         );
         expect(
@@ -5428,17 +5723,12 @@ void main() {
         expect(writes.every((w) => w.parameterNumber == ch1B1Q), isTrue);
         expect(writes.last.value, 49);
         expect(writes.last.changing, isFalse);
-        // Honest raw value displayed (no stale '0.71' or 'Synced'/'Unconfirmed').
+        // The selected slider and readout both show unavailable Q.
         expect(
-          find.descendant(of: ch1QRow, matching: find.text('49 (raw)')),
+          find.descendant(of: ch1QRow, matching: find.text('—')),
           findsOneWidget,
         );
-        expect(
-          find.textContaining('Q 49 (raw)'),
-          findsOneWidget,
-          reason:
-              'readout stays in sync with Q slider without false confirmation',
-        );
+        expect(find.textContaining('Q —'), findsOneWidget);
         expect(find.text('Synced'), findsNothing);
         expect(find.text('Unconfirmed'), findsNothing);
 
@@ -5524,6 +5814,20 @@ void main() {
         expect(tester.widget<Slider>(ch2QInput).value, 32.0);
         // Channel 1 still bound to Band 1 at 95!
         expect(tester.widget<Slider>(ch1QInput).value, 95.0);
+        expect(
+          find.descendant(
+            of: ch1Canvas,
+            matching: find.textContaining('Frequency 34 Hz · Gain'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: ch2Canvas,
+            matching: find.textContaining('Frequency 65 Hz · Gain'),
+          ),
+          findsOneWidget,
+        );
         final ch2Slider = tester.widget<Slider>(ch2QInput);
         ch2Slider.onChangeStart!(32.0);
         ch2Slider.onChanged!(127.0); // clamped to descriptor max 90!
@@ -8442,6 +8746,13 @@ return {
       },
     );
   });
+}
+
+String _modelFrequencyLabel(int raw) {
+  final hz = 10 * math.pow(2200, raw / 16383);
+  return hz.round() < 1000
+      ? '${hz.round()} Hz'
+      : '${(hz / 1000).toStringAsFixed(2)} kHz';
 }
 
 Offset _bandPoint(Rect rect, double normalizedFreq, double gainDb) {
