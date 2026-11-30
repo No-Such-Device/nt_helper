@@ -55,7 +55,7 @@ The Disting NT does not need to be connected for the app window to open. After t
 
 ## Development toolchain
 
-Use FVM **4.3.2** with the committed `.fvmrc`: **Flutter 3.50.0 stable**, which
+Use FVM **4.3.2** with the committed `.fvmrc`: **Flutter 3.50.1 stable**, which
 bundles **Dart 3.14.0**. CI and release builds use the same Flutter version; do
 not install or upgrade Dart separately.
 
@@ -68,11 +68,12 @@ fvm flutter test --no-pub
 fvm flutter build macos --release --no-pub
 ```
 
-To make this SDK the shell default, run `fvm global 3.50.0` and ensure
+To make this SDK the shell default, run `fvm global 3.50.1` and ensure
 `$HOME/fvm/default/bin` precedes other Flutter/Dart SDK directories in `PATH`.
 Verify both `flutter --version` and `dart --version` resolve through that FVM
-installation. See [the upgrade review](docs/flutter-3.50-upgrade.md) for dependency
-migrations, intentionally held versions, and validation limits.
+installation. The
+[earlier upgrade review](docs/flutter-3.50-upgrade.md) records dependency
+migrations and intentionally held versions.
 
 ## Contributing
 
