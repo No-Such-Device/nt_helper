@@ -904,12 +904,12 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
   }
 
   void _writeRoutingParameter({
-    required Slot liveSlot,
     required int parameterNumber,
     required int newBus,
     required String portLabel,
   }) {
     if (!_isSessionLive()) return;
+    final liveSlot = _currentLiveSlot();
     final info = liveSlot.parameters.byParameterNumber(parameterNumber);
     if (info == null || (!info.isInput && !info.isOutput)) return;
     final paramValue = liveSlot.values.byParameterNumber(parameterNumber);
@@ -2089,6 +2089,30 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
+                                            if (hasMainStrip)
+                                              _buildMainStrip(
+                                                context: context,
+                                                liveSlot: liveSlot,
+                                                sendCount: sendSlots.length,
+                                                stripWidth: stripWidth,
+                                                textScale: textScale,
+                                                stripHeaderHeight:
+                                                    stripHeaderHeight,
+                                                hasRoutingBand: hasRoutingBand,
+                                                routingBandHeight:
+                                                    routingBandHeight,
+                                                sendRowHeight: sendRowHeight,
+                                                panBandHeight: panBandHeight,
+                                                gainBandHeight: gainBandHeight,
+                                                gainRailHeight: gainRailHeight,
+                                                gainRailWidth: gainRailWidth,
+                                                gainTicksWidth: gainTicksWidth,
+                                                scaledTickHeight:
+                                                    scaledTickHeight,
+                                                gainReadoutHeight:
+                                                    gainReadoutHeight,
+                                                stateRowHeight: stateRowHeight,
+                                              ),
                                             for (
                                               var index = 0;
                                               index <
@@ -2105,7 +2129,6 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                                                 stripWidth: stripWidth,
                                                 textScale: textScale,
                                                 showTrailingDivider:
-                                                    !hasMainStrip &&
                                                     index ==
                                                         widget
                                                                 .node
@@ -2138,33 +2161,6 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                                                 stateRowHeight: stateRowHeight,
                                                 switchWidth: switchWidth,
                                                 switchHeight: switchHeight,
-                                              ),
-                                            if (hasMainStrip)
-                                              _buildMainStrip(
-                                                context: context,
-                                                liveSlot: liveSlot,
-                                                sendCount: sendSlots.length,
-                                                stripWidth: stripWidth,
-                                                textScale: textScale,
-                                                showTrailingDivider:
-                                                    totalStripsWidth <
-                                                    innerWidth - 0.5,
-                                                stripHeaderHeight:
-                                                    stripHeaderHeight,
-                                                hasRoutingBand: hasRoutingBand,
-                                                routingBandHeight:
-                                                    routingBandHeight,
-                                                sendRowHeight: sendRowHeight,
-                                                panBandHeight: panBandHeight,
-                                                gainBandHeight: gainBandHeight,
-                                                gainRailHeight: gainRailHeight,
-                                                gainRailWidth: gainRailWidth,
-                                                gainTicksWidth: gainTicksWidth,
-                                                scaledTickHeight:
-                                                    scaledTickHeight,
-                                                gainReadoutHeight:
-                                                    gainReadoutHeight,
-                                                stateRowHeight: stateRowHeight,
                                               ),
                                           ],
                                         ),
@@ -2384,19 +2380,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
       channelNameWidget = KeyedSubtree(
         key: ValueKey('mixer-top-strip:channel:${channel.channelNumber}:name'),
         child: ExcludeSemantics(
-          child: Tooltip(
-            message: '${channel.code} · $displayedName',
-            excludeFromSemantics: true,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                displayedName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: nameStyle,
-              ),
-            ),
-          ),
+          child: _OverflowTooltipText(text: displayedName, style: nameStyle),
         ),
       );
     }
@@ -2436,20 +2420,16 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   ExcludeSemantics(
-                    child: Tooltip(
-                      message: '${channel.code} · $displayedName',
-                      excludeFromSemantics: true,
-                      child: Text(
-                        channel.code,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.4,
-                          height: 1.2,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                    child: Text(
+                      channel.code,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.4,
+                        height: 1.2,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
@@ -2673,7 +2653,6 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
               compact: true,
               showDisconnectButton: false,
               onValueChanged: (newBus) => _writeRoutingParameter(
-                liveSlot: liveSlot,
                 parameterNumber: parameterNumber,
                 newBus: newBus,
                 portLabel: portLabel,
@@ -2796,7 +2775,6 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
     required int sendCount,
     required double stripWidth,
     required double textScale,
-    required bool showTrailingDivider,
     required double stripHeaderHeight,
     required bool hasRoutingBand,
     required double routingBandHeight,
@@ -2822,10 +2800,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainer,
         border: Border(
-          left: BorderSide(color: colorScheme.outline, width: 1.5),
-          right: showTrailingDivider
-              ? BorderSide(color: colorScheme.outlineVariant)
-              : BorderSide.none,
+          right: BorderSide(color: colorScheme.outline, width: 1.5),
         ),
       ),
       child: Column(
@@ -4546,7 +4521,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
         '${isMute ? 'mute' : 'solo'}',
       ),
       shortLabel: shortLabel,
-      tooltip: '$controlLabel (${isActive ? 'On' : 'Off'})',
+      tooltip: semanticRole,
       semanticLabel: controlLabel,
       active: isActive,
       enabled: enabled,
@@ -5653,9 +5628,6 @@ final class _MixerChannelNameTargetState
     final colorScheme = Theme.of(context).colorScheme;
     final renameActionLabel =
         'Rename ${widget.channelCode} ${widget.displayedName}';
-    final tooltipMessage = widget.saving
-        ? '${widget.channelCode} · ${widget.displayedName}\nSaving rename…'
-        : '${widget.channelCode} · ${widget.displayedName}\nDouble-click to rename';
 
     final BoxDecoration? decoration;
     if (_focused) {
@@ -5716,35 +5688,102 @@ final class _MixerChannelNameTargetState
           return KeyEventResult.ignored;
         },
         child: ExcludeSemantics(
-          child: Tooltip(
-            message: tooltipMessage,
-            excludeFromSemantics: true,
-            child: MouseRegion(
-              cursor: widget.saving
-                  ? SystemMouseCursors.progress
-                  : SystemMouseCursors.text,
-              onEnter: (_) => _handleHoverChange(true),
-              onExit: (_) => _handleHoverChange(false),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onDoubleTap: widget.saving ? null : widget.onActivate,
-                child: DecoratedBox(
-                  decoration: decoration ?? const BoxDecoration(),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      widget.displayedName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: widget.textStyle,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final textPainter =
+                  TextPainter(
+                    text: TextSpan(
+                      text: widget.displayedName,
+                      style:
+                          widget.textStyle ??
+                          DefaultTextStyle.of(context).style,
+                    ),
+                    maxLines: 1,
+                    textDirection: Directionality.of(context),
+                    textScaler: MediaQuery.textScalerOf(context),
+                  )..layout(
+                    maxWidth: constraints.maxWidth.isFinite
+                        ? constraints.maxWidth
+                        : double.infinity,
+                  );
+              final isTruncated = textPainter.didExceedMaxLines;
+              final String? tooltipMessage = widget.saving
+                  ? (isTruncated
+                        ? '${widget.displayedName} — Saving…'
+                        : 'Saving…')
+                  : (isTruncated ? widget.displayedName : null);
+
+              final target = MouseRegion(
+                cursor: widget.saving
+                    ? SystemMouseCursors.progress
+                    : SystemMouseCursors.text,
+                onEnter: (_) => _handleHoverChange(true),
+                onExit: (_) => _handleHoverChange(false),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onDoubleTap: widget.saving ? null : widget.onActivate,
+                  child: DecoratedBox(
+                    decoration: decoration ?? const BoxDecoration(),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        widget.displayedName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: widget.textStyle,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
+              );
+              if (tooltipMessage == null) return target;
+              return Tooltip(
+                message: tooltipMessage,
+                excludeFromSemantics: true,
+                child: target,
+              );
+            },
           ),
         ),
       ),
+    );
+  }
+}
+
+final class _OverflowTooltipText extends StatelessWidget {
+  const _OverflowTooltipText({required this.text, required this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final effectiveStyle = style ?? DefaultTextStyle.of(context).style;
+        final painter =
+            TextPainter(
+              text: TextSpan(text: text, style: effectiveStyle),
+              maxLines: 1,
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+            )..layout(
+              maxWidth: constraints.maxWidth.isFinite
+                  ? constraints.maxWidth
+                  : double.infinity,
+            );
+        final child = Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+        );
+        if (!painter.didExceedMaxLines) return child;
+        return Tooltip(message: text, excludeFromSemantics: true, child: child);
+      },
     );
   }
 }

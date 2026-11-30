@@ -3601,16 +3601,15 @@ void main() {
             final semValue =
                 (tester.widget(readoutFinder) as Semantics).properties.value ??
                 '';
-            final tooltipMsg =
-                tester
-                    .widget<Tooltip>(
-                      find.descendant(
-                        of: readoutFinder,
-                        matching: find.byType(Tooltip),
-                      ),
-                    )
-                    .message ??
-                '';
+            final readoutTooltips = tester
+                .widgetList<Tooltip>(
+                  find.descendant(
+                    of: readoutFinder,
+                    matching: find.byType(Tooltip),
+                  ),
+                )
+                .map((tooltip) => tooltip.message ?? '')
+                .toList();
             for (final forbidden in const [
               'Unconfirmed',
               'Synced',
@@ -3625,12 +3624,14 @@ void main() {
                 reason:
                     '${cfg.label} $phase semantics must not contain $forbidden',
               );
-              expect(
-                tooltipMsg,
-                isNot(contains(forbidden)),
-                reason:
-                    '${cfg.label} $phase tooltip must not contain $forbidden',
-              );
+              for (final tooltipMsg in readoutTooltips) {
+                expect(
+                  tooltipMsg,
+                  isNot(contains(forbidden)),
+                  reason:
+                      '${cfg.label} $phase tooltip must not contain $forbidden',
+                );
+              }
               expect(find.textContaining(forbidden), findsNothing);
             }
             expect(tester.getSize(readoutFinder).height, initialHeight);
@@ -6115,20 +6116,17 @@ void main() {
         final b3Hp2Pos = _bandPoint(rect, 10600 / 16383, 0.0);
         final b4Lp1Pos = _bandPoint(rect, 14400 / 16383, 0.0);
 
-        // Hover over Peak badge -> quiet tooltip hint with zero layout shift & zero writes.
+        // Hover over Peak badge -> zero layout shift, zero writes, and no optional wheel-shortcut tooltip.
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
         await mouse.addPointer(location: b1PeakPos);
         await tester.pump();
         expect(writes, isEmpty);
         expect(tester.getRect(readout), readoutRectBefore);
-        final hoverTooltip =
-            tester
-                .widget<Tooltip>(
-                  find.descendant(of: readout, matching: find.byType(Tooltip)),
-                )
-                .message ??
-            '';
-        expect(hoverTooltip, contains('Scroll wheel over badge 1 for Q'));
+        for (final tooltip in tester.widgetList<Tooltip>(
+          find.descendant(of: readout, matching: find.byType(Tooltip)),
+        )) {
+          expect(tooltip.message ?? '', isNot(contains('Scroll wheel')));
+        }
 
         // Coarse mouse wheel over Peak at mid-scroll -> Q changes, 0.0px parent scroll.
         tester.binding.handlePointerEvent(

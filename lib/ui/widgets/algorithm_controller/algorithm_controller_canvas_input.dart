@@ -635,6 +635,7 @@ final class InteractiveAlgorithmControllerCanvas extends StatefulWidget {
     this.onInteraction,
     this.onTargetDoubleClick,
     this.plotTrailing,
+    this.essentialTooltipsOnly = false,
   });
 
   final AlgorithmControllerCanvas node;
@@ -647,6 +648,7 @@ final class InteractiveAlgorithmControllerCanvas extends StatefulWidget {
   final ValueChanged<AlgorithmControllerCanvasInteractionEvent>? onInteraction;
   final ValueChanged<String>? onTargetDoubleClick;
   final Widget? plotTrailing;
+  final bool essentialTooltipsOnly;
 
   @override
   State<InteractiveAlgorithmControllerCanvas> createState() =>
@@ -3735,6 +3737,42 @@ final class _InteractiveAlgorithmControllerCanvasState
         final tooltipMessage = readout.wheelHint == null
             ? semanticStatus
             : '$semanticStatus · ${readout.wheelHint}';
+        final summaryStyle = baseStyle.copyWith(
+          color: readout.hasTarget
+              ? colorScheme.onSurface
+              : colorScheme.onSurfaceVariant,
+          fontWeight: readout.hasTarget ? FontWeight.w600 : FontWeight.w500,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
+        final summaryText = Text(
+          readout.summary,
+          maxLines: maxLines,
+          softWrap: maxLines > 1,
+          overflow: TextOverflow.ellipsis,
+          style: summaryStyle,
+        );
+        final Widget summaryWidget;
+        if (widget.essentialTooltipsOnly) {
+          final textMaxWidth = math.max(
+            0.0,
+            maxWidth - 20.0 - 8.0 - statusWidth,
+          );
+          final painter = TextPainter(
+            text: TextSpan(text: readout.summary, style: summaryStyle),
+            maxLines: maxLines,
+            textDirection: Directionality.of(context),
+            textScaler: textScaler,
+          )..layout(maxWidth: textMaxWidth);
+          summaryWidget = painter.didExceedMaxLines
+              ? Tooltip(
+                  message: readout.summary,
+                  excludeFromSemantics: true,
+                  child: summaryText,
+                )
+              : summaryText;
+        } else {
+          summaryWidget = Tooltip(message: tooltipMessage, child: summaryText);
+        }
 
         return Semantics(
           key: const ValueKey('algorithm-controller-canvas-readout'),
@@ -3756,26 +3794,7 @@ final class _InteractiveAlgorithmControllerCanvasState
                 ),
                 child: Row(
                   children: [
-                    Expanded(
-                      child: Tooltip(
-                        message: tooltipMessage,
-                        child: Text(
-                          readout.summary,
-                          maxLines: maxLines,
-                          softWrap: maxLines > 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: baseStyle.copyWith(
-                            color: readout.hasTarget
-                                ? colorScheme.onSurface
-                                : colorScheme.onSurfaceVariant,
-                            fontWeight: readout.hasTarget
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ),
+                    Expanded(child: summaryWidget),
                     const SizedBox(width: 8),
                     SizedBox(
                       width: statusWidth,
@@ -4238,6 +4257,7 @@ final class _InteractiveAlgorithmControllerCanvasState
       resolved: resolved,
       focusNode: _selectionSliderFocusNode,
       formatValue: formatValue,
+      essentialTooltipsOnly: widget.essentialTooltipsOnly,
       onPointerFinished: _clearCancelledSelectionSliderSession,
       onChangeStart: (_) {
         final currentSlot = _currentLiveSlot();
@@ -4459,6 +4479,7 @@ final class _InteractiveAlgorithmControllerCanvasState
       hasActiveTarget: target != null,
       sessionLive: sessionLive,
       isDragging: isDragging,
+      essentialTooltipsOnly: widget.essentialTooltipsOnly,
       onActivateOption: (option, resolvedEnumValue) {
         _activateChoiceRailOption(
           rail: rail,

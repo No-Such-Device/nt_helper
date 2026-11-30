@@ -504,6 +504,36 @@ void main() {
             expect(writes.single.value, entry.value);
             expect(writes.single.changing, isFalse);
           }
+
+          // Pump updated slot where Band 2 is Low pass (2nd) (2), then re-select Peak ('pk') -> writes 6.
+          final lp2Slot = _buildEqSlot(
+            bands: 3,
+            valueOverrides: const {'1:2:Type': 2},
+          );
+          final (lp2Cubit, lp2Writes) = buildCubit(slot: lp2Slot);
+          await tester.pumpWidget(
+            buildApp(cubit: lp2Cubit, slot: lp2Slot, sections: sections),
+          );
+          await tester.pumpAndSettle();
+          final lp2Band2Pos = _targetCenter(tester, 'eq-ch1-band2');
+          final tap2 = await tester.startGesture(
+            lp2Band2Pos,
+            kind: PointerDeviceKind.mouse,
+          );
+          await tap2.up();
+          await tester.pump();
+          final pkBtn = find.byKey(
+            const ValueKey('algorithm-controller-canvas-choice-option:pk'),
+          );
+          await tester.tap(pkBtn);
+          await tester.pump();
+          expect(lp2Writes, hasLength(1));
+          expect(
+            lp2Writes.single.parameterNumber,
+            _paramNum(lp2Slot, '1:2:Type'),
+          );
+          expect(lp2Writes.single.value, 6);
+          expect(lp2Writes.single.changing, isFalse);
         },
       );
     },
@@ -655,134 +685,299 @@ void main() {
         await tester.pump();
         expect(writes, isNotEmpty);
         expect(writes.every((w) => w.parameterNumber == qParam), isTrue);
+
+        // Shift-drag lower clamp (0), Escape cancel, disabled Q target, and
+        // mid-drag slot replacement -> zero Freq/Gain or stale writes.
+        writes.clear();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        final downDrag = await tester.startGesture(
+          band2Pos,
+          kind: PointerDeviceKind.mouse,
+        );
+        await downDrag.moveTo(band2Pos + const Offset(-20, 400));
+        await tester.pump();
+        expect(writes, isNotEmpty);
+        expect(writes.every((w) => w.parameterNumber == qParam), isTrue);
+        expect(writes.last.value, 0);
+        // Escape cancels active Shift-drag cleanly with zero Freq/Gain writes.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        await downDrag.up();
+        await tester.pump();
+        expect(writes.every((w) => w.parameterNumber == qParam), isTrue);
+        expect(find.text('Editing'), findsNothing);
+
+        // Slot replacement mid-Shift-drag fences all further moves/up -> 0 writes after replacement.
+        writes.clear();
+        final staleDrag = await tester.startGesture(
+          band2Pos,
+          kind: PointerDeviceKind.mouse,
+        );
+        await staleDrag.moveTo(band2Pos + const Offset(0, -30));
+        await tester.pump();
+        final writesBeforeReplace = writes.length;
+        expect(writesBeforeReplace, greaterThan(0));
+
+        final replacementSlot = _buildEqSlot(bands: 2);
+        when(() => cubit.state).thenReturn(
+          DistingState.synchronized(
+            disting: _MockMidiManager(),
+            distingVersion: '1.19.0',
+            firmwareVersion: FirmwareVersion('1.19.0'),
+            presetName: 'Replaced',
+            algorithms: const [],
+            slots: [replacementSlot],
+            unitStrings: _eqUnits,
+            deviceIoProfile: DeviceIoProfile.distingExtended,
+          ),
+        );
+        await staleDrag.moveTo(band2Pos + const Offset(0, -80));
+        await tester.pump();
+        await staleDrag.up();
+        await tester.pump();
+        expect(writes.length, writesBeforeReplace);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
+
+        // Scroll pass-through check: inside a Scrollable, scrolling over empty plot
+        // or non-Q Low shelf handle scrolls parent with 0 Q writes, while scrolling
+        // over eligible Peak handle adjusts Q with 0.0px parent scroll.
+        final scrollSlot = _buildEqSlot(
+          bands: 3,
+          valueOverrides: const {
+            '1:1:Type': 4, // Low shelf (non-Q)
+            '1:2:Type': 6, // Peak (eligible Q)
+            '1:2:Q': 48,
+          },
+        );
+        final (scrollCubit, scrollWrites) = buildCubit(slot: scrollSlot);
+        final scrollSections = AlgorithmControllerSectionController(
+          initiallyCollapsed: false,
+        );
+        addTearDown(scrollSections.dispose);
+        final scrollController = ScrollController();
+        addTearDown(scrollController.dispose);
+        await tester.binding.setSurfaceSize(const Size(720, 480));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: BlocProvider<DistingCubit>.value(
+                value: scrollCubit,
+                child: SingleChildScrollView(
+                  controller: scrollController,
+                  child: Column(
+                    children: [
+                      LuaAlgorithmControllerView(
+                        definition: AlgorithmControllerRegistry.bundled
+                            .findForGuid('eqpa')!,
+                        slot: scrollSlot,
+                        slotIndex: 0,
+                        units: _eqUnits,
+                        sectionController: scrollSections,
+                        sourceLoader: (_) async => _eqSource,
+                      ),
+                      const SizedBox(height: 600),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scrollPeakPos = _targetCenter(tester, 'eq-ch1-band2');
+        final scrollShelfPos = _targetCenter(tester, 'eq-ch1-band1');
+        // Eligible Peak handle captures scroll -> Q adjusts, parent stays at 0.0px.
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            position: scrollPeakPos,
+            scrollDelta: const Offset(0, 40),
+          ),
+        );
+        await tester.pump();
+        expect(scrollWrites, hasLength(1));
+        expect(
+          scrollWrites.single.parameterNumber,
+          _paramNum(scrollSlot, '1:2:Q'),
+        );
+        expect(scrollController.offset, 0.0);
+
+        // Non-Q Low shelf handle passes scroll through -> parent scrolls, 0 writes.
+        scrollWrites.clear();
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            position: scrollShelfPos,
+            scrollDelta: const Offset(0, 60),
+          ),
+        );
+        await tester.pump();
+        expect(scrollWrites, isEmpty);
+        expect(scrollController.offset, greaterThan(0.0));
       },
     );
   });
 
-  group(
-    'Ticket 9d9f6b87: Subordinate individual per-band traces + composite',
-    () {
-      test('ParametricEqCurveMath.evaluateRawCurvesDb matches evaluateRawCompositeCurveDb bitwise and isolates active vs disabled bands', () {
-        const bands = [
-          ParametricEqRawBand(
-            enabled: true,
-            filterTypeRaw: 4,
-            frequencyRaw: 3000,
-            frequencyMin: 0,
-            frequencyMax: 16383,
-            qRaw: 48,
-            qMin: 0,
-            qMax: 127,
-            gainDb: 4.5,
-          ),
-          ParametricEqRawBand(
-            enabled: true,
-            filterTypeRaw: 6,
-            frequencyRaw: 8192,
-            frequencyMin: 0,
-            frequencyMax: 16383,
-            qRaw: 80,
-            qMin: 0,
-            qMax: 127,
-            gainDb: 6.0,
-          ),
-          ParametricEqRawBand(
-            enabled: false,
-            filterTypeRaw: 6,
-            frequencyRaw: 12000,
-            frequencyMin: 0,
-            frequencyMax: 16383,
-            qRaw: 60,
-            qMin: 0,
-            qMax: 127,
-            gainDb: -8.0,
-          ),
-        ];
+  group('Ticket 9d9f6b87: Subordinate individual per-band traces + composite', () {
+    test('ParametricEqCurveMath.evaluateRawCurvesDb matches evaluateRawCompositeCurveDb bitwise and isolates active vs disabled bands', () {
+      const bands = [
+        ParametricEqRawBand(
+          enabled: true,
+          filterTypeRaw: 4,
+          frequencyRaw: 3000,
+          frequencyMin: 0,
+          frequencyMax: 16383,
+          qRaw: 48,
+          qMin: 0,
+          qMax: 127,
+          gainDb: 4.5,
+        ),
+        ParametricEqRawBand(
+          enabled: true,
+          filterTypeRaw: 6,
+          frequencyRaw: 8192,
+          frequencyMin: 0,
+          frequencyMax: 16383,
+          qRaw: 80,
+          qMin: 0,
+          qMax: 127,
+          gainDb: 6.0,
+        ),
+        ParametricEqRawBand(
+          enabled: false,
+          filterTypeRaw: 6,
+          frequencyRaw: 12000,
+          frequencyMin: 0,
+          frequencyMax: 16383,
+          qRaw: 60,
+          qMin: 0,
+          qMax: 127,
+          gainDb: -8.0,
+        ),
+      ];
 
-        final mathEval = ParametricEqCurveMath();
-        final legacyComposite = mathEval.evaluateRawCompositeCurveDb(bands);
-        final multi = mathEval.evaluateRawCurvesDb(bands);
-        expect(multi, isNotNull);
-        expect(multi!.compositeDb, equals(legacyComposite));
-        expect(multi.bandCurvesDb, hasLength(3));
-        expect(multi.bandCurvesDb[0], isNotNull);
-        expect(multi.bandCurvesDb[1], isNotNull);
-        expect(multi.bandCurvesDb[2], isNull);
+      final mathEval = ParametricEqCurveMath();
+      final legacyComposite = mathEval.evaluateRawCompositeCurveDb(bands);
+      final multi = mathEval.evaluateRawCurvesDb(bands);
+      expect(multi, isNotNull);
+      expect(multi!.compositeDb, equals(legacyComposite));
+      expect(multi.bandCurvesDb, hasLength(3));
+      expect(multi.bandCurvesDb[0], isNotNull);
+      expect(multi.bandCurvesDb[1], isNotNull);
+      expect(multi.bandCurvesDb[2], isNull);
 
-        // Single-band isolation check: Band 2's trace equals evaluating Band 2 alone.
-        final band2Solo = mathEval.evaluateRawCompositeCurveDb([bands[1]]);
-        expect(multi.bandCurvesDb[1], equals(band2Solo));
-      });
+      // Single-band isolation check: Band 2's trace equals evaluating Band 2 alone.
+      final band2Solo = mathEval.evaluateRawCompositeCurveDb([bands[1]]);
+      expect(multi.bandCurvesDb[1], equals(band2Solo));
+    });
 
-      testWidgets(
-        'Renders visually subordinate individual active traces beneath unchanged overall curve, omits disabled/absent bands, and paints distinct pixels in light & dark themes',
-        (tester) async {
-          await tester.binding.setSurfaceSize(const Size(960, 960));
-          addTearDown(() => tester.binding.setSurfaceSize(null));
+    testWidgets(
+      'Renders visually subordinate individual active traces beneath unchanged overall curve, omits disabled/absent bands, and paints distinct pixels in light & dark themes',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(960, 960));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-          // 4-band EQ with Band 1, 2, 4 enabled and Band 3 disabled.
-          final slot = _buildEqSlot(
-            bands: 4,
-            valueOverrides: const {'1:3:Enable': 0},
+        // 4-band EQ with Band 1, 2, 4 enabled and Band 3 disabled.
+        final slot = _buildEqSlot(
+          bands: 4,
+          valueOverrides: const {'1:3:Enable': 0},
+        );
+        final (cubit, _) = buildCubit(slot: slot);
+        final sections = AlgorithmControllerSectionController(
+          initiallyCollapsed: true,
+        );
+        addTearDown(sections.dispose);
+
+        for (final brightness in const [Brightness.dark, Brightness.light]) {
+          final repaintKey = GlobalKey();
+          await tester.pumpWidget(
+            buildApp(
+              cubit: cubit,
+              slot: slot,
+              sections: sections,
+              repaintKey: repaintKey,
+              brightness: brightness,
+            ),
           );
-          final (cubit, _) = buildCubit(slot: slot);
-          final sections = AlgorithmControllerSectionController(
-            initiallyCollapsed: true,
-          );
-          addTearDown(sections.dispose);
+          await tester.pumpAndSettle();
 
-          for (final brightness in const [Brightness.dark, Brightness.light]) {
-            final repaintKey = GlobalKey();
-            await tester.pumpWidget(
-              buildApp(
-                cubit: cubit,
-                slot: slot,
-                sections: sections,
-                repaintKey: repaintKey,
-                brightness: brightness,
-              ),
-            );
-            await tester.pumpAndSettle();
-
-            final canvas = tester
-                .widget<InteractiveAlgorithmControllerCanvas>(
-                  find.byType(InteractiveAlgorithmControllerCanvas),
-                )
-                .node;
-            final polylines = canvas.shapes
-                .whereType<AlgorithmControllerPolyline>()
-                .toList();
-            // Exactly 3 active band traces + 1 composite curve drawn LAST (on top).
-            expect(polylines, hasLength(4));
-            expect(polylines.last.stroke, 'plot_trace');
-            expect(polylines.last.strokeWidth, 2.2);
-            expect(polylines.last.fill, 'plot_fill');
-            final bandTraces = polylines.sublist(0, 3);
-            expect(bandTraces.map((p) => p.stroke).toList(), const [
-              'plot_band_1',
-              'plot_band_2',
-              'plot_band_4',
-            ]);
-            for (final trace in bandTraces) {
-              expect(trace.strokeWidth, lessThan(polylines.last.strokeWidth));
-              expect(trace.fill, isNull);
-              expect(trace.points, hasLength(64));
-            }
-
-            // Render to image to confirm zero paint/layout errors.
-            final boundary =
-                repaintKey.currentContext!.findRenderObject()!
-                    as RenderRepaintBoundary;
-            final image = await tester.runAsync(() => boundary.toImage());
-            final bytes = await tester.runAsync(
-              () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
-            );
-            expect(bytes!.lengthInBytes, greaterThan(0));
+          final canvas = tester
+              .widget<InteractiveAlgorithmControllerCanvas>(
+                find.byType(InteractiveAlgorithmControllerCanvas),
+              )
+              .node;
+          final polylines = canvas.shapes
+              .whereType<AlgorithmControllerPolyline>()
+              .toList();
+          // Exactly 3 active band traces + 1 composite curve drawn LAST (on top).
+          expect(polylines, hasLength(4));
+          expect(polylines.last.stroke, 'plot_trace');
+          expect(polylines.last.strokeWidth, 2.2);
+          expect(polylines.last.fill, 'plot_fill');
+          final bandTraces = polylines.sublist(0, 3);
+          expect(bandTraces.map((p) => p.stroke).toList(), const [
+            'plot_band_1',
+            'plot_band_2',
+            'plot_band_4',
+          ]);
+          for (final trace in bandTraces) {
+            expect(trace.strokeWidth, lessThan(polylines.last.strokeWidth));
+            expect(trace.fill, isNull);
+            expect(trace.points, hasLength(64));
           }
-        },
-      );
-    },
-  );
+
+          // Render to image to confirm zero paint/layout errors.
+          final boundary =
+              repaintKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          final image = await tester.runAsync(() => boundary.toImage());
+          final bytes = await tester.runAsync(
+            () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
+          );
+          expect(bytes!.lengthInBytes, greaterThan(0));
+        }
+
+        // Updating Band 2 Gain updates Band 2's individual trace and composite
+        // while leaving Band 1's individual trace unchanged.
+        final beforePolylines = tester
+            .widget<InteractiveAlgorithmControllerCanvas>(
+              find.byType(InteractiveAlgorithmControllerCanvas),
+            )
+            .node
+            .shapes
+            .whereType<AlgorithmControllerPolyline>()
+            .toList();
+        final editedSlot = _buildEqSlot(
+          bands: 4,
+          valueOverrides: const {'1:3:Enable': 0, '1:2:Gain': 120},
+        );
+        final (editedCubit, _) = buildCubit(slot: editedSlot);
+        await tester.pumpWidget(
+          buildApp(cubit: editedCubit, slot: editedSlot, sections: sections),
+        );
+        await tester.pumpAndSettle();
+        final afterPolylines = tester
+            .widget<InteractiveAlgorithmControllerCanvas>(
+              find.byType(InteractiveAlgorithmControllerCanvas),
+            )
+            .node
+            .shapes
+            .whereType<AlgorithmControllerPolyline>()
+            .toList();
+        expect(afterPolylines, hasLength(4));
+        expect(afterPolylines[0].points, equals(beforePolylines[0].points));
+        expect(
+          afterPolylines[1].points,
+          isNot(equals(beforePolylines[1].points)),
+        );
+        expect(
+          afterPolylines[3].points,
+          isNot(equals(beforePolylines[3].points)),
+        );
+      },
+    );
+  });
 
   group('Ticket 9327a8fe: EQ truthful Bus width, route identity, colored picker', () {
     testWidgets(
@@ -885,7 +1080,281 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Mono'), findsOneWidget);
         expect(find.text('Bus 50 (Unavailable)'), findsWidgets);
+
+        // Stale slot replacement while BusPickerDialog is open emits zero writes;
+        // disabled Input binding cannot open BusPickerDialog.
+        final freshSlot = _buildEqSlot(
+          bands: 3,
+          valueOverrides: const {'1:Input': 1, '1:Width': 2, '1:Output': 0},
+        );
+        final (freshCubit, freshWrites) = buildCubit(slot: freshSlot);
+        await tester.pumpWidget(
+          buildApp(cubit: freshCubit, slot: freshSlot, sections: sections),
+        );
+        await tester.pumpAndSettle();
+        final freshInputParam = _paramNum(freshSlot, '1:Input');
+        await tester.tap(
+          find.byKey(
+            ValueKey('algorithm-controller-routing-button:$freshInputParam'),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(BusPickerDialog), findsOneWidget);
+
+        when(() => freshCubit.state).thenReturn(
+          DistingState.synchronized(
+            disting: _MockMidiManager(),
+            distingVersion: '1.19.0',
+            firmwareVersion: FirmwareVersion('1.19.0'),
+            presetName: 'Swapped',
+            algorithms: const [],
+            slots: [_buildEqSlot(bands: 2)],
+            unitStrings: _eqUnits,
+            deviceIoProfile: DeviceIoProfile.distingExtended,
+          ),
+        );
+        await tester.tap(find.text('A3'));
+        await tester.pumpAndSettle();
+        expect(freshWrites, isEmpty);
+
+        // Disabled routing parameter disables BusSelectionField (0 writes on tap).
+        final disabledInputSlot = _buildEqSlot(
+          bands: 3,
+          disabledNames: const {'1:Input'},
+        );
+        final (disCubit, disWrites) = buildCubit(slot: disabledInputSlot);
+        await tester.pumpWidget(
+          buildApp(
+            cubit: disCubit,
+            slot: disabledInputSlot,
+            sections: sections,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(
+            ValueKey(
+              'algorithm-controller-routing-button:'
+              '${_paramNum(disabledInputSlot, '1:Input')}',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(BusPickerDialog), findsNothing);
+        expect(disWrites, isEmpty);
       },
     );
   });
+
+  group(
+    'Ticket afe90a35: EQ essential-only tooltip audit & non-scope preservation',
+    () {
+      testWidgets(
+        'Compact and wide Parametric EQ keep shortened icon-only filter-type tooltips, omit Q slider & non-truncated readout tooltips (showing readout tooltip only when truncated), preserve semantics/focus/live readout, and leave non-EQ controllers using shared canvas widgets unchanged',
+        (tester) async {
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+            pointer: 101,
+          );
+          await mouse.addPointer(location: Offset.zero);
+          addTearDown(mouse.removePointer);
+
+          for (final size in const [Size(360, 860), Size(960, 960)]) {
+            await tester.binding.setSurfaceSize(size);
+            final slot = _buildEqSlot(
+              bands: 3,
+              valueOverrides: const {
+                '1:2:Type': 6, // Peak (Q supported)
+                '1:2:Q': 48,
+              },
+            );
+            final (cubit, _) = buildCubit(slot: slot);
+            final sections = AlgorithmControllerSectionController(
+              initiallyCollapsed: true,
+            );
+
+            await tester.pumpWidget(
+              buildApp(cubit: cubit, slot: slot, sections: sections),
+            );
+            await tester.pumpAndSettle();
+
+            // On wide viewport before selection, idle readout fits on 1 line without
+            // truncation -> ZERO duplicate readout tooltip!
+            final readout = find.byKey(
+              const ValueKey('algorithm-controller-canvas-readout'),
+            );
+            if (size.width >= 900) {
+              expect(
+                find.descendant(of: readout, matching: find.byType(Tooltip)),
+                findsNothing,
+                reason:
+                    'Wide non-truncated EQ readout must omit duplicate Tooltip',
+              );
+            }
+
+            // Select Band 2 handle.
+            final band2Pos = _targetCenter(tester, 'eq-ch1-band2');
+            await mouse.moveTo(band2Pos);
+            await mouse.down(band2Pos);
+            await mouse.up();
+            await tester.pumpAndSettle();
+
+            // 1. Q selection slider has ZERO Tooltip in EQ (label, band, live value are visible).
+            final qSlider = find.byKey(
+              const ValueKey('algorithm-controller-canvas-selection-slider'),
+            );
+            expect(qSlider, findsOneWidget);
+            expect(
+              find.ancestor(of: qSlider, matching: find.byType(Tooltip)),
+              findsNothing,
+              reason: '$size: EQ Q slider must not wrap in a redundant Tooltip',
+            );
+            expect(
+              find.descendant(of: qSlider, matching: find.byType(Tooltip)),
+              findsNothing,
+            );
+            // Semantics & live readout preserved on Q slider and readout bar.
+            expect(
+              (tester.widget(readout) as Semantics).properties.value,
+              contains('Band 2'),
+            );
+            expect(
+              find.descendant(of: qSlider, matching: find.text('Q')),
+              findsOneWidget,
+            );
+
+            // 2. Icon-only filter type buttons retain shortened tooltip (no duplicated
+            // 'High pass · 1st order (High pass (1st))' or '— unavailable').
+            final hp1Btn = find.byKey(
+              const ValueKey('algorithm-controller-canvas-choice-option:hp1'),
+            );
+            final hp1Tooltip = tester.widget<Tooltip>(
+              find.descendant(of: hp1Btn, matching: find.byType(Tooltip)),
+            );
+            expect(hp1Tooltip.message, 'High pass (1st)');
+            final pkBtn = find.byKey(
+              const ValueKey('algorithm-controller-canvas-choice-option:pk'),
+            );
+            final pkTooltip = tester.widget<Tooltip>(
+              find.descendant(of: pkBtn, matching: find.byType(Tooltip)),
+            );
+            expect(pkTooltip.message, 'Peak');
+
+            // Hover over HP1 icon button -> shortened tooltip renders visibly.
+            await mouse.moveTo(tester.getCenter(hp1Btn));
+            await tester.pump(const Duration(seconds: 2));
+            expect(find.text('High pass (1st)'), findsWidgets);
+            await mouse.moveTo(const Offset(1, 1));
+            await tester.pump(const Duration(seconds: 1));
+            await tester.pumpAndSettle();
+
+            // 3. No optional wheel-shortcut or Shift-drag hints in any EQ tooltip.
+            for (final tooltip in tester.widgetList<Tooltip>(
+              find.byType(Tooltip),
+            )) {
+              final msg = tooltip.message ?? '';
+              expect(msg, isNot(contains('Scroll wheel')));
+              expect(msg, isNot(contains('Shift')));
+            }
+
+            // 4. When active Band 2 readout overflows its maxLines (truncated under
+            // wide Ahem glyphs), the truncation-only readout tooltip retains ONLY the
+            // full summary text (no wheelHint / Shift hint).
+            final activeReadoutTooltips = tester
+                .widgetList<Tooltip>(
+                  find.descendant(of: readout, matching: find.byType(Tooltip)),
+                )
+                .toList();
+            expect(activeReadoutTooltips, hasLength(1));
+            expect(activeReadoutTooltips.single.message, contains('Band 2'));
+            expect(
+              activeReadoutTooltips.single.message,
+              isNot(contains('Scroll wheel')),
+            );
+
+            sections.dispose();
+          }
+
+          // 5. Non-scope controller using InteractiveAlgorithmControllerCanvas
+          // (essentialTooltipsOnly: false default) retains its existing tooltips unchanged!
+          await tester.binding.setSurfaceSize(const Size(960, 700));
+          final nonEqSlot = _buildEqSlot(bands: 1);
+          final otherSlot = Slot(
+            algorithm: Algorithm(
+              algorithmIndex: 0,
+              guid: 'fltr',
+              name: 'Custom Filter',
+            ),
+            routing: nonEqSlot.routing,
+            pages: nonEqSlot.pages,
+            parameters: nonEqSlot.parameters,
+            values: nonEqSlot.values,
+            enums: nonEqSlot.enums,
+            mappings: nonEqSlot.mappings,
+            valueStrings: nonEqSlot.valueStrings,
+          );
+          final (otherCubit, _) = buildCubit(slot: otherSlot);
+          final otherSections = AlgorithmControllerSectionController(
+            initiallyCollapsed: false,
+          );
+          addTearDown(otherSections.dispose);
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: BlocProvider<DistingCubit>.value(
+                  value: otherCubit,
+                  child: LuaAlgorithmControllerView(
+                    definition: const AlgorithmControllerDefinition(
+                      id: 'test.custom-filter',
+                      algorithmGuid: 'fltr',
+                      name: 'Custom Filter',
+                      assetPath: 'test/custom_filter.lua',
+                    ),
+                    slot: otherSlot,
+                    slotIndex: 0,
+                    units: _eqUnits,
+                    sectionController: otherSections,
+                    sourceLoader: (_) async => _eqSource,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final otherReadout = find.byKey(
+            const ValueKey('algorithm-controller-canvas-readout'),
+          );
+          expect(
+            find.descendant(of: otherReadout, matching: find.byType(Tooltip)),
+            findsOneWidget,
+            reason:
+                'Non-scope controller keeps existing readout tooltip behavior',
+          );
+          final otherSlider = find.byKey(
+            const ValueKey('algorithm-controller-canvas-selection-slider'),
+          );
+          expect(
+            find.ancestor(of: otherSlider, matching: find.byType(Tooltip)),
+            findsOneWidget,
+            reason:
+                'Non-scope controller keeps existing selection slider tooltip',
+          );
+          final otherHp1 = find.byKey(
+            const ValueKey('algorithm-controller-canvas-choice-option:hp1'),
+          );
+          final otherHp1Tooltip = tester.widget<Tooltip>(
+            find.descendant(of: otherHp1, matching: find.byType(Tooltip)),
+          );
+          expect(
+            otherHp1Tooltip.message,
+            contains('unavailable'),
+            reason:
+                'Non-scope controller keeps existing choice-rail tooltip text',
+          );
+        },
+      );
+    },
+  );
 }

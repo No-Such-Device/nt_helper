@@ -16,6 +16,7 @@ import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_s
 import 'package:nt_helper/ui/widgets/algorithm_controller/lua_algorithm_controller_view.dart';
 import 'package:nt_helper/ui/widgets/routing/bus_picker_dialog.dart';
 import 'package:nt_helper/ui/widgets/routing/bus_selection_field.dart';
+import 'package:nt_helper/ui/widgets/routing/bus_selection_model.dart';
 
 class _MockDistingCubit extends Mock implements DistingCubit {}
 
@@ -617,6 +618,55 @@ void main() {
         );
         expect(writes.single.value, 0);
         expect(writes.single.changing, isFalse);
+
+        // Mono Mixer (mix1) positive reset across Channel Gain, Send level, and
+        // Main Gain using non-unity declared defaults (repeat at default = no-op).
+        final monoSlot = _buildMixerSlot(
+          guid: 'mix1',
+          channels: 2,
+          sends: 1,
+          defaultOverrides: const {
+            '1:Gain': -95,
+            '1:1:Send gain': -45,
+            'Output gain': -15,
+          },
+          valueOverrides: const {
+            '1:Gain': 0,
+            '1:1:Send gain': 0,
+            'Output gain': 0,
+          },
+        );
+        final (monoCubit, monoWrites) = buildCubit(slot: monoSlot);
+        final monoSections = AlgorithmControllerSectionController(
+          initiallyCollapsed: false,
+        );
+        addTearDown(monoSections.dispose);
+        await tester.pumpWidget(
+          buildApp(cubit: monoCubit, slot: monoSlot, sections: monoSections),
+        );
+        await tester.pumpAndSettle();
+
+        for (final (key, paramName, expectedDefault) in const [
+          ('mixer-top-strip:channel:1:gain:control', '1:Gain', -95),
+          ('mixer-top-strip:channel:1:send:1:control', '1:1:Send gain', -45),
+          ('mixer-top-strip:main:gain:control', 'Output gain', -15),
+        ]) {
+          monoWrites.clear();
+          final rect = tester.getRect(find.byKey(ValueKey(key)));
+          await _mouseDoubleClick(tester, rect.center);
+          expect(monoWrites, hasLength(1));
+          expect(
+            monoWrites.single.parameterNumber,
+            _paramNumber(monoSlot, paramName),
+          );
+          expect(monoWrites.single.value, expectedDefault);
+          expect(monoWrites.single.changing, isFalse);
+
+          // Repeat at declared default -> zero writes.
+          monoWrites.clear();
+          await _mouseDoubleClick(tester, rect.center);
+          expect(monoWrites, isEmpty);
+        }
       },
     );
 
@@ -774,18 +824,19 @@ void main() {
 
   group('Ticket 7446ae06: Main peer fader, routing placement, compact Sends', () {
     testWidgets(
-      'Main vertical peer fader aligns with channels in Mono & Stereo across compact/wide, Stereo-only pan preserved, channel routing sits under editable name and opens BusPickerDialog',
+      'Main vertical peer fader is leftmost and visible before horizontal scroll in Mono & Stereo across compact (overflowing) and wide viewports; channel order, alignment, Stereo-only pan, and routing placement preserved',
       (tester) async {
         for (final guid in const ['mix1', 'mix2']) {
           for (final size in const [Size(360, 820), Size(1100, 900)]) {
             await tester.binding.setSurfaceSize(size);
+            // 4 channels guarantees horizontal overflow on 360px compact viewport.
             final slot = _buildMixerSlot(
               guid: guid,
-              channels: 2,
+              channels: 4,
               sends: 2,
               nameOverrides: const {'1:Name': 'Kick', '2:Name': 'Snare'},
             );
-            final (cubit, writes) = buildCubit(slot: slot);
+            final (cubit, _) = buildCubit(slot: slot);
             final sections = AlgorithmControllerSectionController(
               initiallyCollapsed: false,
             );
@@ -794,6 +845,58 @@ void main() {
               buildApp(cubit: cubit, slot: slot, sections: sections),
             );
             await tester.pumpAndSettle();
+
+            final scrollFinder = find.byKey(
+              const ValueKey('mixer-top-strip:scroll'),
+            );
+            final viewportRect = tester.getRect(scrollFinder);
+            final scrollView = tester.widget<SingleChildScrollView>(
+              scrollFinder,
+            );
+            expect(
+              scrollView.controller!.offset,
+              0.0,
+              reason: '$guid $size: starts at initial horizontal scroll 0.0',
+            );
+            if (size.width <= 400) {
+              expect(
+                scrollView.controller!.position.maxScrollExtent,
+                greaterThan(0.0),
+                reason:
+                    '$guid $size: compact 4-channel bank overflows horizontally',
+              );
+            }
+
+            final mainStripRect = tester.getRect(
+              find.byKey(const ValueKey('mixer-top-strip:main')),
+            );
+            final ch1StripRect = tester.getRect(
+              find.byKey(const ValueKey('mixer-top-strip:channel:1')),
+            );
+            final ch2StripRect = tester.getRect(
+              find.byKey(const ValueKey('mixer-top-strip:channel:2')),
+            );
+            // Main is leftmost and completely visible BEFORE horizontal scrolling.
+            expect(
+              mainStripRect.left,
+              greaterThanOrEqualTo(viewportRect.left - 0.5),
+              reason: '$guid $size: Main left edge visible before scrolling',
+            );
+            expect(
+              mainStripRect.right,
+              lessThanOrEqualTo(viewportRect.right + 0.5),
+              reason: '$guid $size: Main right edge visible before scrolling',
+            );
+            expect(
+              mainStripRect.right,
+              lessThanOrEqualTo(ch1StripRect.left + 0.5),
+              reason: '$guid $size: Main is leftmost ahead of Channel 1',
+            );
+            expect(
+              ch1StripRect.right,
+              lessThanOrEqualTo(ch2StripRect.left + 0.5),
+              reason: '$guid $size: Channel order 1 -> 2 preserved',
+            );
 
             final ch1Rail = tester.getRect(
               find.byKey(const ValueKey('mixer-top-strip:channel:1:gain:rail')),
@@ -814,10 +917,9 @@ void main() {
                   '$guid $size: Main fader height must match channel faders',
             );
             expect(
-              mainRail.left,
-              greaterThan(ch1Rail.right),
-              reason:
-                  '$guid $size: Main strip sits to the right of channel strips',
+              mainRail.right,
+              lessThan(ch1Rail.left),
+              reason: '$guid $size: Main fader sits to the left of Channel 1',
             );
 
             // Channel routing sits directly below editable name and above sends/pan/gain.
@@ -988,6 +1090,240 @@ void main() {
           findsNothing,
         );
         expect(find.text('Position'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Stale slot replacement while channel or send BusPickerDialog is open emits zero writes',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1000, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final slot = _buildMixerSlot(guid: 'mix2', channels: 2, sends: 1);
+        final (cubit, writes) = buildCubit(slot: slot);
+        final sections = AlgorithmControllerSectionController(
+          initiallyCollapsed: false,
+        );
+        addTearDown(sections.dispose);
+
+        await tester.pumpWidget(
+          buildApp(cubit: cubit, slot: slot, sections: sections),
+        );
+        await tester.pumpAndSettle();
+
+        // Open channel routing picker, then swap live slot in cubit before picking.
+        await tester.tap(
+          find.byKey(
+            const ValueKey('mixer-top-strip:channel:1:routing:input-left'),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(BusPickerDialog), findsOneWidget);
+
+        final replacementSlot = _buildMixerSlot(
+          guid: 'mix1',
+          channels: 2,
+          sends: 1,
+        );
+        when(() => cubit.state).thenReturn(
+          DistingState.synchronized(
+            disting: _MockMidiManager(),
+            distingVersion: '1.19.0',
+            firmwareVersion: FirmwareVersion('1.19.0'),
+            presetName: 'Replaced',
+            algorithms: const [],
+            slots: [replacementSlot],
+            unitStrings: _canonicalUnits,
+            deviceIoProfile: DeviceIoProfile.distingExtended,
+          ),
+        );
+
+        await tester.tap(find.text('I6'));
+        await tester.pumpAndSettle();
+        expect(writes, isEmpty);
+
+        // Restore synchronized state for slot, open Send 1 routing picker, then swap slot before picking.
+        when(() => cubit.state).thenReturn(
+          DistingState.synchronized(
+            disting: _MockMidiManager(),
+            distingVersion: '1.19.0',
+            firmwareVersion: FirmwareVersion('1.19.0'),
+            presetName: 'Test',
+            algorithms: const [],
+            slots: [slot],
+            unitStrings: _canonicalUnits,
+            deviceIoProfile: DeviceIoProfile.distingExtended,
+          ),
+        );
+        final send1Routing = find.byKey(
+          const ValueKey('algorithm-controller-send-routing:1'),
+        );
+        await tester.ensureVisible(send1Routing);
+        await tester.pumpAndSettle();
+        await tester.tap(send1Routing);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(BusPickerDialog), findsOneWidget);
+
+        when(() => cubit.state).thenReturn(
+          DistingState.synchronized(
+            disting: _MockMidiManager(),
+            distingVersion: '1.19.0',
+            firmwareVersion: FirmwareVersion('1.19.0'),
+            presetName: 'Replaced2',
+            algorithms: const [],
+            slots: [replacementSlot],
+            unitStrings: _canonicalUnits,
+            deviceIoProfile: DeviceIoProfile.distingExtended,
+          ),
+        );
+        await tester.tap(find.text('A6'));
+        await tester.pumpAndSettle();
+        expect(writes, isEmpty);
+      },
+    );
+  });
+
+  group('Ticket afe90a35: Mixer essential-only tooltip audit', () {
+    testWidgets(
+      'Compact and wide Mono/Stereo Mixer keep only shortened Mute/Solo and truncated channel-name tooltips on actual hover/focus, remove duplicate CH code / short name / rename shortcut tooltips, preserve semantics, and leave standard BusSelectionField I/O tooltips unchanged',
+      (tester) async {
+        const longName = 'Extremely Long Synthesizer Lead Channel';
+        for (final guid in const ['mix1', 'mix2']) {
+          for (final size in const [Size(360, 820), Size(1100, 900)]) {
+            await tester.binding.setSurfaceSize(size);
+            final slot = _buildMixerSlot(
+              guid: guid,
+              channels: 2,
+              sends: 1,
+              nameOverrides: const {'1:Name': 'Kick', '2:Name': longName},
+            );
+            final (cubit, _) = buildCubit(slot: slot);
+            final sections = AlgorithmControllerSectionController(
+              initiallyCollapsed: false,
+            );
+
+            await tester.pumpWidget(
+              buildApp(cubit: cubit, slot: slot, sections: sections),
+            );
+            await tester.pumpAndSettle();
+
+            // 1. Removed tooltips: zero Tooltip on CH 01 code or short non-truncated name.
+            final ch1Header = find.byKey(
+              const ValueKey('mixer-top-strip:channel:1:header'),
+            );
+            expect(
+              find.descendant(of: ch1Header, matching: find.byType(Tooltip)),
+              findsNothing,
+              reason: '$guid $size: CH 01 + short name must have zero tooltips',
+            );
+            for (final tooltip in tester.widgetList<Tooltip>(
+              find.byType(Tooltip),
+            )) {
+              expect(
+                tooltip.message ?? '',
+                isNot(contains('Double-click to rename')),
+              );
+              expect(tooltip.message ?? '', isNot(contains('CH 01')));
+              expect(tooltip.message ?? '', isNot(contains('CH 02')));
+            }
+
+            // 2. Retained shortened Mute/Solo tooltips verify on actual hover.
+            final ch1Mute = find.byKey(
+              const ValueKey('mixer-top-strip:channel:1:mute'),
+            );
+            final ch1Solo = find.byKey(
+              const ValueKey('mixer-top-strip:channel:1:solo'),
+            );
+            await tester.ensureVisible(ch1Mute);
+            await tester.pumpAndSettle();
+            expect(
+              tester
+                  .widget<Tooltip>(
+                    find.descendant(
+                      of: ch1Mute,
+                      matching: find.byType(Tooltip),
+                    ),
+                  )
+                  .message,
+              'Mute',
+            );
+            expect(
+              tester
+                  .widget<Tooltip>(
+                    find.descendant(
+                      of: ch1Solo,
+                      matching: find.byType(Tooltip),
+                    ),
+                  )
+                  .message,
+              'Solo',
+            );
+            // Accessible names remain full & descriptive.
+            expect(tester.getSemantics(ch1Mute).label, 'Kick Mute');
+            expect(tester.getSemantics(ch1Solo).label, 'Kick Solo');
+
+            final mouse = await tester.createGesture(
+              kind: PointerDeviceKind.mouse,
+            );
+            await mouse.addPointer(location: Offset.zero);
+            final muteCountBefore = find.text('Mute').evaluate().length;
+            await mouse.moveTo(tester.getCenter(ch1Mute));
+            await tester.pump(const Duration(seconds: 2));
+            expect(find.text('Mute').evaluate().length, muteCountBefore + 1);
+            await mouse.moveTo(const Offset(1, 1));
+            await tester.pump(const Duration(seconds: 1));
+
+            // 3. Retained truncation-only tooltip on long channel name reveals full name on hover.
+            final ch2Name = find.byKey(
+              const ValueKey('mixer-top-strip:channel:2:name'),
+            );
+            await tester.ensureVisible(ch2Name);
+            await tester.pumpAndSettle();
+            final ch2TooltipFinder = find.descendant(
+              of: ch2Name,
+              matching: find.byType(Tooltip),
+            );
+            expect(ch2TooltipFinder, findsOneWidget);
+            expect(tester.widget<Tooltip>(ch2TooltipFinder).message, longName);
+            await mouse.moveTo(tester.getCenter(ch2Name));
+            await tester.pump(const Duration(seconds: 2));
+            // Overlay renders the full untruncated name tooltip text.
+            expect(find.text(longName), findsNWidgets(2));
+            await mouse.removePointer();
+            await tester.pumpAndSettle();
+
+            sections.dispose();
+          }
+        }
+
+        // 4. Standard parameter I/O BusSelectionField (default showDisconnectButton: true)
+        // retains its existing 'Disconnect <label>' tooltip unchanged.
+        await tester.binding.setSurfaceSize(const Size(600, 400));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: BusSelectionField(
+                  label: 'Input 1',
+                  model: BusSelectionModel.fromProfile(
+                    deviceIoProfile: DeviceIoProfile.distingExtended,
+                    currentValue: 1,
+                    minimum: 0,
+                    maximum: 64,
+                    allowNone: true,
+                    includeEs5: false,
+                  ),
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Disconnect Input 1'), findsOneWidget);
+        await tester.binding.setSurfaceSize(null);
       },
     );
   });

@@ -226,6 +226,7 @@ final class AlgorithmControllerCanvasSelectionSliderView
     required this.onChangeEnd,
     required this.onResetToDefault,
     required this.onPointerFinished,
+    this.essentialTooltipsOnly = false,
   });
 
   final AlgorithmControllerCanvasSelectionSlider slider;
@@ -237,6 +238,7 @@ final class AlgorithmControllerCanvasSelectionSliderView
   final ValueChanged<double> onChangeEnd;
   final VoidCallback onResetToDefault;
   final VoidCallback onPointerFinished;
+  final bool essentialTooltipsOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -395,6 +397,9 @@ final class AlgorithmControllerCanvasSelectionSliderView
       );
     }
 
+    if (essentialTooltipsOnly) {
+      return rowContent;
+    }
     return Tooltip(message: resolved.tooltipMessage, child: rowContent);
   }
 }

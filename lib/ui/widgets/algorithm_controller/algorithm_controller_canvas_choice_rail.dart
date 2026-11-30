@@ -208,6 +208,7 @@ final class AlgorithmControllerCanvasChoiceRailView extends StatelessWidget {
     required this.sessionLive,
     required this.isDragging,
     required this.onActivateOption,
+    this.essentialTooltipsOnly = false,
   });
 
   final AlgorithmControllerCanvasChoiceRail rail;
@@ -218,6 +219,7 @@ final class AlgorithmControllerCanvasChoiceRailView extends StatelessWidget {
   final bool sessionLive;
   final bool isDragging;
   final CanvasChoiceRailActivateCallback onActivateOption;
+  final bool essentialTooltipsOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -355,6 +357,7 @@ final class AlgorithmControllerCanvasChoiceRailView extends StatelessWidget {
                             orderGap: orderGap,
                             orderStyle: orderStyle,
                             activeTargetLabel: activeTargetLabel,
+                            essentialTooltipsOnly: essentialTooltipsOnly,
                             interactive:
                                 hasActiveTarget &&
                                 sessionLive &&
@@ -714,6 +717,7 @@ final class AlgorithmControllerCanvasChoiceRailView extends StatelessWidget {
                                 orderGap: orderGap,
                                 orderStyle: orderStyle,
                                 activeTargetLabel: activeTargetLabel,
+                                essentialTooltipsOnly: essentialTooltipsOnly,
                                 interactive:
                                     hasActiveTarget &&
                                     sessionLive &&
@@ -763,6 +767,7 @@ final class _ChoiceRailButton extends StatefulWidget {
     required this.activeTargetLabel,
     required this.interactive,
     required this.onActivate,
+    this.essentialTooltipsOnly = false,
   });
 
   final AlgorithmControllerCanvasChoiceOption option;
@@ -777,6 +782,7 @@ final class _ChoiceRailButton extends StatefulWidget {
   final String? activeTargetLabel;
   final bool interactive;
   final VoidCallback onActivate;
+  final bool essentialTooltipsOnly;
 
   @override
   State<_ChoiceRailButton> createState() => _ChoiceRailButtonState();
@@ -819,10 +825,12 @@ final class _ChoiceRailButtonState extends State<_ChoiceRailButton> {
     final interactive = widget.interactive;
     final VoidCallback? activate = interactive ? widget.onActivate : null;
     final displayLabel = widget.state.liveLabel ?? widget.option.label;
-    final tooltipMessage = widget.option.label == displayLabel
+    final tooltipMessage = widget.essentialTooltipsOnly
         ? displayLabel
-        : '${widget.option.label} ($displayLabel)';
-    final fullTooltip = interactive
+        : (widget.option.label == displayLabel
+              ? displayLabel
+              : '${widget.option.label} ($displayLabel)');
+    final fullTooltip = widget.essentialTooltipsOnly || interactive
         ? tooltipMessage
         : '$tooltipMessage — unavailable';
 

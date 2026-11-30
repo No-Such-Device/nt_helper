@@ -865,6 +865,7 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
       units: units,
       documentGeneration: documentGeneration,
       painter: painter,
+      essentialTooltipsOnly: _usesEssentialTooltipsOnly,
       onWriteParameter: (parameterNumber, value, {required changing}) =>
           _writeParameter(context, parameterNumber, value, changing: changing),
       onInteraction: onCanvasInteraction,
@@ -1171,6 +1172,11 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
         : DeviceIoProfile.distingLegacy;
   }
 
+  bool get _usesEssentialTooltipsOnly {
+    final guid = slot.algorithm.guid;
+    return guid == 'eqpa' || guid == 'mix1' || guid == 'mix2';
+  }
+
   bool _isRoutingSessionWritable(BuildContext context) {
     final cubit = context.read<DistingCubit>();
     if (cubit.isClosed) return false;
@@ -1188,6 +1194,43 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
       DistingStateInitial() => true,
       DistingStateSelectDevice() || DistingStateConnected() => false,
     };
+  }
+
+  _AlgorithmControllerParameterBinding? _liveBindingForRoutingWrite(
+    BuildContext context,
+    int parameterNumber,
+  ) {
+    if (!_isRoutingSessionWritable(context)) return null;
+    final state = context.read<DistingCubit>().state;
+    final liveSlot = switch (state) {
+      DistingStateSynchronized(:final slots)
+          when slotIndex >= 0 && slotIndex < slots.length =>
+        slots[slotIndex],
+      _ => slot,
+    };
+    final info = liveSlot.parameters.byParameterNumber(parameterNumber);
+    if (info == null || (!info.isInput && !info.isOutput)) return null;
+    final value = liveSlot.values.byParameterNumber(parameterNumber);
+    final enums = liveSlot.enums.byParameterNumber(parameterNumber);
+    final valueString = liveSlot.valueStrings.byParameterNumber(
+      parameterNumber,
+    );
+    final rawUnit = info.getUnitString(units)?.trim();
+    return (
+      minimum: info.min,
+      maximum: info.max,
+      defaultValue: info.defaultValue,
+      value: value?.value ?? info.defaultValue,
+      disabled: value?.isDisabled ?? false,
+      enumValues: [
+        for (final enumValue in enums?.values ?? const <String>[])
+          enumValue.trim(),
+      ],
+      displayValue: valueString?.value.trim() ?? '',
+      name: info.name,
+      powerOfTen: info.powerOfTen,
+      unit: rawUnit == null || rawUnit.isEmpty ? null : rawUnit,
+    );
   }
 
   String _busIdentitySummary({
@@ -1312,10 +1355,16 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
             compact: true,
             showDisconnectButton: false,
             onValueChanged: (newBus) {
-              if (!enabled ||
-                  newBus == binding.value ||
-                  newBus < binding.minimum ||
-                  newBus > binding.maximum) {
+              if (!node.enabled) return;
+              final liveBinding = _liveBindingForRoutingWrite(
+                context,
+                node.parameterNumber,
+              );
+              if (liveBinding == null ||
+                  liveBinding.disabled ||
+                  newBus == liveBinding.value ||
+                  newBus < liveBinding.minimum ||
+                  newBus > liveBinding.maximum) {
                 return;
               }
               _writeParameter(
@@ -1326,16 +1375,16 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
               );
               final nextSummary = _busIdentitySummary(
                 binding: (
-                  minimum: binding.minimum,
-                  maximum: binding.maximum,
-                  defaultValue: binding.defaultValue,
+                  minimum: liveBinding.minimum,
+                  maximum: liveBinding.maximum,
+                  defaultValue: liveBinding.defaultValue,
                   value: newBus,
-                  disabled: binding.disabled,
-                  enumValues: binding.enumValues,
+                  disabled: liveBinding.disabled,
+                  enumValues: liveBinding.enumValues,
                   displayValue: '',
-                  name: binding.name,
-                  powerOfTen: binding.powerOfTen,
-                  unit: binding.unit,
+                  name: liveBinding.name,
+                  powerOfTen: liveBinding.powerOfTen,
+                  unit: liveBinding.unit,
                 ),
                 profile: profile,
                 inPlaceWhenNone: node.inPlaceWhenNone,
@@ -1483,11 +1532,15 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
                       compact: true,
                       showDisconnectButton: false,
                       onValueChanged: (newBus) {
-                        if (destBinding.disabled ||
-                            !sessionWritable ||
-                            newBus == destBinding.value ||
-                            newBus < destBinding.minimum ||
-                            newBus > destBinding.maximum) {
+                        final liveBinding = _liveBindingForRoutingWrite(
+                          context,
+                          send.destinationParameterNumber!,
+                        );
+                        if (liveBinding == null ||
+                            liveBinding.disabled ||
+                            newBus == liveBinding.value ||
+                            newBus < liveBinding.minimum ||
+                            newBus > liveBinding.maximum) {
                           return;
                         }
                         _writeParameter(
@@ -1498,7 +1551,7 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
                         );
                         final profile = _deviceIoProfile(
                           context,
-                          parameterMax: destBinding.maximum,
+                          parameterMax: liveBinding.maximum,
                         );
                         final busLabel =
                             profile.labelForBus(newBus) ?? 'Bus $newBus';
