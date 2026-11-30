@@ -37,6 +37,7 @@ class StepColumnWidget extends StatefulWidget {
   final int rootNote;
   final StepParameter activeParameter; // GLOBAL parameter mode from parent
   final ValueChanged<int>? onParameterChanged; // Callback for parameter updates
+  final StepSequencerParams? params;
 
   const StepColumnWidget({
     super.key,
@@ -51,6 +52,7 @@ class StepColumnWidget extends StatefulWidget {
     required this.rootNote,
     required this.activeParameter,
     this.onParameterChanged,
+    this.params,
   });
 
   @override
@@ -58,16 +60,30 @@ class StepColumnWidget extends StatefulWidget {
 }
 
 class _StepColumnWidgetState extends State<StepColumnWidget> {
-  // OLD: Per-step parameter selection (_activeParam) - REMOVED
-  // NEW: Global parameter mode is passed via widget.activeParameter
+  StepSequencerParams? _cachedParams;
 
-  String _getSemanticLabel() {
+  StepSequencerParams get _params =>
+      widget.params ??
+      (_cachedParams ??= StepSequencerParams.fromSlot(widget.slot));
+
+  @override
+  void didUpdateWidget(covariant StepColumnWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.slot != widget.slot || oldWidget.params != widget.params) {
+      _cachedParams = null;
+    }
+  }
+
+  String _getSemanticLabel(
+    int currentValue,
+    bool isBitPattern,
+    int validBitCount,
+  ) {
     final stepLabel = 'Step ${widget.stepIndex + 1}';
     final paramName = widget.activeParameter.name;
-    final value = _getCurrentParameterValue();
-    final formattedValue = _isBitPatternMode()
-        ? '${_getValidBitCount()} substeps'
-        : _formatStepValue(value);
+    final formattedValue = isBitPattern
+        ? '$validBitCount substeps'
+        : _formatStepValue(currentValue);
     final activeLabel = widget.isActive ? ', active' : '';
     return '$stepLabel, $paramName: $formattedValue$activeLabel';
   }
@@ -81,24 +97,28 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
         : scheme.outlineVariant;
     final borderWidth = widget.isActive ? 2.0 : 1.0;
 
+    final isBitPattern = _isBitPatternMode();
     final currentValue = _getCurrentParameterValue();
     final minVal = _getParameterMin();
     final maxVal = _getParameterMax();
+    final validBitCount = isBitPattern ? _getValidBitCount() : 8;
+    final activeColor = _getActiveParameterColor();
+    final showPatternWarning = _shouldShowPatternWarning();
 
     return Semantics(
-      label: _getSemanticLabel(),
-      value: _isBitPatternMode() ? null : _formatStepValue(currentValue),
+      label: _getSemanticLabel(currentValue, isBitPattern, validBitCount),
+      value: isBitPattern ? null : _formatStepValue(currentValue),
       hint: 'Swipe up or down to adjust ${widget.activeParameter.name}',
-      increasedValue: _isBitPatternMode()
+      increasedValue: isBitPattern
           ? null
           : _formatStepValue((currentValue + 1).clamp(minVal, maxVal)),
-      decreasedValue: _isBitPatternMode()
+      decreasedValue: isBitPattern
           ? null
           : _formatStepValue((currentValue - 1).clamp(minVal, maxVal)),
-      onIncrease: _isBitPatternMode()
+      onIncrease: isBitPattern
           ? null
           : () => _updateParameter((currentValue + 1).clamp(minVal, maxVal)),
-      onDecrease: _isBitPatternMode()
+      onDecrease: isBitPattern
           ? null
           : () => _updateParameter((currentValue - 1).clamp(minVal, maxVal)),
       child: Container(
@@ -127,11 +147,11 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
 
             // Main parameter bar (tappable and draggable for editing current parameter)
             Expanded(
-              child: _isBitPatternMode()
+              child: isBitPattern
                   ? BitPatternEditor(
-                      value: _getCurrentParameterValue(),
-                      color: _getActiveParameterColor(),
-                      validBitCount: _getValidBitCount(),
+                      value: currentValue,
+                      color: activeColor,
+                      validBitCount: validBitCount,
                       onChanged: _updateParameter,
                     )
                   : LayoutBuilder(
@@ -155,11 +175,11 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
                             },
                             child: CustomPaint(
                               painter: PitchBarPainter(
-                                pitchValue: _getCurrentParameterValue(),
-                                barColor: _getActiveParameterColor(),
+                                pitchValue: currentValue,
+                                barColor: activeColor,
                                 displayMode: _getDisplayMode(),
-                                minValue: _getParameterMin(),
-                                maxValue: _getParameterMax(),
+                                minValue: minVal,
+                                maxValue: maxVal,
                               ),
                             ),
                           ),
@@ -181,11 +201,11 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
                     Positioned(
                       top: 0,
                       child: Text(
-                        _getSubdivisionLabel(_getCurrentParameterValue()),
+                        _getSubdivisionLabel(currentValue),
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: _getActiveParameterColor(),
+                          color: activeColor,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -194,16 +214,16 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
                     Positioned(
                       top: 0,
                       child: Text(
-                        _formatStepValue(_getCurrentParameterValue()),
+                        _formatStepValue(currentValue),
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: _getActiveParameterColor(),
+                          color: activeColor,
                         ),
                       ),
                     ),
                   // Warning indicator if Pattern = 0 (no substeps active)
-                  if (_shouldShowPatternWarning())
+                  if (showPatternWarning)
                     Positioned(
                       bottom: 0,
                       child: Tooltip(
@@ -232,7 +252,7 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
 
   /// Get the current step's division value
   int _getCurrentDivisionValue() {
-    final params = StepSequencerParams.fromSlot(widget.slot);
+    final params = _params;
     final step = widget.stepIndex + 1;
     final divisionIndex = params.getDivision(step);
 
@@ -254,7 +274,7 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
 
   /// Check if we should show the pattern warning (Pattern = 0 means no substeps active)
   bool _shouldShowPatternWarning() {
-    final params = StepSequencerParams.fromSlot(widget.slot);
+    final params = _params;
     final step = widget.stepIndex + 1;
     final patternIndex = params.getPattern(step);
 
@@ -277,7 +297,7 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
 
   /// Update parameter value via cubit
   void _updateParameter(int newValue) {
-    final params = StepSequencerParams.fromSlot(widget.slot);
+    final params = _params;
     int? paramIndex = _getParameterIndex(params, widget.activeParameter);
 
     if (paramIndex == null) return;
@@ -302,7 +322,7 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
   /// Handle tap or drag on pitch bar to edit active parameter
   void _handleBarInteraction(double localY, double barHeight) {
     // Get parameter's min/max range from metadata
-    final params = StepSequencerParams.fromSlot(widget.slot);
+    final params = _params;
     final paramIndex = _getParameterIndex(params, widget.activeParameter);
 
     int min = 0;
@@ -369,7 +389,7 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
   /// For probability parameters, returns percentage (0-100)
   /// For other parameters, returns firmware value (0-127 or relevant range)
   int _getCurrentParameterValue() {
-    final params = StepSequencerParams.fromSlot(widget.slot);
+    final params = _params;
     final paramIndex = _getParameterIndex(params, widget.activeParameter);
 
     if (paramIndex != null && paramIndex < widget.slot.values.length) {
@@ -401,7 +421,7 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
       return 0;
     }
 
-    final params = StepSequencerParams.fromSlot(widget.slot);
+    final params = _params;
     final paramIndex = _getParameterIndex(params, widget.activeParameter);
 
     if (paramIndex != null && paramIndex < widget.slot.parameters.length) {
@@ -419,7 +439,7 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
       return 100;
     }
 
-    final params = StepSequencerParams.fromSlot(widget.slot);
+    final params = _params;
     final paramIndex = _getParameterIndex(params, widget.activeParameter);
 
     if (paramIndex != null && paramIndex < widget.slot.parameters.length) {
@@ -472,7 +492,7 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
   /// Used for displaying probability parameters
   /// Uses the parameter's actual max value instead of hardcoded 127
   int _firmwareToPercentage(int firmwareValue) {
-    final params = StepSequencerParams.fromSlot(widget.slot);
+    final params = _params;
     final paramIndex = _getParameterIndex(params, widget.activeParameter);
 
     int paramMax = 100; // Default for probability parameters
@@ -487,7 +507,7 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
   /// Used for writing probability parameters to hardware
   /// Uses the parameter's actual max value instead of hardcoded 127
   int _percentageToFirmware(int percentage) {
-    final params = StepSequencerParams.fromSlot(widget.slot);
+    final params = _params;
     final paramIndex = _getParameterIndex(params, widget.activeParameter);
 
     int paramMax = 100; // Default for probability parameters

@@ -368,6 +368,7 @@ class _StepGridViewState extends State<StepGridView> {
           selectedScale: widget.selectedScale,
           rootNote: widget.rootNote,
           activeParameter: widget.activeParameter,
+          params: params,
         ),
       ),
     );

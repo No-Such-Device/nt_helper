@@ -130,6 +130,20 @@ final class ParametricEqRawBand {
   final double? gainDb;
 }
 
+/// Combined composite and per-band frequency response evaluation in raw dB.
+///
+/// [bandCurvesDb] has one entry per input band in order: active bands contain
+/// their 64-point raw dB curve, while disabled bands are `null`.
+final class ParametricEqCurveEvaluation {
+  const ParametricEqCurveEvaluation({
+    required this.compositeDb,
+    required this.bandCurvesDb,
+  });
+
+  final List<double> compositeDb;
+  final List<List<double>?> bandCurvesDb;
+}
+
 /// Physical band settings for direct evaluation and analytic verification.
 final class ParametricEqPhysicalBand {
   const ParametricEqPhysicalBand({
@@ -668,6 +682,42 @@ final class ParametricEqCurveMath {
     );
   }
 
+  /// Evaluates each enabled physical band and their summed composite curve in
+  /// raw dB in a single pass. Disabled bands produce `null` entries in
+  /// [ParametricEqCurveEvaluation.bandCurvesDb]. Fails closed (`null`) if any
+  /// enabled band is invalid or yields a non-finite sample.
+  ParametricEqCurveEvaluation? evaluatePhysicalCurvesDb(
+    Iterable<ParametricEqPhysicalBand> bands, {
+    double sampleRateHz = kParametricEqReferenceSampleRateHz,
+    int pointCount = kParametricEqCurvePointCount,
+  }) {
+    if (!isValidSampleRate(sampleRateHz) || pointCount < 2) return null;
+    final total = List<double>.filled(pointCount, 0.0);
+    final perBand = <List<double>?>[];
+    for (final band in bands) {
+      if (!band.enabled) {
+        perBand.add(null);
+        continue;
+      }
+      final bandDb = evaluatePhysicalBandCurveDb(
+        band,
+        sampleRateHz: sampleRateHz,
+        pointCount: pointCount,
+      );
+      if (bandDb == null) return null;
+      perBand.add(bandDb);
+      for (var i = 0; i < pointCount; i++) {
+        final sum = total[i] + bandDb[i];
+        if (!sum.isFinite) return null;
+        total[i] = sum;
+      }
+    }
+    return ParametricEqCurveEvaluation(
+      compositeDb: total,
+      bandCurvesDb: perBand,
+    );
+  }
+
   /// Evaluates and sums all enabled physical bands in dB. Fails closed (`null`)
   /// if any enabled band is invalid or yields a non-finite sample.
   List<double>? evaluatePhysicalCompositeCurveDb(
@@ -675,31 +725,19 @@ final class ParametricEqCurveMath {
     double sampleRateHz = kParametricEqReferenceSampleRateHz,
     int pointCount = kParametricEqCurvePointCount,
   }) {
-    if (!isValidSampleRate(sampleRateHz) || pointCount < 2) return null;
-    final total = List<double>.filled(pointCount, 0.0);
-    for (final band in bands) {
-      if (!band.enabled) continue;
-      final bandDb = evaluatePhysicalBandCurveDb(
-        band,
-        sampleRateHz: sampleRateHz,
-        pointCount: pointCount,
-      );
-      if (bandDb == null) return null;
-      for (var i = 0; i < pointCount; i++) {
-        final sum = total[i] + bandDb[i];
-        if (!sum.isFinite) return null;
-        total[i] = sum;
-      }
-    }
-    return total;
+    return evaluatePhysicalCurvesDb(
+      bands,
+      sampleRateHz: sampleRateHz,
+      pointCount: pointCount,
+    )?.compositeDb;
   }
 
-  /// Converts a raw band descriptor to a validated physical band (for enabled
-  /// bands) and evaluates the composite curve in raw dB across all bands.
+  /// Converts raw band descriptors to validated physical bands and evaluates
+  /// both individual active band curves and their composite sum in raw dB.
   ///
   /// Returns `null` (fail closed) if any enabled band has an unknown filter
   /// type, missing/out-of-range active parameter, or non-finite result.
-  List<double>? evaluateRawCompositeCurveDb(
+  ParametricEqCurveEvaluation? evaluateRawCurvesDb(
     Iterable<ParametricEqRawBand> bands, {
     double sampleRateHz = kParametricEqReferenceSampleRateHz,
     int pointCount = kParametricEqCurvePointCount,
@@ -707,7 +745,16 @@ final class ParametricEqCurveMath {
     if (!isValidSampleRate(sampleRateHz) || pointCount < 2) return null;
     final physicalBands = <ParametricEqPhysicalBand>[];
     for (final raw in bands) {
-      if (!raw.enabled) continue;
+      if (!raw.enabled) {
+        physicalBands.add(
+          const ParametricEqPhysicalBand(
+            enabled: false,
+            type: ParametricEqFilterType.lowPass1st,
+            frequencyHz: 1000.0,
+          ),
+        );
+        continue;
+      }
       final type = ParametricEqFilterType.fromRawValue(raw.filterTypeRaw);
       if (type == null) return null;
 
@@ -745,10 +792,27 @@ final class ParametricEqCurveMath {
       );
     }
 
-    return evaluatePhysicalCompositeCurveDb(
+    return evaluatePhysicalCurvesDb(
       physicalBands,
       sampleRateHz: sampleRateHz,
       pointCount: pointCount,
     );
+  }
+
+  /// Converts a raw band descriptor to a validated physical band (for enabled
+  /// bands) and evaluates the composite curve in raw dB across all bands.
+  ///
+  /// Returns `null` (fail closed) if any enabled band has an unknown filter
+  /// type, missing/out-of-range active parameter, or non-finite result.
+  List<double>? evaluateRawCompositeCurveDb(
+    Iterable<ParametricEqRawBand> bands, {
+    double sampleRateHz = kParametricEqReferenceSampleRateHz,
+    int pointCount = kParametricEqCurvePointCount,
+  }) {
+    return evaluateRawCurvesDb(
+      bands,
+      sampleRateHz: sampleRateHz,
+      pointCount: pointCount,
+    )?.compositeDb;
   }
 }

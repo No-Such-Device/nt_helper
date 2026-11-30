@@ -142,7 +142,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
   }
 
   void setTarget(Slot slot) {
@@ -194,7 +194,7 @@ void main() {
         if (entry.key == 'list') {
           await tester.tap(find.text(target.algorithm.name));
           await tester.pump();
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
         final expected = (cubit.state as RoutingEditorStateLoaded)
             .algorithms
@@ -240,7 +240,7 @@ void main() {
         // The same native keyboard-activatable inspect action is used by every adapter.
         pressInspect(tester, buttons.firstWhere((b) => b.mappings.isNotEmpty));
         await tester.pump();
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         if (entry.key == 'lanes' || entry.key == 'table') {
           final editor = tester.widget<MappingEditorBottomSheet>(
             find.byType(MappingEditorBottomSheet),
@@ -262,7 +262,7 @@ void main() {
           expect(find.text('Delete'), findsNothing);
           await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         }
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(find.byType(AlertDialog), findsNothing);
         expect(find.byType(MappingEditorBottomSheet), findsNothing);
         verifyZeroInteractions(manager);
@@ -287,12 +287,12 @@ void main() {
     final before = tester.getRect(find.byType(AlgorithmNodeWidget).first);
     setTarget(target);
     await tester.pump();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(tester.getRect(find.byType(AlgorithmNodeWidget).first), before);
     final targetBefore = tester.getRect(find.byType(AlgorithmNodeWidget).last);
     setTarget(cvSlot(1, cvBuses: [33, 32]));
     await tester.pump();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(tester.getRect(find.byType(AlgorithmNodeWidget).last), targetBefore);
     expect(tester.takeException(), isNull);
   });
@@ -322,7 +322,7 @@ void main() {
       hasLength(2),
     );
     await tester.pump();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     final after = tester
         .widgetList<CustomPaint>(find.byType(CustomPaint))
         .map((w) => w.painter)
@@ -355,7 +355,7 @@ void main() {
       final header = tester.getRect(find.text('Algorithm').first);
       setTarget(target);
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       expect(tester.getRect(title), rect);
       expect(tester.getRect(find.text('Algorithm').first), header);
     },
@@ -372,11 +372,11 @@ void main() {
             .firstWhere((b) => b.standardInput),
       );
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       final before = tester.getRect(find.byType(AlertDialog));
       setTarget(cvSlot(1, cvBuses: [0, 0]));
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       expect(
         find.textContaining('mapping no longer available'),
         findsOneWidget,
@@ -411,9 +411,9 @@ void main() {
               .first,
         )
         .onPressed!();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     await tester.pump();
     verifyNever(
@@ -448,7 +448,7 @@ void main() {
     await tester.tap(find.byWidgetPredicate((w) => w is Draggable).first);
     await tester.pump();
     await tester.tap(find.byType(CvModulationButton).first);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(find.byType(MappingEditorBottomSheet), findsOneWidget);
     expect(
       tester
@@ -460,9 +460,9 @@ void main() {
       64,
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     verifyNever(
       () => disting.updateParameterValue(
         algorithmIndex: any(named: 'algorithmIndex'),
@@ -484,10 +484,10 @@ void main() {
     await tester.pump();
     final focus = FocusManager.instance.primaryFocus;
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(find.byType(AlertDialog), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(find.byType(AlertDialog), findsNothing);
     expect(FocusManager.instance.primaryFocus, focus);
     verifyZeroInteractions(manager);
@@ -629,7 +629,7 @@ void main() {
           ],
         );
         setTarget(updated);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         for (var i = 0; i < targets.length; i++) {
           expect(
             tester.getRect(find.byKey(targets[i].endpointKey!)),
@@ -644,7 +644,7 @@ void main() {
         );
         // Re-publication of the same snapshot must not move any virtual input.
         setTarget(updated);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         for (var i = 0; i < targets.length; i++) {
           expect(
             tester.getRect(find.byKey(targets[i].endpointKey!)),
@@ -685,7 +685,7 @@ void main() {
         state.algorithms.first.id: const Offset(2120, 2315),
         destination.id: const Offset(2530, 2400),
       });
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       final [raw, enumerated] = destination.cvModulations;
       final ordinary = state.connections.singleWhere(
         (c) => c.connectionType == ConnectionType.partialBusToInput,
@@ -807,7 +807,7 @@ void main() {
       Future<void> tapCanvasAt(Offset point) async {
         await tester.tapAt(point);
         await tester.pump(kDoubleTapTimeout);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
       }
 
       await tapCanvasAt(rawLabel + const Offset(10, 0));
@@ -827,7 +827,7 @@ void main() {
           findsOneWidget,
         );
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
       }
 
       final targetNode = find.byWidgetPredicate(
@@ -836,9 +836,9 @@ void main() {
       await tester.tap(
         find.descendant(of: targetNode, matching: find.byTooltip('More')),
       );
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       await tester.tap(find.text('Unwired cutoff'));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       final sheet = tester.widget<MappingEditorBottomSheet>(
         find.byType(MappingEditorBottomSheet),
       );
@@ -846,7 +846,7 @@ void main() {
       expect(sheet.parameterNumber, raw.parameterNumber);
       expect(sheet.data.cvInput, raw.bus);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
       when(
         () => disting.updateParameterValue(
@@ -972,19 +972,19 @@ void main() {
     );
     final input = find.byKey(const ValueKey('cv-virtual-input-0'));
     await tester.drag(input, const Offset(40, 30));
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     await tester.longPress(input);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(drags, 0);
     expect(deletes, 0);
     await tester.tap(input);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(find.byType(AlertDialog), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(deletes, 0);
     for (final key in [LogicalKeyboardKey.space, LogicalKeyboardKey.enter]) {
       final focus = Focus.of(
@@ -995,10 +995,10 @@ void main() {
       focus.requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(key);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       expect(find.byType(AlertDialog), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
     }
     expect(find.text('Delete Algorithm'), findsNothing);
     verifyZeroInteractions(manager);
@@ -1094,7 +1094,7 @@ void main() {
           .widgetList<CvModulationButton>(find.byType(CvModulationButton))
           .firstWhere((b) => b.endpointKey != null);
       pressInspect(tester, button);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       const relationship =
           'Slot 2: Step Sequencer - Step output → Slot 4: Midi CC Generator - Channel 1: CC';
       expect(find.text(relationship), findsOneWidget);
@@ -1261,12 +1261,12 @@ void main() {
         isEmpty,
       );
       await tester.tapAt(outputs.first + const Offset(0, 43));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(MappingEditorBottomSheet), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('cv-cell-3-32')));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       final sheet = tester.widget<MappingEditorBottomSheet>(
         find.byType(MappingEditorBottomSheet),
       );
@@ -1328,14 +1328,14 @@ void main() {
           3500 + zoom * 50,
           3400 + zoom * 40,
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         for (final scroll in tester.stateList<ScrollableState>(
           find.byType(Scrollable),
         )) {
           final p = scroll.position;
           p.jumpTo((p.pixels + 50).clamp(p.minScrollExtent, p.maxScrollExtent));
         }
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         final paint = tester
             .widgetList<CustomPaint>(find.byType(CustomPaint))
             .singleWhere((w) => w.painter is CvModulationCurve);
@@ -1499,11 +1499,11 @@ void main() {
             : buttons.firstWhere((b) => b.mappings.isNotEmpty);
         expect(button.onEdit, isNotNull);
         pressInspect(tester, button);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         if (viewName == 'table') {
           expect(find.byType(MappingEditorBottomSheet), findsNothing);
           await tester.tap(find.text('Main: CC 2'));
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
         final sheet = tester.widget<MappingEditorBottomSheet>(
           find.byType(MappingEditorBottomSheet),
@@ -1551,11 +1551,11 @@ void main() {
               ),
             )
             .onChanged(33);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         verify(() => disting.saveMapping(3, 1, any())).called(1);
         verifyNever(() => disting.saveMappingImmediately(any(), any(), any()));
         await tester.tap(find.byTooltip('Close'));
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         final updated = (cubit.state as RoutingEditorStateLoaded).algorithms
             .singleWhere((a) => a.index == 3)
             .cvModulations;
@@ -1596,7 +1596,7 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       final a = color.computeLuminance(),
           b = theme.colorScheme.surface.computeLuminance();
       final contrast = ((a > b ? a : b) + 0.05) / ((a > b ? b : a) + 0.05);

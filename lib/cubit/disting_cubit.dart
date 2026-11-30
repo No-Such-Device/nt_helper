@@ -213,10 +213,12 @@ class DistingCubit extends _DistingCubitBase
     MidiCommand Function()? midiCommandFactory,
     bool? isWindowsOverride,
     bool? isLinuxOverride,
+    Future<void> Function(Duration)? pacingDelay,
   }) : _prefs = SharedPreferences.getInstance(),
        _midiCommandFactory = midiCommandFactory ?? createNativeMidiCommand,
        _isWindows = isWindowsOverride ?? Platform.isWindows,
        _isLinux = isLinuxOverride ?? Platform.isLinux,
+       _pacingDelay = pacingDelay ?? Future<void>.delayed,
        super(const DistingState.initial()) {
     _metadataDao =
         database.metadataDao; // Initialize DAO using public database field
@@ -234,6 +236,7 @@ class DistingCubit extends _DistingCubitBase
   final MidiCommand Function() _midiCommandFactory;
   final bool _isWindows;
   final bool _isLinux;
+  final Future<void> Function(Duration) _pacingDelay;
   late MidiCommand _midiCommand;
 
   // MIDI setup change subscription for auto-detecting device connections

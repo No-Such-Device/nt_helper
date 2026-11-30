@@ -10,6 +10,8 @@ class BusSelectionField extends StatelessWidget {
   final String label;
   final BusSelectionModel model;
   final bool enabled;
+  final bool compact;
+  final bool showDisconnectButton;
   final ValueChanged<int> onChanged;
 
   const BusSelectionField({
@@ -17,6 +19,8 @@ class BusSelectionField extends StatelessWidget {
     required this.label,
     required this.model,
     this.enabled = true,
+    this.compact = false,
+    this.showDisconnectButton = true,
     required this.onChanged,
   });
 
@@ -48,51 +52,68 @@ class BusSelectionField extends StatelessWidget {
       fillColor = theme.colorScheme.surfaceContainerHighest;
     }
 
-    final showDisconnect = model.allowNone && model.currentValue > 0 && enabled;
+    final showDisconnect =
+        showDisconnectButton &&
+        model.allowNone &&
+        model.currentValue > 0 &&
+        enabled;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(
-          label: '$label: $currentLabel',
-          button: true,
-          enabled: enabled && model.hasSelectableValue,
-          child: ExcludeSemantics(
-            child: Opacity(
-              opacity: enabled ? 1 : 0.5,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: enabled && model.hasSelectableValue
-                      ? () => _openPicker(context)
-                      : null,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: fillColor,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: borderColor, width: 1.5),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.route_rounded,
-                          size: 16,
-                          color: theme.colorScheme.onSurface,
+        Flexible(
+          fit: FlexFit.loose,
+          child: Semantics(
+            label: '$label: $currentLabel',
+            button: true,
+            enabled: enabled && model.hasSelectableValue,
+            child: ExcludeSemantics(
+              child: Opacity(
+                opacity: enabled ? 1 : 0.5,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: enabled && model.hasSelectableValue
+                        ? () => _openPicker(context)
+                        : null,
+                    borderRadius: BorderRadius.circular(compact ? 5 : 6),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 6 : 10,
+                        vertical: compact ? 3 : 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: fillColor,
+                        borderRadius: BorderRadius.circular(compact ? 5 : 6),
+                        border: Border.all(
+                          color: borderColor,
+                          width: compact ? 1.25 : 1.5,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          currentLabel,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.route_rounded,
+                            size: compact ? 13 : 16,
+                            color: theme.colorScheme.onSurface,
                           ),
-                        ),
-                      ],
+                          SizedBox(width: compact ? 4 : 6),
+                          Flexible(
+                            fit: FlexFit.loose,
+                            child: Text(
+                              currentLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  (compact
+                                          ? theme.textTheme.labelSmall
+                                          : theme.textTheme.labelLarge)
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -101,17 +122,20 @@ class BusSelectionField extends StatelessWidget {
           ),
         ),
         if (showDisconnect) ...[
-          const SizedBox(width: 4),
+          SizedBox(width: compact ? 2 : 4),
           Semantics(
             label: 'Disconnect $label',
             button: true,
             child: IconButton(
               visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              constraints: BoxConstraints(
+                minWidth: compact ? 24 : 32,
+                minHeight: compact ? 24 : 32,
+              ),
               padding: EdgeInsets.zero,
               tooltip: 'Disconnect $label',
               onPressed: () => _select(context, 0),
-              icon: const Icon(Icons.close_rounded, size: 16),
+              icon: Icon(Icons.close_rounded, size: compact ? 14 : 16),
             ),
           ),
         ],

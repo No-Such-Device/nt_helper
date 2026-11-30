@@ -26,6 +26,18 @@ local function non_io(parameter)
   return parameter
 end
 
+local function io_bus(parameter)
+  if parameter == nil then return nil end
+  if parameter.is_input or parameter.is_output then return parameter end
+  return nil
+end
+
+local function io_output_mode(parameter)
+  if parameter == nil then return nil end
+  if parameter.is_output_mode then return parameter end
+  return nil
+end
+
 local function is_space_byte(b)
   return b == 32 or b == 9 or b == 10 or b == 13
 end
@@ -93,6 +105,7 @@ local function classify_page_role(param_name)
     return nil, nil
   end
   local tail = string.lower(trim(string.sub(param_name, last_colon + 1)))
+  if tail == "input" then return "input", nil end
   if tail == "gain" then return "gain", nil end
   if tail == "mute" then return "mute", nil end
   if tail == "solo" then return "solo", nil end
@@ -128,6 +141,7 @@ local function classify_pageless_canonical_role(param_name)
   end
   local rest = string.sub(param_name, first_colon + 1)
   local lowered = string.lower(trim(rest))
+  if lowered == "input" then return channel, "input", nil end
   if lowered == "gain" then return channel, "gain", nil end
   if lowered == "mute" then return channel, "mute", nil end
   if lowered == "solo" then return channel, "solo", nil end
@@ -154,7 +168,7 @@ local function new_role_bucket()
 end
 
 local function record_role(bucket, role, send_num, param)
-  local is_bindable = non_io(param) ~= nil
+  local is_bindable = role == "input" and (io_bus(param) ~= nil) or (non_io(param) ~= nil)
   if role == "send_gain" then
     if bucket.ambiguous.sends[send_num] then return end
     if bucket.roles.sends[send_num] ~= nil then
@@ -326,11 +340,12 @@ for send = 1, 6 do
   end
 end
 
--- Infer Aux setup sends from their behavioral parameter. Do not inspect or
--- expose the send destination, which belongs to routing.
+-- Discover configured sends from their routing or behavioral parameters.
 local sends = {}
 for send = 1, 6 do
-  if non_io(nt.parameter(send .. ":Pre/post")) ~= nil then
+  if io_bus(nt.parameter(send .. ":Destination")) ~= nil or
+      non_io(nt.parameter(send .. ":Pre/post")) ~= nil or
+      io_output_mode(nt.parameter(send .. ":Output mode")) ~= nil then
     table.insert(sends, send)
   end
 end
@@ -348,6 +363,7 @@ local function mixer_strip_channels()
   local items = {}
   for _, channel in ipairs(channels) do
     local roles = channel_roles[channel]
+    local input = roles.input
     local gain = roles.gain
     local mute = roles.mute
     local solo = roles.solo
@@ -366,6 +382,7 @@ local function mixer_strip_channels()
       code = string.format("CH %02d", channel),
       name = channel_display_name(channel),
       name_parameter = name_param ~= nil and name_param.number or nil,
+      input_parameter = input ~= nil and input.number or nil,
       gain_parameter = gain ~= nil and gain.number or nil,
       mute_parameter = mute ~= nil and mute.number or nil,
       solo_parameter = solo ~= nil and solo.number or nil,
@@ -374,6 +391,11 @@ local function mixer_strip_channels()
   end
   return items
 end
+
+local output_gain = non_io(nt.parameter("Output gain"))
+local main_output = io_bus(nt.parameter("Output"))
+local main_dup_output = io_bus(nt.parameter("Duplicate output"))
+local main_output_mode = io_output_mode(nt.parameter("Output mode"))
 
 local function mixer_semantics()
   local descriptions = {}
@@ -398,6 +420,9 @@ local function mixer_semantics()
         (#parts > 0 and (" " .. table.concat(parts, ", ")) or "")
     )
   end
+  if output_gain ~= nil then
+    table.insert(descriptions, "main gain " .. display_value(output_gain))
+  end
   return "Configured mono mixer controls: " ..
     table.concat(descriptions, "; ") ..
     ". Controls represent configured gains and are not live signal meters."
@@ -409,52 +434,50 @@ if #channels > 0 then
     variant = "mono",
     semantics_label = mixer_semantics(),
     send_labels = strip_send_labels,
-    channels = mixer_strip_channels()
+    channels = mixer_strip_channels(),
+    main_gain_parameter = output_gain ~= nil and output_gain.number or nil,
+    main_output_parameter = main_output ~= nil and main_output.number or nil,
+    main_secondary_output_parameter =
+      main_dup_output ~= nil and main_dup_output.number or nil,
+    main_output_mode_parameter =
+      main_output_mode ~= nil and main_output_mode.number or nil
   })
-end
-
-local output_gain = non_io(nt.parameter("Output gain"))
-local main_children = {}
-if output_gain ~= nil then
-  table.insert(main_children, ui.slider {
-    label = "Output gain",
-    parameter = output_gain.number
-  })
-end
-
-if #main_children > 0 then
-  local main_subtitle =
-    #channels .. " channels · " .. #sends .. " aux sends"
-  if output_gain ~= nil then
-    main_subtitle = main_subtitle .. " · " .. display_value(output_gain)
-  end
+elseif output_gain ~= nil then
   table.insert(root_children, ui.section {
     title = "Main mix",
-    subtitle = main_subtitle,
-    children = main_children
+    subtitle = "0 channels · " .. #sends .. " sends · " .. display_value(output_gain),
+    children = {
+      ui.slider {
+        label = "Output gain",
+        parameter = output_gain.number
+      }
+    }
   })
 end
 
-local send_children = {}
+local send_configs = {}
 for _, send in ipairs(sends) do
+  local dest = io_bus(nt.parameter(send .. ":Destination"))
+  local output_mode = io_output_mode(nt.parameter(send .. ":Output mode"))
   local pre_post = non_io(nt.parameter(send .. ":Pre/post"))
-  if pre_post ~= nil then
-    table.insert(send_children, ui.choice {
-      label = "Send " .. send .. " timing",
-      parameter = pre_post.number
+  if dest ~= nil or pre_post ~= nil or output_mode ~= nil then
+    table.insert(send_configs, {
+      number = send,
+      label = "Send " .. send,
+      destination_parameter = dest ~= nil and dest.number or nil,
+      output_mode_parameter = output_mode ~= nil and output_mode.number or nil,
+      position_parameter = pre_post ~= nil and pre_post.number or nil
     })
   end
 end
-if #send_children == 0 then
-  table.insert(send_children, ui.text {
-    text = "No aux sends are configured for this slot.",
-    style = "caption"
-  })
-end
 table.insert(root_children, ui.section {
-  title = "Aux sends",
-  subtitle = #sends == 0 and "None configured" or #sends .. " configured",
-  children = send_children
+  title = "Sends",
+  subtitle = #send_configs == 0 and "None configured" or #send_configs .. " configured",
+  children = {
+    ui.mixer_sends {
+      sends = send_configs
+    }
+  }
 })
 
 for _, channel in ipairs(channels) do

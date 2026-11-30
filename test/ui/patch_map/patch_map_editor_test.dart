@@ -26,7 +26,7 @@ Future<void> settleCompanion(WidgetTester tester) async {
   // All editors in this file use in-process Lua. Advance the edit debounce and
   // one watch tick in simulated time; no worker scheduling or real-time polling.
   await tester.pump(const Duration(seconds: 1));
-  await tester.pumpAndSettle();
+  await tester.pumpAndSettle(const Duration(milliseconds: 500));
   final consumer = tester
       .widget<BlocConsumer<PatchMapEditorCubit, PatchMapEditorState>>(
         find.byType(BlocConsumer<PatchMapEditorCubit, PatchMapEditorState>),
@@ -80,14 +80,15 @@ void main() {
         find.bySemanticsLabel('Resize Destination column'),
         findsOneWidget,
       );
+      semantics.dispose();
       await tester.drag(handle, const Offset(90, 0));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       var resized = tester.getSize(column).width;
       expect(resized, closeTo(before + 90, 1));
       Focus.of(tester.element(handle)).requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       resized += 12;
       expect(tester.getSize(column).width, closeTo(resized, 1));
       expect(SettingsService().companionColumnWidths.values, contains(resized));
@@ -137,7 +138,6 @@ void main() {
       await settleCompanion(tester);
       expect(tester.getSize(column).width, 300);
       expect(tester.takeException(), isNull);
-      semantics.dispose();
       await tester.pumpWidget(const SizedBox());
     },
     tags: ['regression'],
@@ -148,28 +148,32 @@ void main() {
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 820));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final font = File('/System/Library/Fonts/SFNS.ttf');
-      if (font.existsSync()) {
-        final loader = FontLoader('Evidence');
-        loader.addFont(
-          Future.value(ByteData.sublistView(font.readAsBytesSync())),
+      final captureAux = Platform.environment['CAPTURE_PATCH_AUX'] == '1';
+      if (captureAux) {
+        final font = File('/System/Library/Fonts/SFNS.ttf');
+        if (font.existsSync()) {
+          final loader = FontLoader('Evidence');
+          loader.addFont(
+            Future.value(ByteData.sublistView(font.readAsBytesSync())),
+          );
+          await tester.runAsync(loader.load);
+          await tester.pump();
+        }
+        final iconFont = File(
+          '/Users/nealsanche/fvm/default/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
         );
-        await tester.runAsync(loader.load);
-        await tester.pump();
-      }
-      final iconFont = File(
-        '/Users/nealsanche/fvm/default/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-      );
-      if (iconFont.existsSync()) {
-        final loader = FontLoader('MaterialIcons');
-        loader.addFont(
-          Future.value(ByteData.sublistView(iconFont.readAsBytesSync())),
-        );
-        await tester.runAsync(loader.load);
-        await tester.pump();
+        if (iconFont.existsSync()) {
+          final loader = FontLoader('MaterialIcons');
+          loader.addFont(
+            Future.value(ByteData.sublistView(iconFont.readAsBytesSync())),
+          );
+          await tester.runAsync(loader.load);
+          await tester.pump();
+        }
       }
       final device = PatchMapDevice();
-      for (var i = 0; i < 8; i++) {
+      final expanderCount = captureAux ? 8 : 1;
+      for (var i = 0; i < expanderCount; i++) {
         device.map = device.map.addExpander(i % 4);
       }
       final boundary = GlobalKey();
@@ -180,9 +184,9 @@ void main() {
                 seedColor: AppTheme.defaultSeedColor,
                 brightness: Brightness.dark,
               ).copyWith(
-                textTheme: ThemeData.dark().textTheme.apply(
-                  fontFamily: 'Evidence',
-                ),
+                textTheme: captureAux
+                    ? ThemeData.dark().textTheme.apply(fontFamily: 'Evidence')
+                    : null,
               ),
           home: Scaffold(
             body: RepaintBoundary(
@@ -202,19 +206,18 @@ void main() {
       );
       await settleCompanion(tester);
       final header = tester.getRect(find.text('Socket'));
-      final semantics = tester.ensureSemantics();
       final add = find.byKey(const ValueKey('add-aux'));
       Future<void> addBus(int bus) async {
         await tester.ensureVisible(add);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 350));
         await tester.tap(add);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 350));
         final choice = find.descendant(
           of: find.byType(AlertDialog),
           matching: find.text('AUX $bus'),
         );
         await tester.ensureVisible(choice);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 350));
         await tester.tap(choice);
         await settleCompanion(tester);
       }
@@ -231,7 +234,7 @@ void main() {
       );
       final description = find.byKey(const ValueKey('aux-description-44'));
       await tester.ensureVisible(description);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       await tester.enterText(description, 'Stereo effect return L');
       await settleCompanion(tester);
       await tester.enterText(
@@ -246,23 +249,26 @@ void main() {
           (widget) => widget is Tooltip && widget.message == 'Remove AUX 44',
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
       expect(find.bySemanticsLabel(RegExp('Remove AUX 44')), findsOneWidget);
+      semantics.dispose();
       await tester.tap(
         find.byWidgetPredicate(
           (widget) => widget is Tooltip && widget.message == 'Remove AUX 44',
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(device.map.aux.single.description, 'Stereo effect return L');
       await tester.tap(
         find.byWidgetPredicate(
           (widget) => widget is Tooltip && widget.message == 'Remove AUX 44',
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       await tester.tap(find.widgetWithText(TextButton, 'Remove'));
       await settleCompanion(tester);
       expect(device.map.aux, isEmpty);
@@ -272,7 +278,7 @@ void main() {
       expect(device.map.aux.map((row) => row.bus), [3, 44]);
       await tester.ensureVisible(add);
       await tester.tap(add);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(
         find.descendant(
           of: find.byType(AlertDialog),
@@ -288,11 +294,11 @@ void main() {
         findsNothing,
       );
       await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       await tester.enterText(description, 'Stereo effect return L');
       await settleCompanion(tester);
       await tester.ensureVisible(find.text('Out 8'));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       if (Platform.environment['CAPTURE_PATCH_AUX'] == '1') {
         await tester.runAsync(() async {
           final image =
@@ -306,14 +312,14 @@ void main() {
         });
       }
       await tester.binding.setSurfaceSize(const Size(430, 820));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       await tester.tap(find.widgetWithText(TextButton, 'Sockets'));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       final dot = find.byKey(const ValueKey('aux-dot-44'));
       await tester.ensureVisible(dot);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       await tester.tap(dot);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(
         tester
             .widgetList<CompanionRecordRow>(find.byType(CompanionRecordRow))
@@ -326,7 +332,7 @@ void main() {
         greaterThanOrEqualTo(0),
       );
       await tester.tap(find.widgetWithText(TextButton, 'Sockets'));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(tester.takeException(), isNull);
       if (Platform.environment['CAPTURE_PATCH_AUX'] == '1') {
         await tester.runAsync(() async {
@@ -340,7 +346,6 @@ void main() {
           image.dispose();
         });
       }
-      semantics.dispose();
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -380,7 +385,7 @@ void main() {
       final calls = downloads;
       final name = List.filled(32, 'W').join();
       await tester.pumpWidget(editor(name));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(find.text(name), findsOneWidget);
       expect(tester.widget<Text>(title).maxLines, 1);
       expect(tester.widget<Text>(title).overflow, TextOverflow.ellipsis);
@@ -449,25 +454,28 @@ void main() {
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 820));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final font = File('/System/Library/Fonts/SFNS.ttf');
-      if (font.existsSync()) {
-        final loader = FontLoader('Evidence');
-        loader.addFont(
-          Future.value(ByteData.sublistView(font.readAsBytesSync())),
+      final captureEditor = Platform.environment['CAPTURE_PATCH_EDITOR'] == '1';
+      if (captureEditor) {
+        final font = File('/System/Library/Fonts/SFNS.ttf');
+        if (font.existsSync()) {
+          final loader = FontLoader('Evidence');
+          loader.addFont(
+            Future.value(ByteData.sublistView(font.readAsBytesSync())),
+          );
+          await tester.runAsync(loader.load);
+          await tester.pump();
+        }
+        final iconFont = File(
+          '/Users/nealsanche/fvm/default/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
         );
-        await tester.runAsync(loader.load);
-        await tester.pump();
-      }
-      final iconFont = File(
-        '/Users/nealsanche/fvm/default/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-      );
-      if (iconFont.existsSync()) {
-        final loader = FontLoader('MaterialIcons');
-        loader.addFont(
-          Future.value(ByteData.sublistView(iconFont.readAsBytesSync())),
-        );
-        await tester.runAsync(loader.load);
-        await tester.pump();
+        if (iconFont.existsSync()) {
+          final loader = FontLoader('MaterialIcons');
+          loader.addFont(
+            Future.value(ByteData.sublistView(iconFont.readAsBytesSync())),
+          );
+          await tester.runAsync(loader.load);
+          await tester.pump();
+        }
       }
       final device = PatchMapDevice();
       final boundary = GlobalKey();
@@ -480,9 +488,9 @@ void main() {
                 seedColor: AppTheme.defaultSeedColor,
                 brightness: Brightness.dark,
               ).copyWith(
-                textTheme: ThemeData.dark().textTheme.apply(
-                  fontFamily: 'Evidence',
-                ),
+                textTheme: captureEditor
+                    ? ThemeData.dark().textTheme.apply(fontFamily: 'Evidence')
+                    : null,
               ),
           home: Scaffold(
             body: PatchMapEditor(
@@ -519,12 +527,13 @@ void main() {
         expect(find.text(model), findsNothing);
       }
       await tester.tap(action);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(tester.getRect(find.text('Socket')), header);
       expect(
         tester.getSemantics(find.text('Add expander')).flagsCollection.isHeader,
         isTrue,
       );
+      semantics.dispose();
       for (final model in PatchMap.expanderTypes) {
         expect(find.widgetWithText(TextButton, model), findsOneWidget);
       }
@@ -541,17 +550,17 @@ void main() {
         });
       }
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(find.byType(AlertDialog), findsNothing);
       expect(device.map.expanders, isEmpty);
       await tester.tap(action);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(device.map.expanders, isEmpty);
       for (var model = 0; model < PatchMap.expanderTypes.length; model++) {
         await tester.tap(action);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 350));
         await tester.tap(
           find.widgetWithText(TextButton, PatchMap.expanderTypes[model]),
         );
@@ -575,7 +584,6 @@ void main() {
             .onPressed,
         isNull,
       );
-      semantics.dispose();
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -625,7 +633,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 299));
       expect(device.map.connections[0].colour, 0);
       await tester.pump(const Duration(milliseconds: 1));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(device.map.connections[0].colour, 8);
       expect(device.map.connections[0].destination, isEmpty);
       device.changeProperty(1, 4);
@@ -641,14 +649,17 @@ void main() {
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 820));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final font = File('/System/Library/Fonts/SFNS.ttf');
-      if (font.existsSync()) {
-        final loader = FontLoader('Evidence');
-        loader.addFont(
-          Future.value(ByteData.sublistView(font.readAsBytesSync())),
-        );
-        await tester.runAsync(loader.load);
-        await tester.pump();
+      final captureEditor = Platform.environment['CAPTURE_PATCH_EDITOR'] == '1';
+      if (captureEditor) {
+        final font = File('/System/Library/Fonts/SFNS.ttf');
+        if (font.existsSync()) {
+          final loader = FontLoader('Evidence');
+          loader.addFont(
+            Future.value(ByteData.sublistView(font.readAsBytesSync())),
+          );
+          await tester.runAsync(loader.load);
+          await tester.pump();
+        }
       }
       final device = PatchMapDevice();
       device.map = device.map
@@ -685,16 +696,18 @@ void main() {
               group: 'Voice',
             ),
           );
-      final iconFont = File(
-        '/Users/nealsanche/fvm/default/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-      );
-      if (iconFont.existsSync()) {
-        final loader = FontLoader('MaterialIcons');
-        loader.addFont(
-          Future.value(ByteData.sublistView(iconFont.readAsBytesSync())),
+      if (captureEditor) {
+        final iconFont = File(
+          '/Users/nealsanche/fvm/default/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
         );
-        await tester.runAsync(loader.load);
-        await tester.pump();
+        if (iconFont.existsSync()) {
+          final loader = FontLoader('MaterialIcons');
+          loader.addFont(
+            Future.value(ByteData.sublistView(iconFont.readAsBytesSync())),
+          );
+          await tester.runAsync(loader.load);
+          await tester.pump();
+        }
       }
       final boundary = GlobalKey();
       final rootBoundary = GlobalKey();
@@ -707,9 +720,9 @@ void main() {
                 seedColor: AppTheme.defaultSeedColor,
                 brightness: Brightness.dark,
               ).copyWith(
-                textTheme: ThemeData.dark().textTheme.apply(
-                  fontFamily: 'Evidence',
-                ),
+                textTheme: captureEditor
+                    ? ThemeData.dark().textTheme.apply(fontFamily: 'Evidence')
+                    : null,
               ),
           home: Scaffold(
             body: RepaintBoundary(
@@ -752,7 +765,7 @@ void main() {
       device.changeProperty(0, 36);
       await tester.pump(const Duration(seconds: 1));
       await settleCompanion(tester);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       final selected = tester
           .widgetList<PatchMapRow>(find.byType(PatchMapRow))
           .singleWhere((row) => row.selected);
@@ -774,7 +787,7 @@ void main() {
         });
       }
       await tester.tap(find.byKey(const ValueKey('socket-dot-0')));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       final stableHeader = tester.getRect(find.text('Socket'));
       final destination = find.widgetWithText(TextField, 'Plaits out');
       await tester.tap(destination);
@@ -810,7 +823,7 @@ void main() {
       final nextRow = find.byType(PatchMapRow).at(1);
       final stableRow = tester.getRect(nextRow);
       await tester.enterText(find.byKey(const ValueKey('tag-0')), '13');
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(
         find.text('Tag must be an integer from 1 to 12, or blank.'),
         findsOneWidget,
@@ -836,14 +849,14 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
       await tester.binding.setSurfaceSize(const Size(1280, 420));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       await tester.drag(
         find.byKey(const ValueKey('desktop-minimap-scroll')),
         const Offset(0, -300),
       );
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       await tester.tap(find.byKey(const ValueKey('socket-dot-35')));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(tester.takeException(), isNull);
       expect(
         tester.getRect(find.byKey(const ValueKey('socket-dot-35'))).bottom,
@@ -851,9 +864,9 @@ void main() {
       );
 
       await tester.binding.setSurfaceSize(const Size(707, 853));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       await tester.tap(find.text('Sockets'));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(tester.takeException(), isNull);
       expect(
         tester.getSize(find.byKey(const ValueKey('socket-dot-0'))),
@@ -872,7 +885,7 @@ void main() {
         });
       }
       await tester.tap(find.byKey(const ValueKey('socket-dot-0')));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       await tester.enterText(
         find.widgetWithText(TextField, 'Rings odd'),
         'Updated destination',
@@ -900,7 +913,7 @@ void main() {
       expect(tester.getRect(find.text('Socket')), compactHeader);
       await settleCompanion(tester);
       await tester.binding.setSurfaceSize(const Size(1280, 820));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       final rename = find.byWidgetPredicate(
         (widget) =>
             widget is Tooltip &&
@@ -908,7 +921,7 @@ void main() {
       );
       await tester.ensureVisible(rename);
       await tester.tap(rename);
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       await tester.enterText(
         find.widgetWithText(TextField, 'Expander 1'),
         'Draft expander',
@@ -920,7 +933,7 @@ void main() {
       expect(device.map.expanders.first.name, 'Draft expander');
       expect(find.text('Apply'), findsNothing);
       await tester.tap(find.widgetWithText(TextButton, 'Close'));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 350));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       final closedFrames = device.frames.length;

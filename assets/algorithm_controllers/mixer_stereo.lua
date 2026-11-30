@@ -26,6 +26,18 @@ local function non_io(parameter)
   return parameter
 end
 
+local function io_bus(parameter)
+  if parameter == nil then return nil end
+  if parameter.is_input or parameter.is_output then return parameter end
+  return nil
+end
+
+local function io_output_mode(parameter)
+  if parameter == nil then return nil end
+  if parameter.is_output_mode then return parameter end
+  return nil
+end
+
 local function is_writable_pan(parameter)
   local p = non_io(parameter)
   if p == nil then return false end
@@ -103,6 +115,12 @@ local function classify_page_role(param_name)
     return nil, nil
   end
   local tail = string.lower(trim(string.sub(param_name, last_colon + 1)))
+  if tail == "input left/mono" or tail == "left input" or tail == "input left" or tail == "input" then
+    return "input_left", nil
+  end
+  if tail == "input right" or tail == "right input" then
+    return "input_right", nil
+  end
   if tail == "gain" then return "gain", nil end
   if tail == "pan" then return "pan", nil end
   if tail == "mute" then return "mute", nil end
@@ -139,6 +157,12 @@ local function classify_pageless_canonical_role(param_name)
   end
   local rest = string.sub(param_name, first_colon + 1)
   local lowered = string.lower(trim(rest))
+  if lowered == "input left/mono" or lowered == "left input" or lowered == "input left" or lowered == "input" then
+    return channel, "input_left", nil
+  end
+  if lowered == "input right" or lowered == "right input" then
+    return channel, "input_right", nil
+  end
   if lowered == "gain" then return channel, "gain", nil end
   if lowered == "pan" then return channel, "pan", nil end
   if lowered == "mute" then return channel, "mute", nil end
@@ -166,7 +190,8 @@ local function new_role_bucket()
 end
 
 local function record_role(bucket, role, send_num, param)
-  local is_bindable = non_io(param) ~= nil
+  local is_bindable = (role == "input_left" or role == "input_right") and
+    (io_bus(param) ~= nil) or (non_io(param) ~= nil)
   if role == "send_gain" then
     if bucket.ambiguous.sends[send_num] then return end
     if bucket.roles.sends[send_num] ~= nil then
@@ -340,9 +365,10 @@ end
 
 local sends = {}
 for send = 1, 6 do
-  if nt.parameter(send .. ":Destination") ~= nil or
+  if io_bus(nt.parameter(send .. ":Destination")) ~= nil or
       non_io(nt.parameter(send .. ":Pre/post")) ~= nil or
-      non_io(nt.parameter(send .. ":Width")) ~= nil then
+      non_io(nt.parameter(send .. ":Width")) ~= nil or
+      io_output_mode(nt.parameter(send .. ":Output mode")) ~= nil then
     table.insert(sends, send)
   end
 end
@@ -360,6 +386,8 @@ local function mixer_strip_channels()
   local items = {}
   for _, channel in ipairs(channels) do
     local roles = channel_roles[channel]
+    local input_left = roles.input_left
+    local input_right = roles.input_right
     local gain = roles.gain
     local pan = roles.pan
     local mute = roles.mute
@@ -379,6 +407,8 @@ local function mixer_strip_channels()
       code = string.format("CH %02d", channel),
       name = channel_display_name(channel),
       name_parameter = name_param ~= nil and name_param.number or nil,
+      input_parameter = input_left ~= nil and input_left.number or nil,
+      right_input_parameter = input_right ~= nil and input_right.number or nil,
       gain_parameter = gain ~= nil and gain.number or nil,
       pan_parameter = is_writable_pan(pan) and pan.number or nil,
       mute_parameter = mute ~= nil and mute.number or nil,
@@ -388,6 +418,11 @@ local function mixer_strip_channels()
   end
   return items
 end
+
+local output_gain = non_io(nt.parameter("Output gain"))
+local main_left_output = io_bus(nt.parameter("Left output"))
+local main_right_output = io_bus(nt.parameter("Right output"))
+local main_output_mode = io_output_mode(nt.parameter("Output mode"))
 
 local function mixer_semantics()
   local descriptions = {}
@@ -416,6 +451,9 @@ local function mixer_semantics()
         (#parts > 0 and (" " .. table.concat(parts, ", ")) or "")
     )
   end
+  if output_gain ~= nil then
+    table.insert(descriptions, "main gain " .. display_value(output_gain))
+  end
   return "Configured stereo mixer controls: " ..
     table.concat(descriptions, "; ") ..
     ". Controls represent configured gains and pan positions and are not live signal meters."
@@ -427,15 +465,19 @@ if #channels > 0 then
     variant = "stereo",
     semantics_label = mixer_semantics(),
     send_labels = strip_send_labels,
-    channels = mixer_strip_channels()
+    channels = mixer_strip_channels(),
+    main_gain_parameter = output_gain ~= nil and output_gain.number or nil,
+    main_output_parameter =
+      main_left_output ~= nil and main_left_output.number or nil,
+    main_secondary_output_parameter =
+      main_right_output ~= nil and main_right_output.number or nil,
+    main_output_mode_parameter =
+      main_output_mode ~= nil and main_output_mode.number or nil
   })
-end
-
-local output_gain = non_io(nt.parameter("Output gain"))
-if output_gain ~= nil then
+elseif output_gain ~= nil then
   table.insert(root_children, ui.section {
     title = "Main mix",
-    subtitle = #channels .. " channels · " .. #sends .. " aux sends · " ..
+    subtitle = "0 channels · " .. #sends .. " sends · " ..
       display_value(output_gain),
     children = {
       ui.slider {
@@ -446,32 +488,32 @@ if output_gain ~= nil then
   })
 end
 
-if #sends > 0 then
-  local send_children = {}
-  for _, send in ipairs(sends) do
-    local pre_post = non_io(nt.parameter(send .. ":Pre/post"))
-    local width = non_io(nt.parameter(send .. ":Width"))
-    if pre_post ~= nil then
-      table.insert(send_children, ui.choice {
-        label = "Send " .. send .. " timing",
-        parameter = pre_post.number
-      })
-    end
-    if width ~= nil then
-      table.insert(send_children, ui.choice {
-        label = "Send " .. send .. " width",
-        parameter = width.number
-      })
-    end
-  end
-  if #send_children > 0 then
-    table.insert(root_children, ui.section {
-      title = "Aux sends",
-      subtitle = #sends .. " configured",
-      children = send_children
+local send_configs = {}
+for _, send in ipairs(sends) do
+  local dest = io_bus(nt.parameter(send .. ":Destination"))
+  local output_mode = io_output_mode(nt.parameter(send .. ":Output mode"))
+  local pre_post = non_io(nt.parameter(send .. ":Pre/post"))
+  local width = non_io(nt.parameter(send .. ":Width"))
+  if dest ~= nil or pre_post ~= nil or width ~= nil or output_mode ~= nil then
+    table.insert(send_configs, {
+      number = send,
+      label = "Send " .. send,
+      destination_parameter = dest ~= nil and dest.number or nil,
+      output_mode_parameter = output_mode ~= nil and output_mode.number or nil,
+      position_parameter = pre_post ~= nil and pre_post.number or nil,
+      width_parameter = width ~= nil and width.number or nil
     })
   end
 end
+table.insert(root_children, ui.section {
+  title = "Sends",
+  subtitle = #send_configs == 0 and "None configured" or #send_configs .. " configured",
+  children = {
+    ui.mixer_sends {
+      sends = send_configs
+    }
+  }
+})
 
 for _, channel in ipairs(channels) do
   local roles = channel_roles[channel]

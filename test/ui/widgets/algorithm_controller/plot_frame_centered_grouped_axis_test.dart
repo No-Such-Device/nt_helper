@@ -1052,6 +1052,7 @@ return {
         );
         final polyline = canvas.shapes
             .whereType<AlgorithmControllerPolyline>()
+            .where((shape) => shape.stroke == 'plot_trace')
             .single;
         expect(polyline.points, hasLength(64));
         expect(polyline.points.first.x, closeTo(_kPlotXMin, 1e-9));

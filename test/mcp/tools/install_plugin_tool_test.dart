@@ -23,7 +23,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../test_helpers/mock_midi_command.dart';
 
 class _ObservedDistingCubit extends DistingCubit {
-  _ObservedDistingCubit(super.database) : super(midiCommand: MockMidiCommand());
+  _ObservedDistingCubit(super.database)
+    : super(midiCommand: MockMidiCommand(), pacingDelay: (_) async {});
 
   final verificationStarted = Completer<void>();
 
@@ -113,9 +114,8 @@ class _FakeDevice {
         ],
       );
     });
-    when(
-      () => m.requestDirectoryCreate(any()),
-    ).thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
+    when(() => m.requestDirectoryCreate(any()))
+        .thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
     when(
       () => m.requestFileUploadChunk(
         any(),
@@ -291,21 +291,18 @@ void main() {
     final installations = _MockPluginInstallationsDao();
     when(() => database.metadataDao).thenReturn(metadataDao);
     when(() => database.pluginInstallationsDao).thenReturn(installations);
-    when(
-      () => metadataDao.hasCachedAlgorithms(),
-    ).thenAnswer((_) async => false);
-    when(
-      () => metadataDao.invalidateAlgorithmInfoCache(),
-    ).thenAnswer((_) async {});
+    when(() => metadataDao.hasCachedAlgorithms())
+        .thenAnswer((_) async => false);
+    when(() => metadataDao.invalidateAlgorithmInfoCache())
+        .thenAnswer((_) async {});
     when(
       () => metadataDao.getAlgorithmInfoCache(
         any(),
         cacheFreshnessDays: any(named: 'cacheFreshnessDays'),
       ),
     ).thenAnswer((_) async => null);
-    when(
-      () => metadataDao.saveAlgorithmInfoCache(any(), any()),
-    ).thenAnswer((_) async {});
+    when(() => metadataDao.saveAlgorithmInfoCache(any(), any()))
+        .thenAnswer((_) async {});
     when(
       () => installations.recordPluginByPath(
         installationPath: any(named: 'installationPath'),
@@ -899,9 +896,8 @@ void main() {
     Future<void> startPartialLibraryLoad() async {
       pluginReadsReleased = Completer<void>();
       var pluginReads = 0;
-      when(
-        () => manager.requestNumberOfAlgorithms(),
-      ).thenAnswer((_) async => library.length);
+      when(() => manager.requestNumberOfAlgorithms())
+          .thenAnswer((_) async => library.length);
       // Typed as nullable like the real manager, so the delegate's
       // `onTimeout: () => null` type-checks.
       Future<AlgorithmInfo?> read(int index) async {
@@ -913,9 +909,8 @@ void main() {
         return algorithm;
       }
 
-      when(
-        () => manager.requestAlgorithmInfo(any()),
-      ).thenAnswer((call) => read(call.positionalArguments[0] as int));
+      when(() => manager.requestAlgorithmInfo(any()))
+          .thenAnswer((call) => read(call.positionalArguments[0] as int));
       final partial = cubit.stream.firstWhere(
         (state) =>
             state is DistingStateSynchronized && state.algorithms.isNotEmpty,

@@ -15,6 +15,8 @@ class RoutingParameterValue extends StatelessWidget {
   final DeviceIoProfile deviceIoProfile;
   final bool canDisconnect;
   final bool enabled;
+  final bool compact;
+  final bool showDisconnectButton;
   final ValueChanged<int> onValueChanged;
 
   const RoutingParameterValue({
@@ -28,6 +30,8 @@ class RoutingParameterValue extends StatelessWidget {
     bool hasExtendedAuxBuses = false,
     this.canDisconnect = false,
     this.enabled = true,
+    this.compact = false,
+    this.showDisconnectButton = true,
     required this.onValueChanged,
   }) : deviceIoProfile =
            deviceIoProfile ??
@@ -48,6 +52,8 @@ class RoutingParameterValue extends StatelessWidget {
         includeEs5: showEs5,
       ),
       enabled: enabled,
+      compact: compact,
+      showDisconnectButton: showDisconnectButton,
       onChanged: onValueChanged,
     );
   }

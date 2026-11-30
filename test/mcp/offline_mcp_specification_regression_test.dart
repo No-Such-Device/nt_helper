@@ -35,7 +35,11 @@ void main() {
   });
 
   setUp(() async {
-    cubit = DistingCubit(database, midiCommand: MockMidiCommand());
+    cubit = DistingCubit(
+      database,
+      midiCommand: MockMidiCommand(),
+      pacingDelay: (_) async {},
+    );
     await cubit.goOffline();
     registry = ToolRegistry(cubit);
   });
@@ -95,19 +99,17 @@ void main() {
 
   test('built-in chat new preserves explicit Channels 2', () async {
     final bridge = ToolBridgeService(registry);
-    final response =
-        jsonDecode(
-              await bridge.executeTool('new', {
-                'name': 'Chat two channels',
-                'algorithms': [
-                  {
-                    'guid': 'attn',
-                    'specifications': [2],
-                  },
-                ],
-              }),
-            )
-            as Map<String, dynamic>;
+    final response = jsonDecode(
+      await bridge.executeTool('new', {
+        'name': 'Chat two channels',
+        'algorithms': [
+          {
+            'guid': 'attn',
+            'specifications': [2],
+          },
+        ],
+      }),
+    ) as Map<String, dynamic>;
     expect(response['success'], isTrue, reason: '$response');
     await waitForParameters(0, 21);
     final slot = (cubit.state as DistingStateSynchronized).slots.single;
@@ -133,14 +135,12 @@ void main() {
         [2, 3],
         ['2'],
       ]) {
-        final response =
-            jsonDecode(
-                  await bridge.executeTool('add', {
-                    'guid': 'attn',
-                    'specifications': invalid,
-                  }),
-                )
-                as Map<String, dynamic>;
+        final response = jsonDecode(
+          await bridge.executeTool('add', {
+            'guid': 'attn',
+            'specifications': invalid,
+          }),
+        ) as Map<String, dynamic>;
         expect(response['success'], isFalse, reason: '$response');
         expect((cubit.state as DistingStateSynchronized).slots, isEmpty);
       }
@@ -392,9 +392,8 @@ void main() {
         };
         final response = builtInChat
             ? jsonDecode(
-                    await ToolBridgeService(registry).executeTool('new', args),
-                  )
-                  as Map<String, dynamic>
+                await ToolBridgeService(registry).executeTool('new', args),
+              ) as Map<String, dynamic>
             : await call('new', args);
         expect(response['success'], isFalse, reason: '$response');
         final current = cubit.state as DistingStateSynchronized;
@@ -436,7 +435,8 @@ void main() {
         original.slots.single.values.map((value) => value.value),
       );
     },
-  tags: ['regression']);
+    tags: ['regression'],
+  );
 
   for (final corrupt in [false, true]) {
     test(

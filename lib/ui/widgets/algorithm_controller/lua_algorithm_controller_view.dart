@@ -9,12 +9,14 @@ import 'package:nt_helper/algorithm_controller/algorithm_controller.dart';
 import 'package:nt_helper/algorithm_controller/lua_algorithm_controller_engine.dart';
 import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/domain/parameter_number_lookup.dart';
+import 'package:nt_helper/models/device_io_profile.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_input.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_plot_frame.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_section_controller.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/mixer_top_strip_view.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/parametric_eq_q_readout.dart';
 import 'package:nt_helper/ui/widgets/parameter_numeric_editing.dart';
+import 'package:nt_helper/ui/widgets/routing_parameter_value.dart';
 import 'package:nt_helper/util/ui_helpers.dart';
 
 typedef AlgorithmControllerSourceLoader = Future<String> Function(String path);
@@ -294,6 +296,8 @@ class _AlgorithmControllerDocumentViewState
       case AlgorithmControllerXYPad():
       case AlgorithmControllerNoteMask():
       case AlgorithmControllerMixerStrip():
+      case AlgorithmControllerRoutingField():
+      case AlgorithmControllerMixerSends():
         break;
     }
   }
@@ -417,6 +421,16 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
         onWriteParameterString: (parameterNumber, value) =>
             _writeParameterStringFuture(context, parameterNumber, value),
         onCanvasInteraction: onCanvasInteraction,
+      ),
+      AlgorithmControllerRoutingField node => _buildRoutingField(
+        context,
+        node,
+        path: path,
+      ),
+      AlgorithmControllerMixerSends node => _buildMixerSends(
+        context,
+        node,
+        path: path,
       ),
     };
   }
@@ -851,6 +865,7 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
       units: units,
       documentGeneration: documentGeneration,
       painter: painter,
+      essentialTooltipsOnly: _usesEssentialTooltipsOnly,
       onWriteParameter: (parameterNumber, value, {required changing}) =>
           _writeParameter(context, parameterNumber, value, changing: changing),
       onInteraction: onCanvasInteraction,
@@ -1144,6 +1159,539 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
     );
   }
 
+  DeviceIoProfile _deviceIoProfile(
+    BuildContext context, {
+    required int parameterMax,
+  }) {
+    final state = context.read<DistingCubit>().state;
+    if (state is DistingStateSynchronized) {
+      return state.deviceIoProfile;
+    }
+    return parameterMax > DeviceIoProfile.distingLegacy.maxBus
+        ? DeviceIoProfile.distingExtended
+        : DeviceIoProfile.distingLegacy;
+  }
+
+  bool get _usesEssentialTooltipsOnly {
+    final guid = slot.algorithm.guid;
+    return guid == 'eqpa' || guid == 'mix1' || guid == 'mix2';
+  }
+
+  bool _isRoutingSessionWritable(BuildContext context) {
+    final cubit = context.read<DistingCubit>();
+    if (cubit.isClosed) return false;
+    final state = cubit.state;
+    return switch (state) {
+      DistingStateSynchronized(:final loading, :final slots) =>
+        !loading &&
+            slotIndex >= 0 &&
+            slotIndex < slots.length &&
+            identical(
+              slots[slotIndex].algorithm.instanceIdentity,
+              slot.algorithm.instanceIdentity,
+            ) &&
+            slots[slotIndex].algorithm.guid == slot.algorithm.guid,
+      DistingStateInitial() => true,
+      DistingStateSelectDevice() || DistingStateConnected() => false,
+    };
+  }
+
+  _AlgorithmControllerParameterBinding? _liveBindingForRoutingWrite(
+    BuildContext context,
+    int parameterNumber,
+  ) {
+    if (!_isRoutingSessionWritable(context)) return null;
+    final state = context.read<DistingCubit>().state;
+    final liveSlot = switch (state) {
+      DistingStateSynchronized(:final slots)
+          when slotIndex >= 0 && slotIndex < slots.length =>
+        slots[slotIndex],
+      _ => slot,
+    };
+    final info = liveSlot.parameters.byParameterNumber(parameterNumber);
+    if (info == null || (!info.isInput && !info.isOutput)) return null;
+    final value = liveSlot.values.byParameterNumber(parameterNumber);
+    final enums = liveSlot.enums.byParameterNumber(parameterNumber);
+    final valueString = liveSlot.valueStrings.byParameterNumber(
+      parameterNumber,
+    );
+    final rawUnit = info.getUnitString(units)?.trim();
+    return (
+      minimum: info.min,
+      maximum: info.max,
+      defaultValue: info.defaultValue,
+      value: value?.value ?? info.defaultValue,
+      disabled: value?.isDisabled ?? false,
+      enumValues: [
+        for (final enumValue in enums?.values ?? const <String>[])
+          enumValue.trim(),
+      ],
+      displayValue: valueString?.value.trim() ?? '',
+      name: info.name,
+      powerOfTen: info.powerOfTen,
+      unit: rawUnit == null || rawUnit.isEmpty ? null : rawUnit,
+    );
+  }
+
+  String _busIdentitySummary({
+    required _AlgorithmControllerParameterBinding binding,
+    required DeviceIoProfile profile,
+    required bool inPlaceWhenNone,
+    int width = 1,
+  }) {
+    final bus = binding.value;
+    if (bus == 0) {
+      return inPlaceWhenNone ? 'In-place (Replace)' : 'Disconnected';
+    }
+    String? labelFor(int value) {
+      if (value > 0 &&
+          value < binding.enumValues.length &&
+          binding.enumValues[value].isNotEmpty) {
+        return binding.enumValues[value];
+      }
+      return profile.labelForBus(value);
+    }
+
+    final startLabel = labelFor(bus);
+    if (startLabel == null) {
+      return bus < 0 ? '$bus (Unavailable)' : 'Bus $bus (Unavailable)';
+    }
+    if (width <= 1) {
+      return startLabel;
+    }
+    final endBus = bus + width - 1;
+    final startGroup = profile.groupOf(bus);
+    final endGroup = profile.groupOf(endBus);
+    if (startGroup != null && startGroup == endGroup) {
+      final startLocal = profile.localNumber(bus);
+      final endLocal = profile.localNumber(endBus);
+      if (startLocal != null && endLocal != null) {
+        final hasCustomEnum =
+            bus > 0 &&
+            bus < binding.enumValues.length &&
+            binding.enumValues[bus].isNotEmpty &&
+            binding.enumValues[bus] != profile.labelForBus(bus);
+        if (!hasCustomEnum) {
+          final groupPrefix = switch (startGroup) {
+            DeviceBusGroup.input => 'Input',
+            DeviceBusGroup.output => 'Output',
+            DeviceBusGroup.aux => 'Aux',
+          };
+          return '$groupPrefix $startLocal–$endLocal';
+        }
+      }
+    }
+    final endLabel = labelFor(endBus);
+    if (endLabel != null) {
+      return '$startLabel–$endLabel';
+    }
+    return '$startLabel–Bus $endBus (Unavailable)';
+  }
+
+  Widget _buildRoutingField(
+    BuildContext context,
+    AlgorithmControllerRoutingField node, {
+    required String path,
+  }) {
+    final binding = _binding(node.parameterNumber);
+    if (binding == null) {
+      return _missingParameter(context, node.label, node.parameterNumber);
+    }
+    final theme = Theme.of(context);
+    final profile = _deviceIoProfile(context, parameterMax: binding.maximum);
+    final sessionWritable = _isRoutingSessionWritable(context);
+    final enabled = node.enabled && !binding.disabled && sessionWritable;
+    final canDisconnect = binding.minimum <= 0 && binding.maximum >= 0;
+
+    final widthBinding = node.widthParameterNumber == null
+        ? null
+        : _binding(node.widthParameterNumber!);
+    final effectiveWidth = widthBinding != null && widthBinding.value > 0
+        ? widthBinding.value
+        : 1;
+    final summary = _busIdentitySummary(
+      binding: binding,
+      profile: profile,
+      inPlaceWhenNone: node.inPlaceWhenNone,
+      width: effectiveWidth,
+    );
+
+    final modeBinding = node.modeParameterNumber == null
+        ? null
+        : _binding(node.modeParameterNumber!);
+    final showMode =
+        modeBinding != null &&
+        modeBinding.enumValues.length >= 2 &&
+        (!node.inPlaceWhenNone || binding.value > 0);
+
+    return Semantics(
+      key: ValueKey('algorithm-controller-routing-field:$path'),
+      container: true,
+      label: '${node.label} route',
+      value: summary,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            node.label,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          RoutingParameterValue(
+            key: ValueKey(
+              'algorithm-controller-routing-button:${node.parameterNumber}',
+            ),
+            portLabel: node.label,
+            currentBus: binding.value,
+            parameterMin: binding.minimum,
+            parameterMax: binding.maximum,
+            showEs5: false,
+            deviceIoProfile: profile,
+            canDisconnect: canDisconnect,
+            enabled: enabled,
+            compact: true,
+            showDisconnectButton: false,
+            onValueChanged: (newBus) {
+              if (!node.enabled) return;
+              final liveBinding = _liveBindingForRoutingWrite(
+                context,
+                node.parameterNumber,
+              );
+              if (liveBinding == null ||
+                  liveBinding.disabled ||
+                  newBus == liveBinding.value ||
+                  newBus < liveBinding.minimum ||
+                  newBus > liveBinding.maximum) {
+                return;
+              }
+              _writeParameter(
+                context,
+                node.parameterNumber,
+                newBus,
+                changing: false,
+              );
+              final nextSummary = _busIdentitySummary(
+                binding: (
+                  minimum: liveBinding.minimum,
+                  maximum: liveBinding.maximum,
+                  defaultValue: liveBinding.defaultValue,
+                  value: newBus,
+                  disabled: liveBinding.disabled,
+                  enumValues: liveBinding.enumValues,
+                  displayValue: '',
+                  name: liveBinding.name,
+                  powerOfTen: liveBinding.powerOfTen,
+                  unit: liveBinding.unit,
+                ),
+                profile: profile,
+                inPlaceWhenNone: node.inPlaceWhenNone,
+                width: effectiveWidth,
+              );
+              SemanticsService.sendAnnouncement(
+                View.of(context),
+                '${node.label} routed to $nextSummary',
+                Directionality.of(context),
+              );
+            },
+          ),
+          Text(
+            summary,
+            key: ValueKey(
+              'algorithm-controller-routing-summary:${node.parameterNumber}',
+            ),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (showMode)
+            _buildCompactEnumChoices(
+              context,
+              label: '${node.label} mode',
+              parameterNumber: node.modeParameterNumber!,
+              binding: modeBinding,
+              enabled: node.enabled && !modeBinding.disabled && sessionWritable,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMixerSends(
+    BuildContext context,
+    AlgorithmControllerMixerSends node, {
+    required String path,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    if (node.sends.isEmpty) {
+      return Text(
+        'No sends are configured for this slot.',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: colors.onSurfaceVariant,
+        ),
+      );
+    }
+
+    final sessionWritable = _isRoutingSessionWritable(context);
+
+    return Column(
+      key: ValueKey('algorithm-controller-mixer-sends:$path'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: _withGaps(
+        [
+          for (final send in node.sends)
+            _buildMixerSendRow(
+              context,
+              send: send,
+              sessionWritable: sessionWritable,
+            ),
+        ],
+        6,
+        Axis.vertical,
+      ),
+    );
+  }
+
+  Widget _buildMixerSendRow(
+    BuildContext context, {
+    required AlgorithmControllerMixerSendConfig send,
+    required bool sessionWritable,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final destBinding = send.destinationParameterNumber == null
+        ? null
+        : _binding(send.destinationParameterNumber!);
+    final modeBinding = send.outputModeParameterNumber == null
+        ? null
+        : _binding(send.outputModeParameterNumber!);
+    final positionBinding = send.positionParameterNumber == null
+        ? null
+        : _binding(send.positionParameterNumber!);
+    final widthBinding = send.widthParameterNumber == null
+        ? null
+        : _binding(send.widthParameterNumber!);
+
+    return Semantics(
+      key: ValueKey('algorithm-controller-mixer-send:${send.sendNumber}'),
+      container: true,
+      label: send.label,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: colors.outlineVariant),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 50),
+                child: Text(
+                  send.label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (destBinding != null)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Bus',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    RoutingParameterValue(
+                      key: ValueKey(
+                        'algorithm-controller-send-routing:${send.sendNumber}',
+                      ),
+                      portLabel: '${send.label} destination',
+                      currentBus: destBinding.value,
+                      parameterMin: destBinding.minimum,
+                      parameterMax: destBinding.maximum,
+                      showEs5: false,
+                      deviceIoProfile: _deviceIoProfile(
+                        context,
+                        parameterMax: destBinding.maximum,
+                      ),
+                      canDisconnect:
+                          destBinding.minimum <= 0 && destBinding.maximum >= 0,
+                      enabled: !destBinding.disabled && sessionWritable,
+                      compact: true,
+                      showDisconnectButton: false,
+                      onValueChanged: (newBus) {
+                        final liveBinding = _liveBindingForRoutingWrite(
+                          context,
+                          send.destinationParameterNumber!,
+                        );
+                        if (liveBinding == null ||
+                            liveBinding.disabled ||
+                            newBus == liveBinding.value ||
+                            newBus < liveBinding.minimum ||
+                            newBus > liveBinding.maximum) {
+                          return;
+                        }
+                        _writeParameter(
+                          context,
+                          send.destinationParameterNumber!,
+                          newBus,
+                          changing: false,
+                        );
+                        final profile = _deviceIoProfile(
+                          context,
+                          parameterMax: liveBinding.maximum,
+                        );
+                        final busLabel =
+                            profile.labelForBus(newBus) ?? 'Bus $newBus';
+                        SemanticsService.sendAnnouncement(
+                          View.of(context),
+                          '${send.label} routed to $busLabel',
+                          Directionality.of(context),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              if (modeBinding != null)
+                _buildCompactEnumChoices(
+                  context,
+                  label: '${send.label} mode',
+                  parameterNumber: send.outputModeParameterNumber!,
+                  binding: modeBinding,
+                  enabled: !modeBinding.disabled && sessionWritable,
+                ),
+              if (positionBinding != null)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Position',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    _buildCompactEnumChoices(
+                      context,
+                      label: '${send.label} Position',
+                      parameterNumber: send.positionParameterNumber!,
+                      binding: positionBinding,
+                      enabled: !positionBinding.disabled && sessionWritable,
+                    ),
+                  ],
+                ),
+              if (widthBinding != null)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Width',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    _buildCompactEnumChoices(
+                      context,
+                      label: '${send.label} Width',
+                      parameterNumber: send.widthParameterNumber!,
+                      binding: widthBinding,
+                      enabled: !widthBinding.disabled && sessionWritable,
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactEnumChoices(
+    BuildContext context, {
+    required String label,
+    required int parameterNumber,
+    required _AlgorithmControllerParameterBinding binding,
+    required bool enabled,
+  }) {
+    final enumValues = binding.enumValues;
+    final complete =
+        binding.minimum >= 0 &&
+        binding.maximum < enumValues.length &&
+        [
+          for (var value = binding.minimum; value <= binding.maximum; value++)
+            enumValues[value],
+        ].every((entry) => entry.isNotEmpty);
+    if (!complete) {
+      return Text(
+        _formattedValue(binding, binding.value),
+        style: Theme.of(context).textTheme.bodySmall,
+      );
+    }
+
+    return Semantics(
+      container: true,
+      label: '$label choices',
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (var value = binding.minimum; value <= binding.maximum; value++)
+            Semantics(
+              button: true,
+              selected: binding.value == value,
+              label: '$label: ${enumValues[value]}',
+              child: ExcludeSemantics(
+                child: ChoiceChip(
+                  label: Text(enumValues[value]),
+                  labelStyle: Theme.of(context).textTheme.labelSmall,
+                  selected: binding.value == value,
+                  showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  onSelected: enabled
+                      ? (selected) {
+                          if (!selected || binding.value == value) return;
+                          _writeParameter(
+                            context,
+                            parameterNumber,
+                            value,
+                            changing: false,
+                          );
+                          SemanticsService.sendAnnouncement(
+                            View.of(context),
+                            '$label ${enumValues[value]} selected',
+                            Directionality.of(context),
+                          );
+                        }
+                      : null,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _missingParameter(BuildContext context, String label, int number) {
     return Text(
       '$label is unavailable (parameter $number)',
@@ -1178,6 +1726,16 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
   bool _isParametricEqQ(_AlgorithmControllerParameterBinding binding) =>
       slot.algorithm.guid == 'eqpa' && binding.name.endsWith(':Q');
 
+  bool _isParametricEqWidth(_AlgorithmControllerParameterBinding binding) =>
+      slot.algorithm.guid == 'eqpa' && binding.name.endsWith(':Width');
+
+  String _formatParametricEqWidth(int value) {
+    if (value == 1) return 'Mono';
+    if (value == 2) return 'Stereo';
+    if (value > 2) return '$value ch';
+    return '$value (invalid)';
+  }
+
   String _formattedValue(
     _AlgorithmControllerParameterBinding binding,
     int value,
@@ -1188,6 +1746,9 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
         minimum: binding.minimum,
         maximum: binding.maximum,
       );
+    }
+    if (_isParametricEqWidth(binding)) {
+      return _formatParametricEqWidth(value);
     }
     if (value == binding.value && binding.displayValue.isNotEmpty) {
       return binding.displayValue;
@@ -1772,13 +2333,14 @@ final class _AlgorithmControllerXYPadPainter extends CustomPainter {
 }
 
 final class _AlgorithmControllerCanvasPainter extends CustomPainter {
-  const _AlgorithmControllerCanvasPainter({
+  _AlgorithmControllerCanvasPainter({
     required this.shapes,
     required this.colorScheme,
-  });
+  }) : _plotPalette = ScientificPlotPalette.fromColorScheme(colorScheme);
 
   final List<AlgorithmControllerCanvasShape> shapes;
   final ColorScheme colorScheme;
+  final ScientificPlotPalette _plotPalette;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1911,8 +2473,12 @@ final class _AlgorithmControllerCanvasPainter extends CustomPainter {
       'outline' => colorScheme.outline,
       'error' => colorScheme.error,
       'transparent' => Colors.transparent,
-      'plot_trace' => ScientificPlotPalette.fromColorScheme(colorScheme).trace,
-      'plot_fill' => ScientificPlotPalette.fromColorScheme(colorScheme).fill,
+      'plot_trace' => _plotPalette.trace,
+      'plot_fill' => _plotPalette.fill,
+      'plot_band_1' => _plotPalette.bandTrace1,
+      'plot_band_2' => _plotPalette.bandTrace2,
+      'plot_band_3' => _plotPalette.bandTrace3,
+      'plot_band_4' => _plotPalette.bandTrace4,
       _ => _hexColor(token) ?? colorScheme.outline,
     };
   }

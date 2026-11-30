@@ -15,73 +15,76 @@ local FREQUENCY_AXIS_ANCHORS = {
 local FILTER_TYPE_RAIL = {
   label = "Type",
   idle_label = "Select a band · Type",
-  families = {
+  options = {
     {
-      label = "Low cut",
-      tone = "low_cut",
-      options = {
-        {
-          id = "hp1",
-          label = "High pass · 1st order",
-          match = "High pass (1st)",
-          glyph = "high_pass_1st",
-          order_badge = "1"
-        },
-        {
-          id = "hp2",
-          label = "High pass · 2nd order",
-          match = "High pass (2nd)",
-          glyph = "high_pass_2nd",
-          order_badge = "2"
-        }
-      }
+      id = "hp1",
+      label = "High pass · 1st order",
+      match = "High pass (1st)",
+      glyph = "high_pass_1st",
+      order_badge = "1"
     },
     {
-      label = "Shape",
-      tone = "shape",
-      options = {
-        {
-          id = "ls",
-          label = "Low shelf",
-          match = "Low shelf",
-          glyph = "low_shelf"
-        },
-        {
-          id = "pk",
-          label = "Peak",
-          match = "Peak",
-          glyph = "peak"
-        },
-        {
-          id = "hs",
-          label = "High shelf",
-          match = "High shelf",
-          glyph = "high_shelf"
-        }
-      }
+      id = "hp2",
+      label = "High pass · 2nd order",
+      match = "High pass (2nd)",
+      glyph = "high_pass_2nd",
+      order_badge = "2"
     },
     {
-      label = "High cut",
-      tone = "high_cut",
-      options = {
-        {
-          id = "lp1",
-          label = "Low pass · 1st order",
-          match = "Low pass (1st)",
-          glyph = "low_pass_1st",
-          order_badge = "1"
-        },
-        {
-          id = "lp2",
-          label = "Low pass · 2nd order",
-          match = "Low pass (2nd)",
-          glyph = "low_pass_2nd",
-          order_badge = "2"
-        }
-      }
+      id = "ls",
+      label = "Low shelf",
+      match = "Low shelf",
+      glyph = "low_shelf"
+    },
+    {
+      id = "pk",
+      label = "Peak",
+      match = "Peak",
+      glyph = "peak"
+    },
+    {
+      id = "hs",
+      label = "High shelf",
+      match = "High shelf",
+      glyph = "high_shelf"
+    },
+    {
+      id = "lp1",
+      label = "Low pass · 1st order",
+      match = "Low pass (1st)",
+      glyph = "low_pass_1st",
+      order_badge = "1"
+    },
+    {
+      id = "lp2",
+      label = "Low pass · 2nd order",
+      match = "Low pass (2nd)",
+      glyph = "low_pass_2nd",
+      order_badge = "2"
     }
   }
 }
+
+local function format_width_text(parameter)
+  if parameter == nil then return "Unavailable" end
+  local v = parameter.value
+  if v == 1 then return "Mono" end
+  if v == 2 then return "Stereo" end
+  if v > 2 then return tostring(v) .. " ch" end
+  return tostring(v) .. " (invalid)"
+end
+
+local function io_bus(parameter)
+  if parameter == nil then return nil end
+  if parameter.is_input or parameter.is_output then return parameter end
+  return nil
+end
+
+local function io_output_mode(parameter)
+  if parameter == nil then return nil end
+  if parameter.is_output_mode then return parameter end
+  return nil
+end
 
 local function parameter_text(parameter)
   if parameter == nil then return "Unavailable" end
@@ -132,7 +135,18 @@ local function band_parameter(channel, band, name)
   return nt.parameter(channel .. ":" .. band .. ":" .. name)
 end
 
+local function configured_band_limit()
+  if type(algorithm.specifications) == "table" then
+    local spec_bands = algorithm.specifications[2]
+    if type(spec_bands) == "number" and spec_bands >= 1 then
+      return math.floor(spec_bands)
+    end
+  end
+  return nil
+end
+
 local function discover_bands(channel)
+  local limit = configured_band_limit()
   local discovered = {}
   for _, parameter in ipairs(algorithm.parameters) do
     local first_separator = string.find(parameter.name, ":")
@@ -145,7 +159,10 @@ local function discover_bands(channel)
           string.sub(remainder, second_separator + 1) == "Enable" then
         local found_band =
           tonumber(string.sub(remainder, 1, second_separator - 1))
-        if found_band ~= nil then discovered[found_band] = true end
+        if found_band ~= nil and found_band >= 1 and
+            (limit == nil or found_band <= limit) then
+          discovered[found_band] = true
+        end
       end
     end
   end
@@ -227,12 +244,14 @@ local function channel_gain_tick_bounds(bands)
   return math.max(-unclamped_limit, min_db), math.min(unclamped_limit, max_db)
 end
 
--- Composite EQ curve calculation (kept isolated from handle placement,
--- hit-testing, gestures, and parameter writes). Delegates float32 biquad
--- evaluation to the narrowly scoped bundled-EQ Dart helper at the explicit
--- 48 kHz internal reference rate over the 64-point log sweep.
-local function calculate_curve_samples(bands)
-  if _nt_eqpa_curve_db == nil then return nil end
+-- Composite and individual active band EQ curve calculation (kept isolated
+-- from handle placement, hit-testing, gestures, and parameter writes).
+-- Delegates float32 biquad evaluation to the narrowly scoped bundled-EQ Dart
+-- helper at the explicit 48 kHz internal reference rate over the 64-point log
+-- sweep and passes compact flat dB arrays to ui.polyline to avoid per-point
+-- Lua table allocation during continuous drag frames.
+local function calculate_curves(bands)
+  if _nt_eqpa_curve_db == nil then return nil, {} end
 
   local descriptors = {}
   for _, band in ipairs(bands) do
@@ -251,32 +270,62 @@ local function calculate_curve_samples(bands)
     table.insert(descriptors, descriptor)
   end
 
-  local curve_db = _nt_eqpa_curve_db(descriptors)
-  if curve_db == nil or #curve_db < 2 then return nil end
-
-  local samples = {}
-  local last_index = #curve_db - 1
-  for index = 1, #curve_db do
-    local position = (index - 1) / last_index
-    table.insert(samples, {
-      x = plot_x_for_position(position),
-      y = curve_y_for_db(curve_db[index])
-    })
+  if _nt_eqpa_curves_db ~= nil then
+    local evaluation = _nt_eqpa_curves_db(descriptors)
+    if evaluation == nil then return nil, {} end
+    local composite = evaluation.composite
+    if composite == nil or #composite < 2 then return nil, {} end
+    local band_traces = {}
+    if type(evaluation.bands) == "table" then
+      for index, band in ipairs(bands) do
+        if band.enabled.value ~= 0 then
+          local curve_db = evaluation.bands[index]
+          if curve_db ~= nil and #curve_db >= 2 then
+            table.insert(band_traces, {
+              band_number = band.number,
+              values = curve_db
+            })
+          end
+        end
+      end
+    end
+    return composite, band_traces
   end
-  return samples
+
+  local curve_db = _nt_eqpa_curve_db(descriptors)
+  if curve_db == nil or #curve_db < 2 then return nil, {} end
+  return curve_db, {}
 end
 
-local function response_shapes(samples)
+local function response_shapes(samples, band_traces)
   if samples == nil then return {} end
-  return {
-    ui.polyline {
-      points = samples,
-      stroke = "plot_trace",
-      stroke_width = 2.2,
-      fill = "plot_fill",
-      fill_baseline_y = plot_y_for_db(0)
-    }
-  }
+  local shapes = {}
+  if band_traces ~= nil then
+    for _, trace in ipairs(band_traces) do
+      local color_slot = ((trace.band_number - 1) % 4) + 1
+      table.insert(shapes, ui.polyline {
+        values = trace.values,
+        x_from = PLOT_X_MIN,
+        x_to = PLOT_X_MAX,
+        y_origin = 0.5,
+        y_divisor = 36,
+        stroke = "plot_band_" .. tostring(color_slot),
+        stroke_width = 1.2
+      })
+    end
+  end
+  table.insert(shapes, ui.polyline {
+    values = samples,
+    x_from = PLOT_X_MIN,
+    x_to = PLOT_X_MAX,
+    y_origin = 0.5,
+    y_divisor = 36,
+    stroke = "plot_trace",
+    stroke_width = 2.2,
+    fill = "plot_fill",
+    fill_baseline_y = plot_y_for_db(0)
+  })
+  return shapes
 end
 
 -- Axes reuse the exact plot_x_for_position and plot_y_for_db projections.
@@ -412,6 +461,13 @@ local function band_targets(channel, bands)
       end
 
       if supports_q(filter_type) and is_writable(band.q) then
+        target.shift_y_axis = {
+          parameter = band.q.number,
+          from = PLOT_Y_MIN,
+          to = PLOT_Y_MAX,
+          step = 1,
+          invert = true
+        }
         target.wheel = {
           parameter = band.q.number,
           step = 1,
@@ -488,6 +544,9 @@ local channel_sections = {}
 
 for _, channel in ipairs(nt.channels()) do
   local width = nt.channel_parameter(channel, "Width")
+  local input_bus = io_bus(nt.channel_parameter(channel, "Input"))
+  local output_bus = io_bus(nt.channel_parameter(channel, "Output"))
+  local output_mode = io_output_mode(nt.channel_parameter(channel, "Output mode"))
   local band_numbers = discover_bands(channel)
   local bands = {}
 
@@ -524,16 +583,52 @@ for _, channel in ipairs(nt.channels()) do
     end
 
     local plot_toggles = {}
-    for number = 1, 4 do
-      plot_toggles[number] = {
-        target_id = band_id(channel, number),
-        badge = tostring(number),
-        label = band_label(channel, number) .. " Enable",
-        toggle = enable_toggles[number]
+    for _, band in ipairs(bands) do
+      table.insert(plot_toggles, {
+        target_id = band_id(channel, band.number),
+        badge = tostring(band.number),
+        label = band_label(channel, band.number) .. " Enable",
+        toggle = enable_toggles[band.number]
+      })
+    end
+
+    local routing_children = {}
+    if input_bus ~= nil then
+      table.insert(routing_children, ui.routing_field {
+        label = "Input",
+        parameter = input_bus.number,
+        width_parameter = width.number
+      })
+    end
+    if output_bus ~= nil then
+      table.insert(routing_children, ui.routing_field {
+        label = "Output",
+        parameter = output_bus.number,
+        width_parameter = width.number,
+        mode_parameter = output_mode ~= nil and output_mode.number or nil,
+        in_place_when_none = true
+      })
+    end
+
+    local bus_controls = ui.slider {
+      label = "Bus width",
+      parameter = width.number
+    }
+    if #routing_children > 0 then
+      bus_controls = ui.column {
+        gap = 8,
+        padding = 0,
+        children = {
+          bus_controls,
+          ui.row {
+            gap = 16,
+            children = routing_children
+          }
+        }
       }
     end
 
-    local samples = calculate_curve_samples(bands)
+    local samples, band_traces = calculate_curves(bands)
     local children = {
       ui.canvas {
         semantics_label = response_description(channel, bands, samples),
@@ -542,6 +637,7 @@ for _, channel in ipairs(nt.channels()) do
         cycle_overlapping_selection = true,
         dim_other_targets_on_drag = true,
         preserve_grab_offset = true,
+        enable_shift_y_drag = true,
         show_readout = true,
         readout_top_spacing = 16,
         idle_readout = idle_readout_text(channel, bands, samples),
@@ -553,13 +649,10 @@ for _, channel in ipairs(nt.channels()) do
         },
         plot_frame = plot_frame_for_channel(bands),
         plot_toggles = plot_toggles,
-        shapes = response_shapes(samples),
+        shapes = response_shapes(samples, band_traces),
         targets = band_targets(channel, bands)
       },
-      ui.slider {
-        label = "Bus width",
-        parameter = width.number
-      }
+      bus_controls
     }
 
     for _, band in ipairs(bands) do
@@ -602,7 +695,7 @@ for _, channel in ipairs(nt.channels()) do
 
     table.insert(channel_sections, ui.section {
       title = "Channel " .. channel,
-      subtitle = #bands .. " bands · width " .. parameter_text(width),
+      subtitle = #bands .. " bands · width " .. format_width_text(width),
       initially_expanded = #channel_sections == 0,
       children = children
     })
