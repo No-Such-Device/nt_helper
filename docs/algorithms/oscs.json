@@ -4,9 +4,8 @@
   "short_description": "Oscilloscope for viewing waveforms",
   "description": "This algorithm implements a simple but useful 2-channel oscilloscope.",
   "categories": [
-    "Display",
-    "Analysis",
-    "Utility"
+    "display",
+    "analysis"
   ],
   "parameters": [
     {
@@ -42,9 +41,8 @@
       "min": -11.0,
       "max": 11.0,
       "default": 0.0,
-      "is_bus": false,
-      "description": "Set the trigger voltage – the voltage the input signal has to cross to trigger the oscilloscope.",
-      "unit": "V"
+      "type": "trigger",
+      "is_bus": false
     },
     {
       "name": "Time range",
@@ -84,7 +82,7 @@
       "min": 0,
       "max": 3,
       "default": 0,
-      "description": "Sets the vertical scale for channel 1. The options are 10V, 5V, 2V, and 1V.",
+      "description": "Sets the vertical scale for channel 1.",
       "enum_values": [
         "10V",
         "5V",
@@ -110,18 +108,16 @@
       "min": -11.0,
       "max": 11.0,
       "default": 0.0,
-      "is_bus": false,
-      "description": "Sets an amount by which to move the display of channel 1 vertically.",
-      "unit": "V"
+      "type": "trigger",
+      "is_bus": false
     },
     {
       "name": "Vertical offset 2",
       "min": -11.0,
       "max": 11.0,
       "default": 0.0,
-      "is_bus": false,
-      "description": "Sets an amount by which to move the display of channel 2 vertically.",
-      "unit": "V"
+      "type": "trigger",
+      "is_bus": false
     },
     {
       "name": "Horizontal offset",
@@ -145,20 +141,6 @@
       "description": "Sets whether a numeric readout of the signal voltages is shown."
     }
   ],
-  "input_ports": [
-    {
-      "name": "Input 1",
-      "description": "Audio/CV input for channel 1"
-    },
-    {
-      "name": "Input 2",
-      "description": "Audio/CV input for channel 2"
-    }
-  ],
-  "output_ports": [
-    {
-      "name": "Output",
-      "description": "Audio output"
-    }
-  ]
+  "input_ports": [],
+  "output_ports": []
 }

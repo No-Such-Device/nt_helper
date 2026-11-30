@@ -2,171 +2,36 @@
   "guid": "xaoc",
   "name": "Chaos",
   "short_description": "CVs from the Lorenz equations",
-  "description": "This algorithm generates chaotic CVs according to a variety of so-called 'attractors', including the well-known Lorenz equations. Each generates three CVs, named X, Y, and Z, which are available on separate outputs. You can modify the parameters of the Lorenz equation – 'Rho mod' affects 'r' (aka 'ρ'), and 'Beta mod' affects 'b' (aka 'β'). With the values at 0V, the parameters are the classic values as studied by Lorenz (64 and 8/3 respectively).",
+  "description": "This algorithm generates chaotic CVs according to a variety of so-called 'attractors', including the well-known Lorenz equations. Each generates three CVs, named X, Y, and Z, which are available on separate outputs. You can modify the parameters of the Lorenz equation – 'Rho mod' affects 'r' (aka 'ρ'), and 'Beta mod' affects 'b' (aka 'β'). With the values at 0V, the parameters are the classic values as studied by Lorenz (28 and 8/3 respectively).",
   "categories": [
     "CV",
-    "Generators",
-    "Modulation"
+    "Generator",
+    "Chaos"
+  ],
+  "use_cases": [
+    "Generating chaotic CV modulation",
+    "Experimental audio synthesis",
+    "Complex signal generation"
   ],
   "gui_description": "The display shows a graphical representation of the outputs, projected onto the X/Y, X/Z, and Y/Z planes.",
-  "parameters": [
-    {
-      "name": "Attractor",
-      "min": 0,
-      "max": 4,
-      "default": 0,
-      "description": "Chooses which equations to use: Lorenz, Rössler, Aizawa, Arneodo, or Thomas."
-    },
-    {
-      "name": "Speed range",
-      "min": -64,
-      "max": 32,
-      "default": 0,
-      "description": "Sets the range of the Speed control, in quarter octaves (i.e. a change of 4 doubles or halves the speed)."
-    },
-    {
-      "name": "Speed",
-      "min": -500,
-      "max": 500,
-      "default": 0,
-      "description": "Controls the speed of the simulation."
-    },
-    {
-      "name": "Rho mod",
-      "min": -10.0,
-      "max": 10.0,
-      "default": 0.0,
-      "is_common": true,
-      "is_bus": true,
-      "description": "Modulates the Lorenz ‘r’ parameter.",
-      "unit": "V"
-    },
-    {
-      "name": "Beta mod",
-      "min": -10.0,
-      "max": 10.0,
-      "default": 0.0,
-      "is_common": true,
-      "is_bus": true,
-      "description": "Modulates the Lorenz ‘b’ parameter.",
-      "unit": "V"
-    },
-    {
-      "name": "Reset",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "description": "When this parameter is set to 1, the system is reset to the values given by the Reset X/Y/Z parameters."
-    },
-    {
-      "name": "Reset X",
-      "min": -20.0,
-      "max": 20.0,
-      "default": 0.1,
-      "description": "The X value to reset to."
-    },
-    {
-      "name": "Reset Y",
-      "min": -20.0,
-      "max": 20.0,
-      "default": 0.0,
-      "description": "The Y value to reset to."
-    },
-    {
-      "name": "Reset Z",
-      "min": -20.0,
-      "max": 20.0,
-      "default": 0.0,
-      "description": "The Z value to reset to."
-    },
-    {
-      "name": "X scale",
-      "min": -20.0,
-      "max": 20.0,
-      "default": 10.0,
-      "description": "The scale of the X output.",
-      "unit": "V"
-    },
-    {
-      "name": "X offset",
-      "min": -20.0,
-      "max": 20.0,
-      "default": 0.0,
-      "description": "An offset added to the X output.",
-      "unit": "V"
-    },
-    {
-      "name": "Y scale",
-      "min": -20.0,
-      "max": 20.0,
-      "default": 10.0,
-      "description": "The scale of the Y output.",
-      "unit": "V"
-    },
-    {
-      "name": "Y offset",
-      "min": -20.0,
-      "max": 20.0,
-      "default": 0.0,
-      "description": "An offset added to the Y output.",
-      "unit": "V"
-    },
-    {
-      "name": "Z scale",
-      "min": -20.0,
-      "max": 20.0,
-      "default": 10.0,
-      "description": "The scale of the Z output.",
-      "unit": "V"
-    },
-    {
-      "name": "Z offset",
-      "min": -20.0,
-      "max": 20.0,
-      "default": -8.0,
-      "description": "An offset added to the Z output.",
-      "unit": "V"
-    },
-    {
-      "name": "X output mode",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "description": "The standard Add/Replace mode selector as described above."
-    },
-    {
-      "name": "Y output mode",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "description": "The standard Add/Replace mode selector as described above."
-    },
-    {
-      "name": "Z output mode",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "description": "The standard Add/Replace mode selector as described above."
-    }
-  ],
   "input_ports": [
     {
-      "name": "Reset input",
-      "description": "The bus to use for the reset input. A positive-going edge here resets the system to the values given by the Reset X/Y/Z parameters."
+      "name": "Reset",
+      "description": "A positive-going edge here resets the system to the values given by the Reset X/Y/Z parameters."
     }
   ],
   "output_ports": [
     {
-      "name": "X output",
-      "description": "The bus to use for the X output."
+      "name": "X",
+      "description": "The X output of the chaotic attractor."
     },
     {
-      "name": "Y output",
-      "description": "The bus to use for the Y output."
+      "name": "Y",
+      "description": "The Y output of the chaotic attractor."
     },
     {
-      "name": "Z output",
-      "description": "The bus to use for the Z output."
+      "name": "Z",
+      "description": "The Z output of the chaotic attractor."
     }
   ]
 }

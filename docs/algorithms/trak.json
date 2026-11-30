@@ -5,15 +5,15 @@
   "description": "This algorithm is based on the disting EX algorithm of the same name. The pitch shifter part of the EX algorithm was split out into a separate algorithm on the NT, which you can combine with this algorithm if it suits your needs. The algorithm tracks the pitch and envelope of an audio signal, which are output as CVs. It can also generate chords to harmonise with the tracked pitch – either as pitch CVs (to drive VCOs etc.) or as pitch shifter CVs (to drive the Pitch Shifter, to make harmony copies of the tracked audio). The chords can be tuned microtonally using Scala or MTS.",
   "categories": [
     "Pitch Tracking",
-    "Envelope",
+    "Envelope Tracking",
     "Harmony",
-    "Microtuning"
+    "Analysis"
   ],
   "use_cases": [
     "Tracking pitch and envelope of an audio signal",
-    "Generating harmony chords to match a tracked pitch",
-    "Creating microtonal harmonies",
-    "Driving pitch shifters for harmony copies of tracked audio"
+    "Generating harmony chords from a tracked pitch",
+    "Creating pitch-shifted harmony copies of tracked audio",
+    "Microtonal chord generation"
   ],
   "gui_description": "The display shows the tracked note at the bottom of the screen, as a MIDI note number plus cents, and as a frequency in Hz. To the right of this is a bar that shows the envelope, and the tuning as a deviation from the true pitch of the tracked note. Above this is the closest note to the tracked note that lies within the current scale (on the left), and the four harmony notes (on the right).",
   "parameters": [
@@ -29,143 +29,144 @@
       "min": 0,
       "max": 100,
       "default": 10,
-      "type": "string",
-      "is_bus": false,
-      "description": "An internal parameter of the pitch tracking algorithm, which can help it avoid errors of octave in some circumstances. The default value is recommended in most cases.",
-      "unit": "%"
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Env threshold",
       "min": -80,
       "max": 0,
       "default": -40,
-      "type": "string",
-      "is_bus": false
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Harmony mode",
       "min": 0,
       "max": 2,
       "default": 0,
-      "type": "string",
-      "is_bus": false,
-      "description": "Sets the harmony mode – one of ‘Shape’, ‘SATB’, or ‘MIDI’. The first two are the standard modes described in the polysynth documentation. The last uses MIDI notes provided to the algorithm to directly set the chord notes."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "MIDI channel",
       "min": 0,
       "max": 16,
       "default": 0,
-      "type": "string",
-      "is_bus": false,
-      "description": "Sets the MIDI channel on which to receive notes if the harmony mode is ‘MIDI’."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Force in tune",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_bus": false,
-      "description": "Sets whether the chord pitches should be absolutely in tune (allowing expressive pitch bending in a solo part over a straight backing), or in tune with the tracked audio (allowing the generated chords to bend with the tracked audio)."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Pitch output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above, for the pitch CV output."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Env output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above, for the envelope CV output."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Change trigger out",
       "min": 0,
       "max": 64,
       "default": 0,
-      "type": "string",
-      "is_bus": true,
-      "description": "The change trigger output bus – emits a trigger pulse when the current tracked note changes."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Change trigger mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_bus": false
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Chord 1 output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above, for the first chord note CV output."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Chord 2 output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above, for the second chord note CV output."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Chord 3 output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above, for the third chord note CV output."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Chord 4 output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above, for the fourth chord note CV output."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Shift 1 output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above, for the first pitch shifter CV output."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Shift 2 output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above, for the second pitch shifter CV output."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     },
     {
       "name": "Shift 3 output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above, for the third pitch shifter CV output."
+      "type": "enum",
+      "is_per_channel": true,
+      "is_bus": true
     }
   ],
   "input_ports": [

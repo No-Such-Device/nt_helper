@@ -2,11 +2,11 @@
   "guid": "bead",
   "name": "Texture Synthesizer 2",
   "short_description": "It's Beads!",
-  "description": "This algorithm is an implementation of the open source Beads module by Émilie Gillet. This implementation should behave and sound identical to the original. Any demos or tutorials you may find online should apply just as well to this version. The user manual for the original module is available at the Mutable Instruments documentation. The documentation below assumes some familiarity with this. The Beads hardware runs by default at 48kHz, but switches to 32kHz in its 'Cold digital' mode and 24kHz in its 'Scorched cassette' mode. For a genuine Beads experience, set the disting NT's engine to 48kHz, or to 32kHz for 'Cold digital'. The NT does not support running the hardware at 24kHz, but we use an option in the Beads source code to emulate 24kHz when the hardware is at 48kHz.",
+  "description": "This algorithm is an implementation of the open source Beads module by Émilie Gillet. This implementation should behave and sound identical to the original. Any demos or tutorials you may find online should apply just as well to this version. The user manual for the original module is available online. The documentation below assumes some familiarity with this. The Beads hardware runs by default at 48kHz, but switches to 32kHz in its 'Cold digital' mode and 24kHz in its 'Scorched cassette' mode. For a genuine Beads experience, set the disting NT's engine to 48kHz, or to 32kHz for 'Cold digital'. The NT does not support running the hardware at 24kHz, but we use an option in the Beads source code to emulate 24kHz when the hardware is at 48kHz.",
   "categories": [
-    "Granular Synthesis",
-    "Texture Synthesis",
-    "Audio Processing"
+    "granular synthesis",
+    "texture synthesis",
+    "reverb"
   ],
   "parameters": [
     {
@@ -20,7 +20,7 @@
       "name": "Latch",
       "min": 0,
       "max": 1,
-      "default": 0,
+      "default": 1,
       "description": "Enables Latched grain generation; enabled on the hardware Beads by pressing Freeze and Seed together."
     },
     {
@@ -35,88 +35,77 @@
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "description": "Recreates the function of the Density pot on Beads.",
-      "unit": "%"
+      "description": "Recreates the function of the Density pot on Beads."
     },
     {
       "name": "Time",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "description": "Recreates the function of the Time pot on Beads.",
-      "unit": "%"
+      "description": "Recreates the function of the Time pot on Beads."
     },
     {
       "name": "Time atten",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "description": "The attenurandomizer for Time.",
-      "unit": "%"
+      "description": "The attenurandomizer for Time."
     },
     {
       "name": "Size",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "description": "Recreates the function of the Size pot on Beads.",
-      "unit": "%"
+      "description": "Recreates the function of the Size pot on Beads."
     },
     {
       "name": "Size atten",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "description": "The attenurandomizer for Size.",
-      "unit": "%"
+      "description": "The attenurandomizer for Size."
     },
     {
       "name": "Shape",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "description": "Recreates the function of the Shape pot on Beads.",
-      "unit": "%"
+      "description": "Recreates the function of the Shape pot on Beads."
     },
     {
       "name": "Shape atten",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "description": "The attenurandomizer for Shape.",
-      "unit": "%"
+      "description": "The attenurandomizer for Shape."
     },
     {
       "name": "Pitch",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "description": "Recreates the function of the Pitch pot on Beads.",
-      "unit": "%"
+      "description": "Recreates the function of the Pitch pot on Beads."
     },
     {
       "name": "Pitch atten",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "description": "The attenurandomizer for Pitch.",
-      "unit": "%"
+      "description": "The attenurandomizer for Pitch."
     },
     {
       "name": "Wet/dry",
       "min": 0.0,
       "max": 100.0,
       "default": 50.0,
-      "description": "The wet/dry mix.",
-      "unit": "%"
+      "description": "The wet/dry mix."
     },
     {
       "name": "Feedback",
       "min": 0.0,
       "max": 100.0,
       "default": 50.0,
-      "description": "The amount of feedback.",
-      "unit": "%"
+      "description": "The amount of feedback."
     },
     {
       "name": "Reverb enable",
@@ -130,8 +119,7 @@
       "min": 0.0,
       "max": 100.0,
       "default": 50.0,
-      "description": "The amount of reverb.",
-      "unit": "%"
+      "description": "The amount of reverb."
     },
     {
       "name": "Quality",
@@ -166,58 +154,17 @@
       "min": 0,
       "max": 255,
       "default": 0,
-      "description": "Sets the input gain, or enables automatic gain control. The AGC is reset when entering or leaving synth mode, and when changing between mono and stereo operation."
+      "description": "Sets the input gain, or enables automatic gain control. The AGC is reset when entering or leaving synth mode, and when changing between mono and stereo operation (on the hardware Beads, this is done when (un)patching cables or when holding the audio quality button for 1s)."
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "The standard Add/Replace mode selector."
+      "description": "The standard Add/Replace mode selector as described above."
     }
   ],
   "input_ports": [
-    {
-      "name": "Left audio input",
-      "description": "Left audio input bus for granular synthesis source"
-    },
-    {
-      "name": "Right audio input",
-      "description": "Right audio input bus for granular synthesis source"
-    },
-    {
-      "name": "Freeze",
-      "description": "CV input for freeze control"
-    },
-    {
-      "name": "Seed",
-      "description": "CV input for seed/grain generation"
-    },
-    {
-      "name": "Density",
-      "description": "CV input for density control",
-      "unit": "%"
-    },
-    {
-      "name": "Time",
-      "description": "CV input for time control",
-      "unit": "%"
-    },
-    {
-      "name": "Size",
-      "description": "CV input for size control",
-      "unit": "%"
-    },
-    {
-      "name": "Shape",
-      "description": "CV input for shape control",
-      "unit": "%"
-    },
-    {
-      "name": "Pitch",
-      "description": "CV input for pitch control",
-      "unit": "%"
-    },
     {
       "name": "Left input",
       "description": "The left audio input bus."
@@ -257,24 +204,16 @@
   ],
   "output_ports": [
     {
-      "name": "Left audio output",
-      "description": "Left audio output"
-    },
-    {
-      "name": "Right audio output",
-      "description": "Right audio output (can be gate output)"
-    },
-    {
-      "name": "Gate output",
-      "description": "Makes the right output a gate. (Assign + Seed button combo on Beads.)"
-    },
-    {
       "name": "Left output",
       "description": "The left audio output bus."
     },
     {
       "name": "Right output",
       "description": "The right audio output bus."
+    },
+    {
+      "name": "Gate output",
+      "description": "Makes the right output a gate. (Assign + Seed button combo on Beads.)"
     }
   ]
 }

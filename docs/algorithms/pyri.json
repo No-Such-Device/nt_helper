@@ -2,17 +2,18 @@
   "guid": "pyri",
   "name": "Poly Resonator",
   "short_description": "It's lots of Rings!",
-  "description": "This algorithm is a polysynth where each voice is essentially a Rings (the open source Rings module by Émilie Gillet). Rings itself does support a kind of polyphony, but it's limited by having a single pitch and gate input - it's very much designed so that only one note is triggered at a time. This algorithm gives you a full Rings implementation for each voice, with the convenience of shared parameter control.",
+  "description": "This algorithm is a polysynth where each voice is essentially a Rings (the open source Rings module by Émilie Gillet). Rings itself does support a kind of polyphony, but it's limited by having a single pitch and gate input - it's very much designed so that only one note is triggered at a time. This algorithm gives you a full Rings implementation for each voice, with the convenience of shared parameter control. Rings has a hidden internal parameter called 'resolution'. Essentially, it's the number of resonator building blocks that contribute to the overall sound. A Rings with no polyphony uses a resolution of 64; when you turn on polyphony, that 64 is divided by the number of voices e.g. if the polyphony is 4, each voice has a resolution of 16. This keeps the CPU load roughly constant. This algorithm allows you to control the resolution manually, so you can choose both the sound that you want and its CPU cost. It defaults to 16, so it sounds the same as a Rings set to 4 voice polyphony.",
   "categories": [
     "Synth",
     "Resonator",
     "Polysynth"
   ],
+  "gui_description": "The display shows the notes being played by the various voices. Note that Rings voices never really end – in theory they decay forever.",
   "specifications": [
     {
       "name": "Voices",
-      "value": "1-8",
-      "description": "The number of simultaneous voices."
+      "min": 1,
+      "max": 8
     }
   ],
   "parameters": [
@@ -35,22 +36,16 @@
       "min": -36,
       "max": 24,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "Provides a coarse tuning control.",
-      "unit": "ST"
+      "type": "toggle"
     },
     {
       "name": "Fine tune",
       "min": -100,
       "max": 100,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "Provides a fine tuning control.",
-      "unit": "cents"
+      "type": "toggle"
     },
     {
       "name": "Resolution",
@@ -106,62 +101,44 @@
       "min": -40,
       "max": 12,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "A gain applied to the input audio, before it hits the resonator.",
-      "unit": "dB"
+      "type": "toggle"
     },
     {
       "name": "Odd output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
-      "description": "The Add/Replace mode for the Odd output."
+      "description": "The standard Add/Replace mode selector as described above, for the Odd output."
     },
     {
       "name": "Even output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
-      "description": "The Add/Replace mode for the Even output."
+      "description": "The standard Add/Replace mode selector as described above, for the Even output."
     },
     {
       "name": "Output gain",
       "min": -40,
       "max": 12,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The output level (of both the Odd and Even outputs).",
-      "unit": "dB"
+      "type": "toggle"
     },
     {
       "name": "Dry gain",
       "min": -40,
       "max": 12,
       "default": -40,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The level of the input audio mixed into the output(s).",
-      "unit": "dB"
+      "type": "toggle"
     },
     {
       "name": "MIDI channel",
       "min": 0,
       "max": 16,
       "default": 1,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The MIDI channel to listen on."
     },
     {
@@ -169,19 +146,13 @@
       "min": 1,
       "max": 16,
       "default": 1,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
-      "description": "Controls how the algorithm will respond to MPE. See above."
+      "description": "Controls how the algorithm will respond to MPE."
     },
     {
       "name": "I2C channel",
       "min": 0,
       "max": 255,
       "default": 1,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "Sets the I2C channel."
     },
     {
@@ -189,9 +160,6 @@
       "min": 0,
       "max": 48,
       "default": 2,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The MIDI pitch bend range."
     },
     {
@@ -199,19 +167,13 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
-      "description": "The standard polysynth sustain mode parameter. See above."
+      "description": "The standard polysynth sustain mode parameter."
     },
     {
       "name": "Sustain",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "Directly controls the sustain (like a MIDI sustain pedal)."
     },
     {
@@ -219,20 +181,14 @@
       "min": -100,
       "max": 100,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The amount by which pressure (per note for MPE) affects the note volume.",
-      "unit": "%"
+      "type": "toggle"
     },
     {
       "name": "Press -> structure",
       "min": -127,
       "max": 127,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The amount by which pressure (per note for MPE) affects the structure."
     },
     {
@@ -240,9 +196,6 @@
       "min": -127,
       "max": 127,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The amount by which pressure (per note for MPE) affects the brightness."
     },
     {
@@ -250,9 +203,6 @@
       "min": -127,
       "max": 127,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The amount by which pressure (per note for MPE) affects the damping."
     },
     {
@@ -260,9 +210,6 @@
       "min": -127,
       "max": 127,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The amount by which pressure (per note for MPE) affects the position."
     },
     {
@@ -270,20 +217,14 @@
       "min": -100,
       "max": 100,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The amount by which the MPE Y dimension affects the note volume.",
-      "unit": "%"
+      "type": "toggle"
     },
     {
       "name": "MPE Y -> structure",
       "min": -127,
       "max": 127,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The amount by which the MPE Y dimension affects the structure."
     },
     {
@@ -291,9 +232,6 @@
       "min": -127,
       "max": 127,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The amount by which the MPE Y dimension affects the brightness."
     },
     {
@@ -301,9 +239,6 @@
       "min": -127,
       "max": 127,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The amount by which the MPE Y dimension affects the damping."
     },
     {
@@ -311,26 +246,59 @@
       "min": -127,
       "max": 127,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The amount by which the MPE Y dimension affects the position."
+    },
+    {
+      "name": "Vel -> volume",
+      "min": 0,
+      "max": 100,
+      "default": 100,
+      "description": "The amount by which velocity affects the note volume.",
+      "type": "toggle"
+    },
+    {
+      "name": "Vel -> structure",
+      "min": -127,
+      "max": 127,
+      "default": 0,
+      "description": "The amount by which velocity affects the structure."
+    },
+    {
+      "name": "Vel -> brightness",
+      "min": -127,
+      "max": 127,
+      "default": 0,
+      "description": "The amount by which velocity affects the brightness."
+    },
+    {
+      "name": "Vel -> damping",
+      "min": -127,
+      "max": 127,
+      "default": 0,
+      "description": "The amount by which velocity affects the damping."
+    },
+    {
+      "name": "Vel -> position",
+      "min": -127,
+      "max": 127,
+      "default": 0,
+      "description": "The amount by which velocity affects the position."
     }
   ],
   "input_ports": [
     {
       "name": "Audio input",
-      "description": "The audio input to the resonator."
+      "description": "The audio signal input to the resonator"
     }
   ],
   "output_ports": [
     {
       "name": "Odd output",
-      "description": "The Odd output of the resonator."
+      "description": "The Odd output of the resonator"
     },
     {
       "name": "Even output",
-      "description": "The Even output of the resonator."
+      "description": "The Even output of the resonator"
     }
   ]
 }

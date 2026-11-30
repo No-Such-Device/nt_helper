@@ -4,8 +4,12 @@
   "short_description": "Low/High pass filter",
   "description": "This algorithm is an implementation of the disting mk4 algorithm of the same name. The algorithm is a filter which sweeps from lowpass to highpass on a single control. The Sweep parameter sets the filter cutoff. At the central, zero position no filter effect is applied. If the sweep goes negative, a lowpass filter is applied, with a cutoff frequency that sweeps down the more you go. If the sweep goes positive, a highpass filter is applied, with a cutoff frequency that sweeps up the more you go. There is a deadzone around zero where the filter has no effect, indicated by \">DRY<\" next to the parameter value.",
   "categories": [
-    "Filter",
-    "Audio"
+    "filter"
+  ],
+  "use_cases": [
+    "lowpass filtering",
+    "highpass filtering",
+    "filter sweep"
   ],
   "parameters": [
     {
@@ -13,46 +17,42 @@
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "is_bus": false,
-      "description": "Controls the filter sweep.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_common": false,
+      "is_bus": false
     },
     {
       "name": "Resonance",
       "min": 0,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "Sets the filter resonance/Q.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_common": false,
+      "is_bus": false
     },
     {
       "name": "Width",
       "min": 1,
       "max": 8,
       "default": 1,
-      "is_bus": false,
-      "description": "The number of busses to process, starting from the Input. For example, for a stereo signal, set this to 2."
-    },
-    {
-      "name": "Output mode",
-      "enum_values": [
-        "Add",
-        "Replace"
-      ],
+      "type": "folder",
+      "is_per_channel": false,
+      "is_common": true,
       "is_bus": false
     }
   ],
   "input_ports": [
     {
       "name": "Input",
-      "description": "The first input bus to process."
+      "description": ""
     }
   ],
   "output_ports": [
     {
       "name": "Output",
-      "description": "The first output bus."
+      "description": ""
     }
   ]
 }

@@ -4,7 +4,7 @@
   "short_description": "An extra playback head",
   "description": "This algorithm shares the sequence of another Step Sequencer algorithm (above), and replicates the parameters that define how that sequence is played. This allows you to, for example, have the same sequence played in different directions simultaneously, or at different speeds, or with different transpositions.\n\nThe Step Sequencer Head refers to the nearest Step Sequencer above it in the algorithm list. You can have as many Step Sequencer Heads as you like for each Step Sequencer.",
   "categories": [
-    "Sequencer",
+    "Sequencing",
     "Step Sequencer"
   ],
   "parameters": [
@@ -34,14 +34,14 @@
       "min": 0,
       "max": 6,
       "default": 0,
-      "description": "The sequencer direction."
+      "description": "The sequencer direction. See above."
     },
     {
       "name": "Permutation",
       "min": 0,
       "max": 3,
       "default": 0,
-      "description": "The sequencer permutation."
+      "description": "The sequencer permutation. See above."
     },
     {
       "name": "Gate type",
@@ -59,8 +59,7 @@
       "enum_values": [
         "% of clock",
         "Trigger"
-      ],
-      "unit": "%"
+      ]
     },
     {
       "name": "Trigger length",
@@ -68,15 +67,17 @@
       "max": 100,
       "default": 10,
       "description": "Sets the length of the gate output if the type is \"Trigger\".",
-      "unit": "ms"
+      "enum_values": [
+        "% of clock",
+        "Trigger"
+      ]
     },
     {
       "name": "Glide",
       "min": 0,
       "max": 1000,
       "default": 100,
-      "description": "Sets the glide time for tied notes.",
-      "unit": "ms"
+      "description": "Sets the glide time for tied notes."
     },
     {
       "name": "Octave",
@@ -90,50 +91,49 @@
       "min": -60,
       "max": 60,
       "default": 0,
-      "description": "Transposes the sequence in semitones.",
-      "unit": "ST"
+      "description": "Transposes the sequence in semitones."
     },
     {
       "name": "Reset mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Sets the mode for the reset input. The options are: the input is a reset trigger, or the input is a run/stop signal."
+      "description": "Sets the mode for the reset input. The options are: the input is a reset trigger. The input is a run/stop signal."
     },
     {
       "name": "Pitch output mode",
       "min": 0,
       "max": 1,
       "default": 1,
-      "description": "The standard Add/Replace mode selector for the pitch CV output."
+      "description": "The standard Add/Replace mode selector as described above, for the pitch CV output."
     },
     {
       "name": "Gate output mode",
       "min": 0,
       "max": 1,
       "default": 1,
-      "description": "The standard Add/Replace mode selector for the gate output."
+      "description": "The standard Add/Replace mode selector as described above, for the gate output."
     },
     {
       "name": "Velocity output mode",
       "min": 0,
       "max": 1,
       "default": 1,
-      "description": "The standard Add/Replace mode selector for the velocity output."
+      "description": "The standard Add/Replace mode selector as described above, for the velocity output."
     },
     {
       "name": "Mod output mode",
       "min": 0,
       "max": 1,
       "default": 1,
-      "description": "The standard Add/Replace mode selector for the modulation CV output."
+      "description": "The standard Add/Replace mode selector as described above, for the modulation CV output."
     },
     {
       "name": "Step output mode",
       "min": 0,
       "max": 1,
       "default": 1,
-      "description": "The standard Add/Replace mode selector for the step CV output."
+      "description": "The standard Add/Replace mode selector as described above, for the step CV output."
     },
     {
       "name": "Follow MIDI clock",

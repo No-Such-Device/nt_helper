@@ -4,9 +4,9 @@
   "short_description": "Min/max, or half-wave rectifier",
   "description": "This simple algorithm computes the minimum and maximum of two input voltages. Note that with one input disabled, or at 0V, this effectively performs half-wave rectification.",
   "categories": [
-    "Math",
-    "Signal Processing",
-    "Rectification"
+    "signal processing",
+    "math",
+    "utility"
   ],
   "parameters": [
     {

@@ -1,0 +1,96 @@
+{
+  "guid": "phsd",
+  "name": "Phaser (Digital)",
+  "short_description": "Modern phaser effect",
+  "description": "This algorithm is a 'modern' variant of the Phaser (Analogue) algorithm, using 2-pole digital all-pass filters, which means the notches in the frequency spectrum can be placed with more control. You may like to apply an LFO to the centre CV input.",
+  "categories": [
+    "modulation",
+    "effect"
+  ],
+  "use_cases": [
+    "creating phaser effects",
+    "sweeping frequency notches with LFO"
+  ],
+  "parameters": [
+    {
+      "name": "Centre",
+      "min": 0,
+      "max": 1000,
+      "default": 500,
+      "description": "Sets the centre frequency of the notches in the frequency response. Exponential scaling, from 50Hz to 20kHz."
+    },
+    {
+      "name": "Spread",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 1.0,
+      "description": "Sets the amount by which the notches are spread out, in octaves."
+    },
+    {
+      "name": "Notches",
+      "min": 1,
+      "max": 16,
+      "default": 4,
+      "description": "Sets the number of notches."
+    },
+    {
+      "name": "Feedback",
+      "min": -100.0,
+      "max": 100.0,
+      "default": 0.0,
+      "defaultValue": 0.0,
+      "description": "Sets the amount of feedback around the effect. Negative values invert the signal."
+    },
+    {
+      "name": "Mix",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "description": "The output wet/dry mix."
+    },
+    {
+      "name": "Level",
+      "min": -40,
+      "max": 0,
+      "default": 0,
+      "description": "The output gain applied to the effected signal."
+    },
+    {
+      "name": "Invert",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If set, the wet signal is inverted before being combined with the dry signal, which shifts the position of the notches and gives a different sound."
+    },
+    {
+      "name": "Width",
+      "min": 1,
+      "max": 8,
+      "default": 1,
+      "description": "The number of busses to process, starting from the Input. For example, for a stereo signal, set this to 2."
+    },
+    {
+      "name": "Output mode",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "The standard Add/Replace mode selector."
+    }
+  ],
+  "input_ports": [
+    {
+      "name": "Input",
+      "description": "The first audio input bus."
+    },
+    {
+      "name": "Centre input",
+      "description": "The bus to use for the centre CV, which shifts the centre frequency with a 1V/octave scaling."
+    }
+  ],
+  "output_ports": [
+    {
+      "name": "Output",
+      "description": "The first output bus."
+    }
+  ]
+}

@@ -2,13 +2,20 @@
   "guid": "pyfe",
   "name": "Poly FM (Editable)",
   "short_description": "A polyphonic FM synthesizer",
-  "description": "This algorithm is a version of the Poly FM algorithm (above) which forgoes multi-timbrality in favour of being able to edit the actual FM voice parameters, just as if you were editing a real DX7. Please refer to the documentation of the Poly FM algorithm for everything not covered here.",
+  "description": "This algorithm is a version of the Poly FM algorithm which forgoes multi-timbrality in favour of being able to edit the actual FM voice parameters, just as if you were editing a real DX7. Banks are loaded from the MicroSD card. This version has a 'Confirm' step before changing to a new voice. If you edit one of the FM voice parameters, three changes occur in the UI: a star (*) will appear next to the voice name, 'EDITED' will appear in the algorithm's UI, and the original (unedited) parameter values will appear down the right side of the display. Any changes you make can be saved back to the bank on the MicroSD card. This algorithm supports a subset of Yamaha's System Exclusive protocol for editing the DX7, enabling you to use the algorithm with editor/librarian apps on your computer.",
   "categories": [
-    "Synthesis",
-    "FM",
-    "Polyphonic"
+    "synthesizer",
+    "fm",
+    "polyphonic"
   ],
-  "parameters": [],
+  "parameters": [
+    {
+      "name": "Voices",
+      "min": 1,
+      "max": 24,
+      "description": "The number of simultaneous voices."
+    }
+  ],
   "input_ports": [],
   "output_ports": []
 }

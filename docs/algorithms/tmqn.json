@@ -2,23 +2,10 @@
   "guid": "tmqn",
   "name": "Temporal MIDI Quantizer",
   "short_description": "Quantizes MIDI notes in time",
-  "description": "This algorithm is a MIDI quantizer, but not a pitch quantizer – it quantizes the position of notes in time (much like applying quantization to the timing of a MIDI clip in your DAW). Timing can be derived from MIDI clock or from clock pulses on the algorithm's input bus. It only affects MIDI notes – other MIDI messages are not processed. Because there is no concept of 'replacing' or 'consuming' MIDI events in the disting NT, you will usually want to use different input and output MIDI channels e.g. receive MIDI notes from your keyboard on channel 1 and output quantized notes on channel 2, and then have your synth algorithm(s) respond on channel 2.",
+  "description": "This algorithm is a MIDI quantizer, but not a pitch quantizer – it quantizes the position of notes in time (much like applying quantization to the timing of a MIDI clip in your DAW). Timing can be derived from MIDI clock or from clock pulses on the algorithm's input bus.\n\nIt only affects MIDI notes – other MIDI messages are not processed.\n\nBecause there is no concept of 'replacing' or 'consuming' MIDI events in the disting NT, you will usually want to use different input and output MIDI channels e.g. receive MIDI notes from your keyboard on channel 1 and output quantized notes on channel 2, and then have your synth algorithm(s) respond on channel 2.",
   "categories": [
     "MIDI",
-    "Quantization",
-    "Timing"
-  ],
-  "use_cases": [
-    "Quantizing MIDI note timing",
-    "Tightening up MIDI performance timing",
-    "Syncing MIDI notes to a clock source"
-  ],
-  "specifications": [
-    {
-      "name": "Channels",
-      "value": "1-16",
-      "description": "The number of MIDI channels to process."
-    }
+    "Quantization"
   ],
   "parameters": [
     {
@@ -26,20 +13,19 @@
       "min": 0,
       "max": 2,
       "default": 0,
-      "scope": "common",
       "description": "The timing source to sync to: None, MIDI, or Clock.",
       "enum_values": [
         "None",
         "MIDI",
         "Clock"
-      ]
+      ],
+      "type": "enum"
     },
     {
       "name": "Output to breakout",
       "min": 0,
       "max": 1,
       "default": 0,
-      "scope": "common",
       "description": "Enables MIDI output to the breakout."
     },
     {
@@ -47,7 +33,6 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "scope": "common",
       "description": "Enables MIDI output to the Select Bus."
     },
     {
@@ -55,7 +40,6 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "scope": "common",
       "description": "Enables MIDI output to USB."
     },
     {
@@ -63,7 +47,6 @@
       "min": 0,
       "max": 1,
       "default": 1,
-      "scope": "common",
       "description": "Enables internal MIDI output – that is, MIDI is sent to the other algorithms."
     },
     {
@@ -71,15 +54,14 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "scope": "per-channel",
-      "description": "Enables the channel."
+      "description": "Enables the channel.",
+      "type": "toggle"
     },
     {
       "name": "Input channel",
       "min": 1,
       "max": 16,
       "default": 1,
-      "scope": "per-channel",
       "description": "The MIDI channel on which to receive notes."
     },
     {
@@ -87,7 +69,6 @@
       "min": 1,
       "max": 16,
       "default": 2,
-      "scope": "per-channel",
       "description": "The MIDI channel on which to send notes."
     },
     {
@@ -95,7 +76,6 @@
       "min": 0,
       "max": 19,
       "default": 9,
-      "scope": "per-channel",
       "description": "The MIDI clock divisor, if Sync is set to MIDI."
     },
     {
@@ -103,19 +83,20 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "scope": "per-channel",
-      "description": "If enabled, notes that are already over by the time the clock pulse comes around are suppressed."
+      "description": "If enabled, notes that are already over by the time the clock pulse comes around are suppressed.",
+      "type": "toggle"
     }
   ],
   "input_ports": [
     {
-      "name": "Clock",
-      "description": "Clock pulses input for timing when Sync is set to Clock."
-    },
-    {
       "name": "Clock input",
-      "description": "The input bus to use for clock if Sync is set to Clock."
+      "description": "Input bus for clock pulses when Sync is set to Clock"
     }
   ],
-  "output_ports": []
+  "output_ports": [
+    {
+      "name": "MIDI output",
+      "description": "Quantized MIDI notes output to breakout, select bus, USB, or internal"
+    }
+  ]
 }

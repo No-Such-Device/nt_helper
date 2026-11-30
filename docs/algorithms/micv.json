@@ -1,0 +1,535 @@
+{
+  "guid": "micv",
+  "name": "MIDI/CV",
+  "short_description": "A flexible MIDI to CV converter",
+  "description": "This algorithm is a MIDI (notes) to CV converter, based on that in the Expert Sleepers FH-2 module. It supports monophonic, polyphonic, and MPE operation.",
+  "categories": [
+    "MIDI",
+    "CV",
+    "Converter"
+  ],
+  "use_cases": [
+    "Converting MIDI notes to CV for analog synthesis",
+    "Polyphonic MIDI to CV with voice allocation",
+    "MPE (MIDI Polyphonic Expression) to CV conversion",
+    "Monophonic MIDI to CV with portamento"
+  ],
+  "parameters": [
+    {
+      "name": "Type",
+      "min": 0,
+      "max": 2,
+      "default": 0,
+      "description": "The converter type – one of 'Monophonic', 'Polyphonic', or 'MPE'.",
+      "enum_values": [
+        "Monophonic",
+        "Polyphonic",
+        "MPE"
+      ]
+    },
+    {
+      "name": "Voices",
+      "min": 1,
+      "max": 16,
+      "default": 1,
+      "description": "The number of voices (polyphonic and MPE types only)."
+    },
+    {
+      "name": "Voice allocation",
+      "min": 0,
+      "max": 6,
+      "default": 0,
+      "description": "The voice allocation scheme (polyphonic and MPE types only).",
+      "enum_values": [
+        "Round robin",
+        "Lowest voice",
+        "Unison",
+        "Unison 2",
+        "Note range",
+        "Alternating",
+        "Random"
+      ]
+    },
+    {
+      "name": "Prevent stealing",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If enabled, prevents voice stealing (polyphonic and MPE types only)."
+    },
+    {
+      "name": "MIDI channel",
+      "min": 0,
+      "max": 16,
+      "default": 1,
+      "description": "The MIDI channel to respond to, or 'Off'. For the MPE type, this is the MPE global channel."
+    },
+    {
+      "name": "MPE channels",
+      "min": 1,
+      "max": 16,
+      "default": 16,
+      "description": "The last MIDI channel to respond to, if the converter type is MPE."
+    },
+    {
+      "name": "I2C channel",
+      "min": 0,
+      "max": 255,
+      "default": 0,
+      "description": "Sets the I2C channel, or 'Off'."
+    },
+    {
+      "name": "Min note",
+      "min": 0,
+      "max": 127,
+      "default": 0,
+      "description": "The lowest MIDI note (inclusive) to respond to."
+    },
+    {
+      "name": "Max note",
+      "min": 0,
+      "max": 127,
+      "default": 127,
+      "description": "The highest MIDI note (inclusive) to respond to."
+    },
+    {
+      "name": "Stride",
+      "min": 1,
+      "max": 32,
+      "default": 1,
+      "description": "Sets the spacing between the per-voice sets of outputs (polyphonic and MPE types only)."
+    },
+    {
+      "name": "ES-5 stride",
+      "min": 1,
+      "max": 32,
+      "default": 1,
+      "description": "Sets the spacing between the per-voice sets of ES-5 gate outputs (polyphonic and MPE types only)."
+    },
+    {
+      "name": "Gate",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "If enabled, each voice has a gate output, which is 5V while the note is held."
+    },
+    {
+      "name": "Pitch",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "If enabled, each voice has a pitch CV output."
+    },
+    {
+      "name": "Velocity gate",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If enabled, each voice has a velocity gate output, that is, a gate output the level of which is set by the note on velocity."
+    },
+    {
+      "name": "Velocity",
+      "min": 0,
+      "max": 2,
+      "default": 0,
+      "description": "If enabled, each voice has a velocity output. If set to 'Inverted', the output is inverted, that is, higher velocity means lower voltage."
+    },
+    {
+      "name": "Release velocity",
+      "min": 0,
+      "max": 2,
+      "default": 0,
+      "description": "If enabled, each voice has a release velocity output. If set to 'Inverted', the output is inverted, that is, higher velocity means lower voltage."
+    },
+    {
+      "name": "Trigger",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If enabled, each voice has a trigger output, which fires a 5V pulse at each note on."
+    },
+    {
+      "name": "Envelope",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If enabled, each voice has an envelope output."
+    },
+    {
+      "name": "Poly pressure",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If enabled, each voice has an aftertouch output, using polyphonic aftertouch, and also per-voice channel pressure for the MPE type."
+    },
+    {
+      "name": "Random",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If enabled, each voice has an output for a random voltage, updated at the start of each note."
+    },
+    {
+      "name": "MPE Y CC",
+      "min": 0,
+      "max": 127,
+      "default": 0,
+      "description": "The MIDI CC number for the MPE 'Y dimension' output of each voice, or 'Off' (MPE type only)."
+    },
+    {
+      "name": "Gate mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the gate outputs."
+    },
+    {
+      "name": "Pitch mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the pitch outputs."
+    },
+    {
+      "name": "Velocity gate mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the velocity gate outputs."
+    },
+    {
+      "name": "Velocity mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the velocity outputs."
+    },
+    {
+      "name": "Release velocity mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the release velocity outputs."
+    },
+    {
+      "name": "Trigger mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the trigger outputs."
+    },
+    {
+      "name": "Envelope mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the envelope outputs."
+    },
+    {
+      "name": "Poly pressure mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the poly pressure outputs."
+    },
+    {
+      "name": "Random mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the random outputs."
+    },
+    {
+      "name": "MPE Y CC mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the MPE Y outputs."
+    },
+    {
+      "name": "Paraphonic gate",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If enabled, the converter has a paraphonic gate output, that is, a gate output that is high when one or more notes are held down (or sustained). Polyphonic and MPE types only."
+    },
+    {
+      "name": "Aftertouch",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If enabled, the converter has an aftertouch (aka channel pressure) output. Not used by the MPE type, which sends channel pressure to the voices' aftertouch outputs instead."
+    },
+    {
+      "name": "Bend",
+      "min": 0,
+      "max": 2,
+      "default": 0,
+      "description": "If 'Single', the converter has an output for pitch bend, which goes from 0V at full bend down, through 0.5V with no bend, to 1V at full bend up. If 'Double', the converter has two outputs for pitch bend – one for bend up, and a second for bend down."
+    },
+    {
+      "name": "Paraphonic gate mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the paraphonic gate output."
+    },
+    {
+      "name": "Aftertouch mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the aftertouch output."
+    },
+    {
+      "name": "Bend mode",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "The standard Add/Replace mode selector for the bend output(s)."
+    },
+    {
+      "name": "Transpose",
+      "min": -60,
+      "max": 60,
+      "default": 0,
+      "description": "Transposes the converter's notes up or down, in semitones.",
+      "type": "string"
+    },
+    {
+      "name": "Portamento",
+      "min": 0,
+      "max": 1000,
+      "default": 0,
+      "description": "Sets a glide time between notes played legato ('fingered portamento'), or 'Off'. Exponential scaling from 5ms to 5s. Used by the monophonic type, and by the unison voice allocation schemes."
+    },
+    {
+      "name": "Trigger length",
+      "min": 1,
+      "max": 500,
+      "default": 10,
+      "description": "Length of all triggers, in milliseconds. This also sets the length of the gap in the gate made by 'Interrupt gate'.",
+      "type": "string"
+    },
+    {
+      "name": "Sustain mode",
+      "min": 0,
+      "max": 3,
+      "default": 1,
+      "description": "Controls whether MIDI CCs 64 and 66 are used in their normal role as sustain and sostenuto pedals – one of 'Off', 'Sustain', 'Sostenuto', or 'Both'.",
+      "enum_values": [
+        "Off",
+        "Sustain",
+        "Sostenuto",
+        "Both"
+      ]
+    },
+    {
+      "name": "Legato velocity",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "description": "When enabled, playing legato with the monophonic type uses the note velocity only from the first note in a phrase."
+    },
+    {
+      "name": "Random depth",
+      "min": 0.0,
+      "max": 10.0,
+      "default": 10.0,
+      "description": "Sets the scaling of the random voltages. The random outputs produce voltages between plus and minus this value.",
+      "type": "string"
+    },
+    {
+      "name": "Velocity min",
+      "min": -10.0,
+      "max": 10.0,
+      "default": 0.0,
+      "description": "The voltage output for a velocity of 0.",
+      "type": "string"
+    },
+    {
+      "name": "Velocity max",
+      "min": -10.0,
+      "max": 10.0,
+      "default": 5.0,
+      "description": "The voltage output for a velocity of 127.",
+      "type": "string"
+    },
+    {
+      "name": "Pressure min",
+      "min": -10.0,
+      "max": 10.0,
+      "default": 0.0,
+      "description": "The voltage output for an aftertouch value of 0.",
+      "type": "string"
+    },
+    {
+      "name": "Pressure max",
+      "min": -10.0,
+      "max": 10.0,
+      "default": 5.0,
+      "description": "The voltage output for an aftertouch value of 127.",
+      "type": "string"
+    },
+    {
+      "name": "MPE Y min",
+      "min": -10.0,
+      "max": 10.0,
+      "default": 0.0,
+      "description": "The voltage output for an MPE Y dimension value of 0.",
+      "type": "string"
+    },
+    {
+      "name": "MPE Y max",
+      "min": -10.0,
+      "max": 10.0,
+      "default": 5.0,
+      "description": "The voltage output for an MPE Y dimension value of 127.",
+      "type": "string"
+    },
+    {
+      "name": "Mono retrigger",
+      "min": 0,
+      "max": 2,
+      "default": 0,
+      "description": "Controls when triggers and envelopes are fired for the monophonic type.",
+      "enum_values": [
+        "Off",
+        "Attack",
+        "Both"
+      ]
+    },
+    {
+      "name": "Interrupt gate",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If enabled, the gate will briefly go low when playing a new note legato, so an external envelope can be retriggered."
+    },
+    {
+      "name": "Gated aftertouch",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If enabled, the aftertouch outputs are automatically set to zero when all keys are released."
+    },
+    {
+      "name": "Bend range up",
+      "min": 0,
+      "max": 60,
+      "default": 2,
+      "description": "Pitch bend depth for bending up, in semitones."
+    },
+    {
+      "name": "Bend range down",
+      "min": -1,
+      "max": 60,
+      "default": -1,
+      "description": "Pitch bend depth for bending down, in semitones. If 'Same' (-1), 'Bend range up' is used for pitch bend in both directions."
+    },
+    {
+      "name": "Attack",
+      "min": 0,
+      "max": 1000,
+      "default": 500,
+      "description": "The envelope's attack time. Exponential scaling from 1/1000 of the 'Time range' up to the full 'Time range'."
+    },
+    {
+      "name": "Decay",
+      "min": 0,
+      "max": 1000,
+      "default": 500,
+      "description": "The envelope's decay time, scaled as 'Attack'."
+    },
+    {
+      "name": "Sustain",
+      "min": 0.0,
+      "max": 100.0,
+      "default": 50.0,
+      "description": "The envelope's sustain level.",
+      "type": "string"
+    },
+    {
+      "name": "Release",
+      "min": 0,
+      "max": 1000,
+      "default": 500,
+      "description": "The envelope's release time, scaled as 'Attack'."
+    },
+    {
+      "name": "Time range",
+      "min": 0,
+      "max": 7,
+      "default": 2,
+      "description": "Defines the time range for the Attack, Decay, and Release controls.",
+      "enum_values": [
+        "200ms",
+        "500ms",
+        "1s",
+        "2s",
+        "5s",
+        "10s",
+        "20s",
+        "50s"
+      ]
+    },
+    {
+      "name": "Attack shape",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "description": "The envelope's attack shape, from an exaggerated exponential curve at 0 to an almost linear shape at 100.",
+      "type": "string"
+    },
+    {
+      "name": "Decay shape",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "description": "The envelope's decay shape, as 'Attack shape'.",
+      "type": "string"
+    },
+    {
+      "name": "Release shape",
+      "min": 0,
+      "max": 100,
+      "default": 50,
+      "description": "The envelope's release shape, as 'Attack shape'.",
+      "type": "string"
+    },
+    {
+      "name": "Depth",
+      "min": -10.0,
+      "max": 10.0,
+      "default": 8.0,
+      "description": "The envelope's depth, that is, its amplitude. Negative values give a negative-going envelope.",
+      "type": "string"
+    },
+    {
+      "name": "Velocity depth",
+      "min": -100,
+      "max": 100,
+      "default": 0,
+      "description": "The amount by which the note on velocity affects the envelope's depth. At 0%, the velocity has no effect on the envelope. For positive values, the envelope's depth is increasingly affected by velocity. For negative values, the envelope's depth is inversely related to the velocity.",
+      "type": "string"
+    },
+    {
+      "name": "Zero start",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If enabled, envelopes start from zero at every note on. Otherwise, the attack portion ramps up from the current envelope value."
+    }
+  ],
+  "input_ports": [],
+  "output_ports": [
+    {
+      "name": "First output",
+      "description": "The first bus used by the converter."
+    },
+    {
+      "name": "First ES-5 output",
+      "description": "The first ES-5 gate output used by the converter, or 'Off' to use busses for gates."
+    }
+  ]
+}

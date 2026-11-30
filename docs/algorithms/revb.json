@@ -4,14 +4,8 @@
   "short_description": "A general purpose reverb effect",
   "description": "This algorithm offers a classic algorithmic reverb effect. It does not seek to emulate any particular hardware, or for that matter, any particular physical reverberant space.",
   "categories": [
-    "Effects",
     "Reverb",
-    "Time-based"
-  ],
-  "use_cases": [
-    "Adding reverb to audio signals",
-    "Creating spatial effects",
-    "General purpose algorithmic reverb"
+    "Effect"
   ],
   "parameters": [
     {
@@ -19,116 +13,110 @@
       "min": 0,
       "max": 100,
       "default": 100,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the wet/dry mix.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_bus": false
     },
     {
       "name": "Time",
       "min": 400,
       "max": 3000,
       "default": 1700,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the reverb time.",
-      "unit": "ms"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_bus": false
     },
     {
       "name": "Model",
       "min": 0,
       "max": 3,
       "default": 1,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Chooses the reverb model."
+      "type": "folder",
+      "is_per_channel": true,
+      "is_bus": false
     },
     {
       "name": "Size",
       "min": 1,
       "max": 100,
       "default": 100,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the size of the reverb space – mainly affects the times of the early reflections.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_bus": false
     },
     {
       "name": "High damp",
       "min": 0,
       "max": 100,
       "default": 60,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the amount of high frequency damping in the reverb tail."
+      "type": "folder",
+      "is_per_channel": true,
+      "is_bus": false
     },
     {
       "name": "Modulation speed",
       "min": 0.01,
       "max": 5.0,
       "default": 2.5,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the speed of reverb modulation.",
-      "unit": "Hz"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_bus": false
     },
     {
       "name": "Modulation depth",
       "min": 0,
       "max": 100,
       "default": 25,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the depth of reverb modulation."
+      "type": "folder",
+      "is_per_channel": true,
+      "is_bus": false
     },
     {
       "name": "Early gain",
       "min": -40,
       "max": 6,
       "default": -12,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the output level of the early reflections.",
-      "unit": "dB"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_bus": false
     },
     {
       "name": "Diffuse gain",
       "min": -40,
       "max": 6,
       "default": -6,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the output level of the diffuse reflections.",
-      "unit": "dB"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_bus": false
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
+      "type": "folder",
+      "is_per_channel": true,
+      "is_bus": false
     }
   ],
   "input_ports": [
     {
       "name": "Left input",
-      "description": "The left audio input bus."
+      "description": ""
     },
     {
       "name": "Right input",
-      "description": "The right audio input bus."
+      "description": ""
     }
   ],
   "output_ports": [
     {
       "name": "Left output",
-      "description": "The left audio output bus."
+      "description": ""
     },
     {
       "name": "Right output",
-      "description": "The right audio output bus."
+      "description": ""
     }
   ]
 }

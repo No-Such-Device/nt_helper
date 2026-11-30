@@ -2,7 +2,7 @@
   "guid": "ptsh",
   "name": "Pitch Shifter",
   "short_description": "A time-domain pitch shifter",
-  "description": "This algorithm performs pitch shifting, using a time-domain algorithm. The pitch shift amount is the sum of the various shift amount parameters and the CV input. The algorithm was extracted from the disting EX 'Tracker' algorithm, as was the disting NT's 'Tracker', below. As such these two algorithms make a natural pairing.",
+  "description": "This algorithm performs pitch shifting, using a time-domain algorithm. The pitch shift amount is the sum of the various shift amount parameters and the CV input. The algorithm was extracted from the disting EX 'Tracker' algorithm, as was the disting NT's 'Tracker'. As such these two algorithms make a natural pairing.",
   "categories": [
     "Pitch",
     "Time Domain",
@@ -10,68 +10,59 @@
   ],
   "use_cases": [
     "Pitch shifting audio signals",
-    "Creating pitch-shifted effects",
-    "Pairing with Tracker algorithm"
+    "Creative pitch manipulation"
   ],
   "gui_description": "The display shows the current shift amount in cents.",
-  "specifications": [],
   "parameters": [
     {
       "name": "Shift algorithm",
       "min": 0,
       "max": 1,
       "default": 1,
-      "type": "enum",
-      "is_bus": false,
-      "description": "Chooses the pitch shifting algorithm, ‘2-phase’ or ‘3- phase’. The latter usually sounds better, at the expense of more CPU usage."
+      "description": "Chooses the pitch shifting algorithm, '2-phase' or '3-phase'. The latter usually sounds better, at the expense of more CPU usage."
     },
     {
       "name": "Grain delay",
       "min": 1,
       "max": 682,
       "default": 300,
-      "type": "enum",
-      "is_bus": false,
       "description": "The maximum length of the delay line used by the pitch shifter. The mean latency of the algorithm is half this value.",
-      "unit": "ms"
+      "type": "folder",
+      "is_per_channel": true
     },
     {
       "name": "Octaves",
       "min": -10,
       "max": 10,
       "default": 0,
-      "type": "enum",
-      "is_bus": false,
-      "description": "The pitch shift amount, in octaves."
+      "description": "The pitch shift amount, in octaves.",
+      "type": "folder",
+      "is_per_channel": true
     },
     {
       "name": "Semitones",
       "min": -48,
       "max": 48,
       "default": 0,
-      "type": "enum",
-      "is_bus": false,
       "description": "The pitch shift amount, in semitones.",
-      "unit": "ST"
+      "type": "folder",
+      "is_per_channel": true
     },
     {
       "name": "Cents",
       "min": -1200,
       "max": 1200,
       "default": 0,
-      "type": "enum",
-      "is_bus": false,
       "description": "The pitch shift amount, in cents.",
-      "unit": "cents"
+      "type": "folder",
+      "is_per_channel": true
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "enum",
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
+      "description": "The standard Add/Replace mode selector."
     }
   ],
   "input_ports": [

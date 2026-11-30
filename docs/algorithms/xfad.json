@@ -4,198 +4,192 @@
   "short_description": "Crossfades signals",
   "description": "This algorithm crossfades between two or more sets of signals (from mono up to sets of eight channels). When crossfading between more than two sets of signals, it behaves like a 'scanning' or 'morphing' mixer. Three different crossfade curves are available: Equal gain (appropriate for crossfading phase-coherent material), Equal power (appropriate for crossfading non-phase-coherent material), and Transition (DJ-style crossfade where both sources are at full gain at the 50% position). Inputs A to L, and the output, use a contiguous range of busses, starting with the one set via the parameters, and with the channel count set by the 'Width' parameter. The crossfade can be controlled by both a parameter and a CV, which are simply summed if both are in use.",
   "categories": [
-    "Mixing",
-    "Routing"
+    "mixing",
+    "crossfade",
+    "signal processing"
   ],
-  "use_cases": [
-    "Crossfading between two audio sources",
-    "Morphing between multiple input sets",
-    "DJ-style transitions between signals"
-  ],
-  "gui_description": "The display shows a graphical representation of the crossfade curves, and the amount of the two signals that are combined in the output mix.",
-  "specifications": [],
   "parameters": [
     {
       "name": "Crossfader",
       "min": 0.0,
       "max": 100.0,
       "default": 50.0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The crossfade position, from 0% (input A only) to 100% (input B only).",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_common": false,
+      "is_bus": false
     },
     {
       "name": "Curve",
       "min": 0,
       "max": 2,
       "default": 1,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The crossfade curve, as above."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_common": false,
+      "is_bus": false
     },
     {
       "name": "Input A",
       "min": 1,
       "max": 64,
       "default": 1,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The first bus for input A."
+      "is_bus": true
     },
     {
       "name": "Input B",
       "min": 1,
       "max": 64,
       "default": 2,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The first bus for input B."
+      "is_bus": true
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The standard Add/Replace mode selector as described above."
+      "is_bus": false
     },
     {
       "name": "Width",
       "min": 1,
       "max": 8,
       "default": 1,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The number of busses to process. For example for stereo signals, set this to 2."
+      "is_bus": false
     },
     {
       "name": "Number of inputs",
       "min": 2,
       "max": 12,
       "default": 2,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The number of inputs to use."
+      "is_bus": false
     },
     {
       "name": "Input C",
       "min": 1,
       "max": 64,
       "default": 3,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The first bus for input C."
+      "is_bus": true
     },
     {
       "name": "Input D",
       "min": 1,
       "max": 64,
       "default": 4,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The first bus for input D."
+      "is_bus": true
     },
     {
       "name": "Input E",
       "min": 1,
       "max": 64,
       "default": 5,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The first bus for input E."
+      "is_bus": true
     },
     {
       "name": "Input F",
       "min": 1,
       "max": 64,
       "default": 6,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The first bus for input F."
+      "is_bus": true
     },
     {
       "name": "Input G",
       "min": 1,
       "max": 64,
       "default": 7,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The first bus for input G."
+      "is_bus": true
     },
     {
       "name": "Input H",
       "min": 1,
       "max": 64,
       "default": 8,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The first bus for input H."
+      "is_bus": true
     },
     {
       "name": "Input I",
       "min": 1,
       "max": 64,
       "default": 9,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The first bus for input I."
+      "is_bus": true
     },
     {
       "name": "Input J",
       "min": 1,
       "max": 64,
       "default": 10,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The first bus for input J."
+      "is_bus": true
     },
     {
       "name": "Input K",
       "min": 1,
       "max": 64,
       "default": 11,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The first bus for input K."
+      "is_bus": true
     },
     {
       "name": "Input L",
       "min": 1,
       "max": 64,
       "default": 12,
-      "type": "bus",
+      "type": "folder",
+      "is_per_channel": false,
       "is_common": false,
-      "is_bus": true,
-      "description": "The first bus for input L."
+      "is_bus": true
     }
   ],
   "input_ports": [
     {
       "name": "Crossfade input",
-      "description": "The CV input to drive the crossfade, scaled so that 5V covers the range 0-100%."
+      "description": ""
     }
   ],
   "output_ports": [
     {
       "name": "Output",
-      "description": "The first bus for the output."
+      "description": ""
     }
-  ],
-  "unit": "%"
+  ]
 }

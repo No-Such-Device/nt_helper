@@ -2,28 +2,25 @@
   "guid": "pyfm",
   "name": "Poly FM",
   "short_description": "A polyphonic FM synthesizer",
-  "description": "This algorithm is inspired by the original Poly FM algorithm on the disting EX. It is a polyphonic, multitimbral, FM synthesizer. It uses the six-operator FM engine from the open source Plaits module by Émilie Gillet (exactly as used in the Macro Oscillator 2 algorithm, above). It loads Yamaha DX7 voice bank SysEx files from the MicroSD card. The algorithm supports up to four different 'timbres', which here mainly means a different bank/voice, plus some other parameters that make up a particular sound. The various timbres share the pool of (up to 24) simultaneous voices.",
+  "description": "This algorithm is inspired by the original Poly FM algorithm on the disting EX. It is a polyphonic, multitimbral, FM synthesizer. It uses the six-operator FM engine from the open source Plaits [101] module by Émilie Gillet (exactly as used in the Macro Oscillator 2 algorithm, above). It loads Yamaha DX7 voice bank SysEx files from the MicroSD card. Please refer to the section \"Common polysynth features\" above.",
   "categories": [
-    "FM Synthesis",
-    "Polyphonic",
-    "Synthesizer"
+    "Synthesis",
+    "FM",
+    "Polyphonic"
   ],
   "use_cases": [
     "Polyphonic FM synthesis",
-    "DX7 voice bank emulation",
-    "Multitimbral performance"
+    "Multitimbral sound design"
   ],
   "gui_description": "The display shows the notes being played by the various voices, each superimposed on a bar to indicate the note envelope. When adjusting the microtuning parameters, more information about the chosen tuning is displayed.",
   "specifications": [
     {
       "name": "Timbres",
-      "value": "1-4",
-      "description": "The number of timbres."
+      "value": "1-4"
     },
     {
       "name": "Voices",
-      "value": "1-24",
-      "description": "The number of simultaneous voices."
+      "value": "1-24"
     }
   ],
   "parameters": [
@@ -32,23 +29,22 @@
       "min": -40,
       "max": 6,
       "default": 0,
-      "is_per_channel": false,
-      "is_bus": false,
-      "description": "A global gain adjustment applied to all timbres (in addition to their individual gains).",
-      "unit": "dB"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Sustain mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_per_channel": false,
-      "is_bus": false,
-      "description": "The standard polysynth sustain mode parameter. See above."
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Bank",
-      "is_per_channel": true,
+      "min": 1,
+      "default": 1,
+      "type": "folder",
       "is_bus": false
     },
     {
@@ -56,156 +52,131 @@
       "min": 1,
       "max": 32,
       "default": 1,
-      "is_per_channel": true,
-      "is_bus": false,
-      "description": "Chooses the voice within the bank."
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Transpose",
       "min": -60,
       "max": 60,
       "default": 0,
-      "is_per_channel": true,
-      "is_bus": false,
-      "description": "Coarse tuning control.",
-      "unit": "ST"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Fine tune",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_per_channel": true,
-      "is_bus": false,
-      "description": "Fine tuning control.",
-      "unit": "cents"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Brightness",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_per_channel": true,
-      "is_bus": false,
-      "description": "An overall scaling on the modulator depths. Corresponds to the Plaits 'Timbre'.",
-      "unit": "%"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Envelope scale",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_per_channel": true,
-      "is_bus": false,
-      "description": "An overall scaling on the envelope times. Corresponds to the Plaits 'Morph'.",
-      "unit": "%"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "is_per_channel": true,
-      "is_bus": false,
-      "description": "Sets the output level.",
-      "unit": "dB"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Sustain",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_per_channel": true,
-      "is_bus": false,
-      "description": "Directly controls the sustain (like a MIDI sustain pedal)."
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Press -> volume",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_per_channel": true,
-      "is_bus": false,
-      "description": "The amount by which pressure (per note for MPE) affects the note volume.",
-      "unit": "%"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Press -> bright",
       "min": -200,
       "max": 200,
       "default": 0,
-      "is_per_channel": true,
-      "is_bus": false,
-      "description": "The amount by which pressure (per note for MPE) affects the brightness.",
-      "unit": "%"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "MPE Y -> volume",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_per_channel": true,
-      "is_bus": false,
-      "description": "The amount by which the MPE Y dimension affects the note volume.",
-      "unit": "%"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "MPE Y -> bright",
       "min": -200,
       "max": 200,
       "default": 0,
-      "is_per_channel": true,
-      "is_bus": false,
-      "description": "The amount by which the MPE Y dimension affects the brightness.",
-      "unit": "%"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "MIDI channel",
       "min": 0,
       "max": 16,
       "default": 1,
-      "is_per_channel": true,
-      "is_bus": true,
-      "description": "The MIDI channel to listen on."
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "MPE channels",
       "min": 1,
       "max": 16,
       "default": 1,
-      "is_per_channel": true,
-      "is_bus": true,
-      "description": "Controls how the algorithm will respond to MPE. See above."
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "I2C channel",
       "min": 0,
       "max": 255,
       "default": 1,
-      "is_per_channel": true,
-      "is_bus": true,
-      "description": "Sets the I2C channel."
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Bend range",
       "min": 0,
       "max": 48,
       "default": 2,
-      "is_per_channel": true,
-      "is_bus": true,
-      "description": "The MIDI pitch bend range.",
-      "unit": "ST"
+      "type": "folder",
+      "is_bus": false
     }
   ],
   "input_ports": [],
   "output_ports": [
     {
       "name": "Left/mono output",
-      "description": "The left or mono output bus."
+      "description": ""
     },
     {
       "name": "Right output",
-      "description": "The right output bus."
+      "description": ""
     }
   ]
 }

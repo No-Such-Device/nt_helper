@@ -4,9 +4,9 @@
   "short_description": "Attenuates and offsets signals",
   "description": "This simple algorithm scales and offsets signals. It is probably most useful for CVs, but can be used for audio as well. The signal is scaled and then offset i.e. output = offset + ( input × scale ). Various offset parameters are provided, which might be useful in different scenarios – they are all simply added together. Similarly, the linear scale and logarithmic gain are simply multiplied. Note that it is valid to use this algorithm with no input bus selected, in which case the output is simply the offset voltage.",
   "categories": [
-    "Signal Processing",
     "CV",
-    "Utility"
+    "Signal Processing",
+    "Attenuation"
   ],
   "parameters": [
     {
@@ -29,9 +29,10 @@
       "max": 200.0,
       "default": 100.0,
       "type": "scaled",
-      "is_bus": true,
-      "description": "Sets the channel scale.",
-      "unit": "%"
+      "channelCountRef": ">1",
+      "isPerChannel": true,
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Gain",
@@ -39,9 +40,10 @@
       "max": 6.0,
       "default": 0.0,
       "type": "scaled",
-      "is_bus": true,
-      "description": "Sets the channel gain.",
-      "unit": "dB"
+      "channelCountRef": ">1",
+      "isPerChannel": true,
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Offset",
@@ -49,9 +51,10 @@
       "max": 10.0,
       "default": 0.0,
       "type": "scaled",
-      "is_bus": true,
-      "description": "Sets the channel offset (Volts).",
-      "unit": "V"
+      "channelCountRef": ">1",
+      "isPerChannel": true,
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Fine",
@@ -59,9 +62,10 @@
       "max": 1000,
       "default": 0,
       "type": "scaled",
-      "is_bus": true,
-      "description": "Sets the channel offset (millivolts).",
-      "unit": "mV"
+      "channelCountRef": ">1",
+      "isPerChannel": true,
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Octaves",
@@ -69,9 +73,10 @@
       "max": 10,
       "default": 0,
       "type": "scaled",
-      "is_bus": true,
-      "description": "Sets the channel offset (whole Volts).",
-      "unit": "V"
+      "channelCountRef": ">1",
+      "isPerChannel": true,
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Semitones",
@@ -79,7 +84,10 @@
       "max": 60,
       "default": 0,
       "type": "scaled",
-      "is_bus": true
+      "channelCountRef": ">1",
+      "isPerChannel": true,
+      "isCommon": false,
+      "is_bus": false
     }
   ],
   "input_ports": [

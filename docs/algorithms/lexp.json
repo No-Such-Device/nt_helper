@@ -2,83 +2,50 @@
   "guid": "lexp",
   "name": "Linear/Exponential",
   "short_description": "Converts e.g. V/Oct <-> Hz/V",
-  "description": "This algorithm implements a linear-to-exponential converter and an exponential-to-linear converter, typically used when interfacing between Volt/octave and Hz/Volt CV standards. The 0V point for the V/octave signals is taken as C3 (130.8Hz approximately).",
+  "description": "This algorithm implements a linear-to-exponential converter and an exponential-to-linear converter, typically used when interfacing between Volt/octave and Hz/Volt CV standards.\n\nThe 0V point for the V/octave signals is taken as C3 (130.8Hz approximately).",
   "categories": [
     "CV",
     "Conversion",
     "Signal Processing"
   ],
-  "use_cases": [
-    "Converting between V/Octave and Hz/Volt CV standards",
-    "Interfacing between linear and exponential voltage signals"
-  ],
-  "gui_description": "The display shows the input and output voltages, and the internal calculated frequency, for each converter.",
   "parameters": [
     {
       "name": "Hz/V",
       "min": 1,
       "max": 2000,
       "default": 1000,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The Hz/Volt scaling.",
-      "unit": "Hz"
+      "type": "folder",
+      "busIdRef": ""
     },
     {
       "name": "Offset",
       "min": -1000,
       "max": 1000,
       "default": 0,
-      "is_common": true,
-      "is_bus": false
+      "type": "folder",
+      "busIdRef": ""
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 1,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
-    },
-    {
-      "name": "Hz/V",
-      "min": 1,
-      "max": 2000,
-      "default": 1000,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The Hz/Volt scaling.",
-      "unit": "Hz"
-    },
-    {
-      "name": "Offset",
-      "min": -1000,
-      "max": 1000,
-      "default": 0,
-      "is_common": true,
-      "is_bus": false
-    },
-    {
-      "name": "Output mode",
-      "min": 0,
-      "max": 1,
-      "default": 1,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
+      "type": "folder",
+      "busIdRef": ""
     }
   ],
   "input_ports": [
     {
       "name": "Input",
-      "description": ""
+      "description": "",
+      "busIdRef": ""
     }
   ],
   "output_ports": [
     {
       "name": "Output",
-      "description": ""
+      "description": "",
+      "busIdRef": ""
     }
   ]
 }

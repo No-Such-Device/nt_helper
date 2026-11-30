@@ -2,7 +2,7 @@
   "guid": "fmoo",
   "name": "VCF (24dB/oct LP)",
   "short_description": "Fourth order LP filter",
-  "description": "This algorithm is a 24dB/octave lowpass filter, implemented using circuit emulation of a four pole transistor ladder filter. It is a port of the same algorithm on the disting EX.",
+  "description": "This algorithm is a 24dB/octave lowpass filter, implemented using circuit emulation of a four pole transistor ladder filter [138]. It is a port of the same algorithm on the disting EX, for which there is a video here [139].",
   "categories": [
     "filter",
     "lowpass"
@@ -13,76 +13,90 @@
       "min": -36.0,
       "max": 84.0,
       "default": 0.0,
-      "is_bus": false,
-      "description": "A manual frequency sweep control; offsets the frequency CV.",
-      "unit": "ST"
+      "scope": "filter",
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Resonance",
       "min": 0,
       "max": 100,
       "default": 20,
-      "is_bus": false,
-      "description": "Sets the filter resonance. The filter will self-oscillate at high resonances."
+      "scope": "filter",
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Drive",
       "min": -12.0,
       "max": 48.0,
       "default": 0.0,
-      "is_bus": false,
-      "description": "A gain control for the input to the filter. Boosting the input gives a subjectively pleasant non-linear distortion.",
-      "unit": "dB"
+      "scope": "filter",
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Output gain",
       "min": -40,
       "max": 12,
       "default": 0,
-      "is_bus": false,
-      "description": "A simple output gain control.",
-      "unit": "dB"
+      "scope": "filter",
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Normalize",
       "min": 0,
       "max": 1,
       "default": 1,
-      "is_bus": false,
-      "description": "If set, boosts the gain to compensate for the natural tendency of the circuit to lose low-frequency level as the resonance is increased."
+      "scope": "filter",
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Width",
       "min": 1,
       "max": 8,
       "default": 1,
-      "is_bus": false,
-      "description": "The number of busses to process."
+      "scope": "routing",
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 1,
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
+      "scope": "routing",
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "MIDI channel",
       "min": 0,
       "max": 16,
       "default": 0,
-      "is_bus": false,
-      "description": "Sets the MIDI channel on which to respond to note on events."
+      "scope": "MIDI",
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Keyboard track",
       "min": 0,
       "max": 100,
       "default": 100,
-      "is_bus": false,
-      "description": "Sets the amount by which the pitch of received MIDI notes affects the filter cutoff.",
-      "unit": "%"
+      "scope": "MIDI",
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     }
   ],
   "input_ports": [

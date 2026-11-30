@@ -2,7 +2,7 @@
   "guid": "mifi",
   "name": "MIDI Filter",
   "short_description": "Filters MIDI messages",
-  "description": "This algorithm is unusual inasmuch as it neither processes nor generates audio or CVs. Instead it filters and/or modifies MIDI on its way to the algorithms in the preset.\n\nMuch like the way in which audio flows through the algorithms (via the busses) from top to bottom, any MIDI that the module receives is processed by the algorithms in order. This algorithm sits in the preset and affects the MIDI seen by the algorithms that follow it. (It has no affect on the MIDI seen by algorithms that precede it in the preset.)\n\nProcessing can be specified independently for each of the 16 MIDI channels. The various types of MIDI message (notes, controllers, etc.) can be passed through unaltered, suppressed (filtered out), or they may have their MIDI channel modified.",
+  "description": "This algorithm is unusual inasmuch as it neither processes nor generates audio or CVs. Instead it filters and/or modifies MIDI on its way to the algorithms in the preset.\n\nMuch like the way in which audio flows through the algorithms (via the busses) from top to bottom, any MIDI that the module receives is processed by the algorithms in order. This algorithm sits in the preset and affects the MIDI seen by the algorithms that follow it. (It has no effect on the MIDI seen by algorithms that precede it in the preset.)\n\nProcessing can be specified independently for each of the 16 MIDI channels. The various types of MIDI message (notes, controllers, etc.) can be passed through unaltered, suppressed (filtered out), or they may have their MIDI channel modified.",
   "categories": [
     "MIDI",
     "Filter"
@@ -18,49 +18,49 @@
     {
       "name": "Note off",
       "min": 0,
-      "max": 18,
+      "max": 17,
       "default": 0,
       "description": "Sets what should be done with note off messages."
     },
     {
       "name": "Note on",
       "min": 0,
-      "max": 18,
+      "max": 17,
       "default": 0,
       "description": "Sets what should be done with note on messages."
     },
     {
       "name": "Poly pressure",
       "min": 0,
-      "max": 18,
+      "max": 17,
       "default": 0,
       "description": "Sets what should be done with poly pressure (aka polyphonic aftertouch) messages."
     },
     {
       "name": "CC",
       "min": 0,
-      "max": 18,
+      "max": 17,
       "default": 0,
       "description": "Sets what should be done with CC (continuous controller) messages."
     },
     {
       "name": "Program change",
       "min": 0,
-      "max": 18,
+      "max": 17,
       "default": 0,
       "description": "Sets what should be done with program change messages."
     },
     {
       "name": "Channel pressure",
       "min": 0,
-      "max": 18,
+      "max": 17,
       "default": 0,
       "description": "Sets what should be done with channel pressure (aka aftertouch) messages."
     },
     {
       "name": "Pitch bend",
       "min": 0,
-      "max": 18,
+      "max": 17,
       "default": 0,
       "description": "Sets what should be done with pitch bend messages."
     },

@@ -2,11 +2,11 @@
   "guid": "clkm",
   "name": "Clock Multiplier",
   "short_description": "Multiplies clocks",
-  "description": "This algorithm is a simple clock multiplier, generating a faster clock from a slower one. The output clock rate is updated on every clock received, except that the clock duration is limited to at most double each time. This is mainly to prevent the output clock rate changing when the input clock is paused and restarted, which would otherwise be interpreted as a really long clock pulse.",
+  "description": "This algorithm is a simple clock multiplier, generating a faster clock from a slower one.\n\nThe output clock rate is updated on every clock received, except that the clock duration is limited to at most double each time. This is mainly to prevent the output clock rate changing when the input clock is paused and restarted, which would otherwise be interpreted as a really long clock pulse.",
   "categories": [
-    "Clock",
-    "Gate",
-    "Utility"
+    "clock",
+    "timing",
+    "CV"
   ],
   "parameters": [
     {
@@ -28,18 +28,16 @@
       "min": -10.0,
       "max": 10.0,
       "default": 0.0,
-      "is_bus": true,
       "description": "The output voltage when the clock is low/inactive.",
-      "unit": "V"
+      "type": "folder"
     },
     {
       "name": "High voltage",
       "min": -10.0,
       "max": 10.0,
       "default": 5.0,
-      "is_bus": true,
       "description": "The output voltage when the clock is high/active.",
-      "unit": "V"
+      "type": "folder"
     },
     {
       "name": "ES-5 Expander",

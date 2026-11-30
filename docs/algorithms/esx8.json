@@ -2,10 +2,11 @@
   "guid": "esx8",
   "name": "ESX-8CV Combiner",
   "short_description": "Drives ESX-8CV outputs",
-  "description": "This algorithm allows you to drive the outputs of an ESX-8CV module attached to an ES-5 expander which is in turn attached to the disting NT.\n\nThe 'Adaptive' parameter controls whether the algorithm will update all eight of the hardware outputs continuously (non-adaptive mode), or only those outputs that are changing (adaptive mode). In general the best performance will be in adaptive mode, unless you want the precise timing of the output updates to be predictable, in which case you may prefer non-adaptive mode.\n\nAs an example, assume that the system is running at a sample rate of 48kHz. In non-adaptive mode, each output is continuously updated in turn, and each update takes three samples. So, 24 samples are required to update all eight outputs, and so each output effectively runs at 2kHz.\n\nIn adaptive mode, the update rate depends on the number of channels that are changing. Each output update again takes 3 cycles, so if only one output of the ESX-8CV is changing, its update rate will be 16kHz. If two outputs are changing, they will be updated at 8kHz, and so on, down to 2kHz (as in non-adaptive mode) for eight outputs all changing all the time.",
+  "description": "This algorithm allows you to drive the outputs of an ESX-8CV module attached to an ES-5 expander which is in turn attached to the disting NT.",
   "categories": [
-    "Hardware",
-    "Output"
+    "hardware",
+    "output",
+    "cv"
   ],
   "parameters": [
     {
@@ -20,7 +21,7 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Controls whether the algorithm will update all eight hardware outputs continuously (non-adaptive mode), or only those outputs that are changing (adaptive mode)."
+      "description": "Controls whether the algorithm will update all eight of the hardware outputs continuously (non-adaptive mode), or only those outputs that are changing (adaptive mode)."
     },
     {
       "name": "1",

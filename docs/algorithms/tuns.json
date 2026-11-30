@@ -4,9 +4,8 @@
   "short_description": "A basic tuner for simple tones",
   "description": "This algorithm provides four simultaneous tuners. It uses a simple pitch detection method which will only work reliably for simple tones, but happily \"simple tones\" covers most of those that you will get from an analogue VCO, which in a Eurorack environment you might find yourself tuning quite often. Being simple, it consumes little CPU. Microtuning via Scala or MTS is supported. For a more sophisticated tuner, please see the \"Tuner (fancy)\" algorithm.",
   "categories": [
-    "Tuning",
-    "Analysis",
-    "Utility"
+    "tuner",
+    "analysis"
   ],
   "parameters": [
     {
@@ -39,5 +38,22 @@
     }
   ],
   "input_ports": [],
-  "output_ports": []
+  "output_ports": [
+    {
+      "name": "Channel 1",
+      "description": "Output of tuner number 1"
+    },
+    {
+      "name": "Channel 2",
+      "description": "Output of tuner number 2"
+    },
+    {
+      "name": "Channel 3",
+      "description": "Output of tuner number 3"
+    },
+    {
+      "name": "Channel 4",
+      "description": "Output of tuner number 4"
+    }
+  ]
 }

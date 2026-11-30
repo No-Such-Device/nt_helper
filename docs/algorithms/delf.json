@@ -2,15 +2,15 @@
   "guid": "delf",
   "name": "Delayed Function",
   "short_description": "Generates functions after a delay",
-  "description": "This algorithm generates a variety of one-shot functions after a delay, when triggered. The logic of each channel is as follows: When triggered, it immediately jumps to its idle voltage, if not already there. It stays at that voltage for the duration set by the Delay parameter. It then executes the function, for the duration set by the Time parameter, if relevant (for example, the Step function has no duration). Depending on the function, it then remains at the active or idle voltage until triggered again. The available functions are: Pulse - A simple rectangular pulse of the specified duration. Step - A step – the output goes from idle to active after the delay, and remains at the active level until retriggered. Ramp - A rising ramp of the specified duration. Stays at the active level after the ramp is complete. Sawtooth - A rising ramp of the specified duration, which jumps back to the idle level when complete.",
+  "description": "This algorithm generates a variety of one-shot functions after a delay, when triggered. The logic of each channel is as follows: When triggered, it immediately jumps to its idle voltage, if not already there. It stays at that voltage for the duration set by the Delay parameter. It then executes the function, for the duration set by the Time parameter, if relevant (for example, the Step function has no duration). Depending on the function, it then remains at the active or idle voltage until triggered again. The available functions are: Pulse (A simple rectangular pulse of the specified duration), Step (A step – the output goes from idle to active after the delay, and remains at the active level until retriggered), Ramp (A rising ramp of the specified duration. Stays at the active level after the ramp is complete), Sawtooth (A rising ramp of the specified duration, which jumps back to the idle level when complete).",
   "categories": [
-    "Function Generator",
-    "Trigger",
-    "Delay"
+    "functions",
+    "delay",
+    "trigger"
   ],
   "use_cases": [
-    "Generating one-shot functions after a delay when triggered",
-    "Creating timed pulses, steps, ramps, and sawtooths"
+    "Generating delayed one-shot waveforms",
+    "Creating pulse, step, ramp, and sawtooth functions with configurable timing"
   ],
   "gui_description": "The display shows, for each channel, from top to bottom: The remaining time of the delay, once triggered. The remaining time of the function. The output function as a bar graph.",
   "specifications": [
@@ -115,10 +115,8 @@
       "max": 10.0,
       "default": 5.0,
       "scope": "per-channel",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the channel’s active voltage.",
-      "unit": "V"
+      "description": "Sets the channel's active voltage.",
+      "type": "folder"
     },
     {
       "name": "Idle voltage",
@@ -126,20 +124,16 @@
       "max": 10.0,
       "default": 0.0,
       "scope": "per-channel",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the channel’s idle voltage.",
-      "unit": "V"
+      "description": "Sets the channel's idle voltage.",
+      "type": "folder"
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
-      "default": 0,
+      "default": 1,
       "scope": "per-channel",
-      "is_common": false,
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
+      "description": "The standard Add/Replace mode selector."
     },
     {
       "name": "MIDI channel",
@@ -147,8 +141,6 @@
       "max": 16,
       "default": 0,
       "scope": "per-channel",
-      "is_common": false,
-      "is_bus": false,
       "description": "The MIDI channel on which notes can trigger the function generator."
     },
     {
@@ -157,8 +149,6 @@
       "max": 255,
       "default": 0,
       "scope": "per-channel",
-      "is_common": false,
-      "is_bus": false,
       "description": "The I2C channel on which notes can trigger the function generator."
     },
     {
@@ -167,8 +157,7 @@
       "max": 127,
       "default": -1,
       "scope": "per-channel",
-      "is_common": false,
-      "is_bus": false
+      "description": "The MIDI or I2C note number that will trigger the function generator, or '-1' for 'Any'."
     }
   ],
   "input_ports": [

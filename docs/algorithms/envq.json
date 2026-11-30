@@ -2,29 +2,28 @@
   "guid": "envq",
   "name": "Envelope (DAHDSR)",
   "short_description": "A versatile envelope generator",
-  "description": "This algorithm is based on the disting EX \"Quad Envelope\" algorithm. It is a complex (DAHDSR) envelope generator. Various trigger modes include gated, triggered (oneshot) and looping. The envelopes can be synced to clocks (analogue pulses, or MIDI).",
+  "description": "This algorithm is based on the disting EX \"Quad Envelope\" algorithm. It is a complex (DAHDSR) envelope generator. Various trigger modes include gated, triggered (oneshot) and looping. The envelopes can be synced to clocks (analogue pulses, or MIDI). This algorithm separates the concepts of an envelope shape (its attack etc. times, sustain level) and the envelope generator itself. You can share shapes between the generators. For example, in the case of a four voice polyphonic synth, you might want four envelopes, all using the same shape. By sharing the shape between the generators, you only need to edit e.g. one attack time to change the attack time for all four voices. At the other extreme, you might want to have four different shapes, but share a common trigger – for example, to modulate four different parts of a monophonic patch.",
   "categories": [
     "Envelope",
-    "Modulation",
-    "Signal Processing"
+    "Modulation"
   ],
   "use_cases": [
-    "Polyphonic envelope generation",
-    "Modulation of multiple patch parameters",
-    "Clock-synced envelope sequencing",
-    "Velocity-sensitive envelope control"
+    "Polyphonic synth envelope generation",
+    "Modulating multiple parts of a monophonic patch",
+    "Gated, triggered, and looping envelope generation",
+    "Clock-synced envelope generation"
   ],
   "gui_description": "The display shows a graphical representation of the envelope(s). If the current parameter is one of the shape parameters, the relevant part of the envelope is highlighted. Otherwise, the current envelope is shown, with a horizontal line overlaid to indicate the current output level, and the currently active section is highlighted. When there are many envelopes, the display is subdivided into regions for each one. When showing shape parameters, the relevant section will be highlighted in all envelopes that share that shape.",
   "specifications": [
     {
       "name": "Channels",
-      "min": 1,
-      "max": 8
+      "value": "1-8",
+      "description": "The number of envelopes to generate"
     },
     {
       "name": "Shapes",
-      "min": 1,
-      "max": 8
+      "value": "1-8",
+      "description": "The number of envelope shapes shared between the envelopes"
     }
   ],
   "parameters": [
@@ -101,8 +100,7 @@
       "default": 8.0,
       "scope": "per-channel",
       "description": "The magnitude of the output envelope.",
-      "type": "scaled",
-      "unit": "V"
+      "type": "folder"
     },
     {
       "name": "Offset",
@@ -111,8 +109,7 @@
       "default": 0.0,
       "scope": "per-channel",
       "description": "The offset (starting/ending value) of the envelope.",
-      "type": "scaled",
-      "unit": "V"
+      "type": "folder"
     },
     {
       "name": "Vel -> scale",
@@ -121,8 +118,7 @@
       "default": 100,
       "scope": "per-channel",
       "description": "The amount by which the trigger velocity affects the envelope scale.",
-      "type": "scaled",
-      "unit": "%"
+      "type": "folder"
     },
     {
       "name": "Vel -> attack",
@@ -131,8 +127,7 @@
       "default": 0,
       "scope": "per-channel",
       "description": "The amount by which the trigger velocity affects the envelope attack time.",
-      "type": "scaled",
-      "unit": "%"
+      "type": "folder"
     },
     {
       "name": "Output mode",
@@ -189,8 +184,7 @@
       "default": 0,
       "scope": "per-channel",
       "description": "Sets the delay time. In milliseconds, multiplied by the Range parameter.",
-      "type": "scaled",
-      "unit": "ms"
+      "type": "folder"
     },
     {
       "name": "Attack",
@@ -199,8 +193,7 @@
       "default": 500,
       "scope": "per-channel",
       "description": "Sets the attack time.",
-      "type": "scaled",
-      "unit": "ms"
+      "type": "folder"
     },
     {
       "name": "Hold",
@@ -209,8 +202,7 @@
       "default": 0,
       "scope": "per-channel",
       "description": "Sets the hold time.",
-      "type": "scaled",
-      "unit": "ms"
+      "type": "folder"
     },
     {
       "name": "Decay",
@@ -219,18 +211,16 @@
       "default": 500,
       "scope": "per-channel",
       "description": "Sets the decay time.",
-      "type": "scaled",
-      "unit": "ms"
+      "type": "folder"
     },
     {
       "name": "Sustain",
       "min": -100.0,
       "max": 100.0,
-      "default": 0.0,
+      "default": 60.0,
       "scope": "per-channel",
       "description": "Sets the sustain level.",
-      "type": "scaled",
-      "unit": "%"
+      "type": "folder"
     },
     {
       "name": "Release",
@@ -239,8 +229,7 @@
       "default": 500,
       "scope": "per-channel",
       "description": "Sets the release time.",
-      "type": "scaled",
-      "unit": "ms"
+      "type": "folder"
     },
     {
       "name": "Attack shape",
@@ -248,7 +237,8 @@
       "max": 127,
       "default": 64,
       "scope": "per-channel",
-      "description": "Sets the attack curve shape. Low values are more exponential; high values more linear."
+      "description": "Sets the attack curve shape. Low values are more exponential; high values more linear.",
+      "type": "folder"
     },
     {
       "name": "Decay shape",
@@ -256,7 +246,8 @@
       "max": 127,
       "default": 64,
       "scope": "per-channel",
-      "description": "Sets the decay and release curve shapes. Low values are more exponential; high values more linear."
+      "description": "Sets the decay and release curve shapes. Low values are more exponential; high values more linear.",
+      "type": "folder"
     },
     {
       "name": "Range",
@@ -264,7 +255,8 @@
       "max": 4,
       "default": 2,
       "scope": "per-channel",
-      "description": "The time range (multiplier), from 'x 0.01' to 'x 100'."
+      "description": "The time range (multiplier), from 'x 0.01' to 'x 100'.",
+      "type": "folder"
     }
   ],
   "input_ports": [

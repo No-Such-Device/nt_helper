@@ -2,10 +2,10 @@
   "guid": "comp",
   "name": "Compressor",
   "short_description": "A simple compressor",
-  "description": "This algorithm is a multi-channel compressor. Each channel is fully independent – this being a multichannel algorithm is simply a convenience so that if you, say, want a compressor on all 12 module inputs, you don't need to add 12 copies of the algorithm to do so. A sidechain input is available, to compress one signal according to the envelope of another. The algorithm always works as an insert effect i.e. the output replaces the input.",
+  "description": "This algorithm is a multi-channel compressor. Each channel is fully independent – this being a multichannel algorithm is simply a convenience so that if you, say, want a compressor on all 12 module inputs, you don't need to add 12 copies of the algorithm to do so.\n\nA sidechain input is available, to compress one signal according to the envelope of another.\n\nThe algorithm always works as an insert effect i.e. the output replaces the input.",
   "categories": [
-    "Dynamics",
-    "Effect"
+    "dynamics",
+    "compression"
   ],
   "parameters": [
     {
@@ -21,109 +21,90 @@
       "max": 0.0,
       "default": -12.0,
       "description": "The threshold at which gain reduction starts.",
-      "isPerChannel": true,
-      "unit": "dB"
+      "type": "folder"
     },
     {
       "name": "Ratio",
       "min": 0,
       "max": 1023,
       "default": 100,
-      "description": "The compression ratio. Exponential scaling from 1:1 up to 1000:1.",
-      "isPerChannel": true
+      "description": "The compression ratio. Exponential scaling from 1:1 up to 1000:1."
     },
     {
       "name": "Attack",
       "min": 0,
       "max": 1023,
       "default": 100,
-      "description": "The attack time of the compressor. Exponential scaling from 0.1ms to 1000ms.",
-      "isPerChannel": true
+      "description": "The attack time of the compressor. Exponential scaling from 0.1ms to 1000ms."
     },
     {
       "name": "Release",
       "min": 0,
       "max": 1023,
       "default": 100,
-      "description": "The release time of the compressor. Exponential scaling from 1ms to 3000ms.",
-      "isPerChannel": true
+      "description": "The release time of the compressor. Exponential scaling from 1ms to 3000ms."
     },
     {
       "name": "Auto make-up",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Enables auto make-up gain, raising the gain automatically according to the threshold and ratio.",
-      "isPerChannel": true
+      "description": "Enables auto make-up gain, raising the gain automatically according to the threshold and ratio."
     },
     {
       "name": "Make-up gain",
-      "description": "The make-up gain, if 'Auto make-up' is off.",
-      "isPerChannel": true
+      "min": 0.0,
+      "max": 36.0,
+      "default": 0.0,
+      "description": "The make-up gain, if 'Auto make-up' is off."
     },
     {
       "name": "Lookahead",
       "min": 0.0,
       "max": 10.0,
       "default": 1.0,
-      "description": "The lookahead time. Increase this to prevent the compressor from missing sharp attack transients. Note that the audio is delayed by the amount of the lookahead time i.e. this adds latency.",
-      "isPerChannel": true,
-      "unit": "ms"
+      "description": "The lookahead time. Increase this to prevent the compressor from missing sharp attack transients. Note that the audio is delayed by the amount of the lookahead time i.e. this adds latency."
     },
     {
       "name": "Sidechain mix",
       "min": -40.0,
       "max": 12.0,
       "default": -40.0,
-      "description": "Sets the amount of the sidechain signal mixed into the output.",
-      "isPerChannel": true,
-      "unit": "dB"
+      "description": "Sets the amount of the sidechain signal mixed into the output."
     },
     {
       "name": "Sidechain solo",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "If enabled, the sidechain signal is passed through to the output and the main signal muted.",
-      "isPerChannel": true
+      "description": "If enabled, the sidechain signal is passed through to the output and the main signal muted."
     },
     {
       "name": "Reduction mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "The standard Add/Replace mode selector as described above, for the gain reduction output.",
-      "isPerChannel": true
+      "description": "The standard Add/Replace mode selector as described above, for the gain reduction output."
     }
   ],
   "input_ports": [
     {
-      "name": "Input",
-      "description": "Main audio input (left/mono and right channels)"
-    },
-    {
-      "name": "Sidechain input",
-      "description": "Sidechain signal input for external keying"
-    },
-    {
       "name": "Left/mono input",
-      "description": "The left or mono input bus.",
-      "isPerChannel": true
+      "description": "The left or mono input bus."
     },
     {
       "name": "Right input",
-      "description": "The right input bus, if stereo.",
-      "isPerChannel": true
+      "description": "The right input bus, if stereo."
+    },
+    {
+      "name": "Sidechain input",
+      "description": "The sidechain input bus."
     }
   ],
   "output_ports": [
     {
-      "name": "Output",
-      "description": "Main audio output (compressed signal)"
-    },
-    {
       "name": "Reduction output",
-      "description": "Gain reduction output, scaled as 1V per 6dB of gain reduction"
+      "description": "The bus to use for the gain reduction output, scaled as 1V per 6dB of gain reduction."
     }
   ]
 }

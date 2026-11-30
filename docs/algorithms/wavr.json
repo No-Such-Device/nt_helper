@@ -4,8 +4,9 @@
   "short_description": "Records audio to the MicroSD card",
   "description": "This algorithm records WAV files to the MicroSD card. A typical use for this would be to record the module's inputs, but any bus can be the source for a recording, so you could also record the output of other algorithms – for example, you could run a mixer and record the stereo mix-down.\n\nThe algorithm can also play back its recordings. It does so to the same bus channels as are chosen for recording.\n\nSince the module is fully DC-coupled, it can also record and play CVs.\n\nUp to 10 files can be recorded simultaneously, each mono or stereo. It goes without saying that the more files you record, and the larger the chosen bit depth, the more demands are placed on the MicroSD card. You would be advised to check your card performance before relying on the algorithm for any crucial recordings.",
   "categories": [
-    "Recording",
-    "Playback"
+    "recording",
+    "playback",
+    "audio"
   ],
   "parameters": [
     {
@@ -61,6 +62,9 @@
     },
     {
       "name": "Which recording",
+      "min": 0,
+      "max": 9999,
+      "default": 0,
       "description": "Selects the recording to play."
     },
     {
@@ -68,24 +72,24 @@
       "min": -40,
       "max": 24,
       "default": 0,
-      "type": "scaled",
-      "is_bus": false,
       "description": "Sets the playback level.",
-      "unit": "dB"
+      "type": "folder"
     },
     {
       "name": "Enable",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Enables the file for recording and playback."
+      "description": "Enables the file for recording and playback.",
+      "type": "folder"
     },
     {
       "name": "Playback",
       "min": 0,
       "max": 1,
       "default": 1,
-      "description": "Enables the file for playback. (Both 'Enable' and 'Playback' must be on for the file to be included in playback.)"
+      "description": "Enables the file for playback. (Both 'Enable' and 'Playback' must be on for the file to be included in playback.)",
+      "type": "folder"
     }
   ],
   "input_ports": [
@@ -98,10 +102,5 @@
       "description": "Sets the right channel to record."
     }
   ],
-  "output_ports": [
-    {
-      "name": "Output",
-      "description": "Plays back recordings to the selected bus channels."
-    }
-  ]
+  "output_ports": []
 }

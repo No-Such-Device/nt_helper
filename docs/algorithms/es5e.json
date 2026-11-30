@@ -4,9 +4,9 @@
   "short_description": "Converts gates into ES-5 outputs",
   "description": "This algorithm allows you to drive the outputs of an attached ES-5 expansion module, or of an ESX-8GT expander attached to the ES-5.",
   "categories": [
-    "Encoding",
+    "MIDI",
     "Output",
-    "Gate"
+    "Encoder"
   ],
   "parameters": [
     {
@@ -19,7 +19,8 @@
       "name": "Enable",
       "min": 0,
       "max": 1,
-      "description": "Enables the channel."
+      "description": "Enables the channel.",
+      "type": "toggle"
     },
     {
       "name": "Expander",

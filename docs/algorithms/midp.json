@@ -5,24 +5,20 @@
   "description": "This algorithm plays standard MIDI files, outputting the MIDI messages, and converting the MIDI to CVs and gates. It will use an internal clock (using the file's tempo, if specified), or sync to analogue clocks or incoming MIDI clock. Optionally, this algorithm will also process live MIDI. While the MIDI/CV converters built into this algorithm are convenient for simple monophonic use, you may like to pair this algorithm with Poly CV for more flexibility. This algorithm will use the first 24 tracks of each MIDI file. Tracks beyond that will be ignored. By default all MIDI files loop. To prevent a file from looping, include \"_ONESHOT\" in its filename.",
   "categories": [
     "MIDI",
-    "Playback",
-    "CV Conversion"
+    "Sequencer",
+    "Playback"
   ],
-  "use_cases": [
-    "Playing MIDI files from MicroSD card",
-    "Converting MIDI to CV and gate signals",
-    "Processing live MIDI input",
-    "Synchronizing to external clock sources"
-  ],
-  "gui_description": "On the right side, the display shows the current transport position (in bars, beats, and sixteenths) and the current position within the file. Below that is the file's tempo (if it defines one) and the file's length in bars. At the bottom right is a simple progress bar, indicating the playback position within the file. There are two lines of activity indicators. The upper one represents the tracks in the file; the lower one represents MIDI channels. If the current parameter is one of the 'Track mode' parameters, further information about that track is shown: the track name (if defined in the file) and the most recent MIDI message played on that track.",
-  "specifications": [],
   "parameters": [
     {
       "name": "Folder",
+      "min": 0,
+      "default": 0,
       "description": "Chooses the folder of MIDI files on the card."
     },
     {
       "name": "File",
+      "min": 0,
+      "default": 0,
       "description": "Chooses the MIDI file within the folder."
     },
     {
@@ -67,7 +63,7 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Set the playback mode for the tracks.",
+      "description": "Sets the playback mode for the tracks.",
       "enum_values": [
         "Normal playback",
         "Track is muted"
@@ -100,8 +96,7 @@
       "max": 100,
       "default": 10,
       "description": "Sets the length of output trigger pulses.",
-      "type": "enum",
-      "unit": "ms"
+      "type": "trigger"
     },
     {
       "name": "Convert live MIDI",
@@ -147,7 +142,7 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Set whether the algorithm outputs MIDI clock."
+      "description": "Sets whether the algorithm outputs MIDI clock."
     },
     {
       "name": "Output to breakout",

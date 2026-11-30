@@ -4,9 +4,24 @@
   "short_description": "Tape-like delay",
   "description": "Augustus Loop is a disting NT implementation of one of Expert Sleepers' oldest products, the VST plug-in of the same name. Essentially, it's a tape-inspired stereo delay. The delay time can be dialled in manually, or set by tap tempo or a clock input. The longest delay possible is around 44 seconds. Being a tape delay, you can change the tape speed via CV. Patching an LFO into here is your route to all manner of subtle detuning or extreme mangling effects. You can also stop and reverse the tape. There is an option to run the delay signal through an 'effects loop', allowing you to insert other effects or processing into the guts of the delay. Note that the 'Pitch CV' input changes the tape speed. It is labelled pitch rather than speed to emphasise the fact that it is scaled 1V/octave. There are four 'tape read heads' with independent delay times and stereo positions, allowing for straight stereo delays, ping pong delays, or hybrid multi-tap style effects.",
   "categories": [
-    "Delay",
-    "Tape",
-    "Stereo"
+    "delay",
+    "tape",
+    "effects"
+  ],
+  "use_cases": [
+    "Tape-inspired stereo delay",
+    "Ping pong delays",
+    "Multi-tap style effects",
+    "Subtle detuning effects",
+    "Extreme mangling effects",
+    "Pitch spiralling effects"
+  ],
+  "gui_description": "The display shows the feedback amount bottom left and the delay time bottom right. The centre area shows an animation indicating the tape direction and speed. If using a clock input, the word 'Clock' flashes up every time the algorithm receives a clock pulse. The word 'Tap' is displayed if the tap tempo function will set the delay time on the next tap i.e. it shows whether tap tempo is 'live'.",
+  "specifications": [
+    {
+      "name": "Max delay time",
+      "value": "1-44 seconds"
+    }
   ],
   "parameters": [
     {
@@ -15,10 +30,7 @@
       "max": 43.7,
       "default": 1.0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the delay time. The coarse and fine delay times are added to produce the actual delay time.",
-      "unit": "s"
+      "is_bus": false
     },
     {
       "name": "Time (fine)",
@@ -26,10 +38,7 @@
       "max": 100,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets an adjustment to the delay time, in milliseconds. The coarse and fine delay times are added to produce the actual delay time.",
-      "unit": "ms"
+      "is_bus": false
     },
     {
       "name": "Delay multiplier",
@@ -37,9 +46,7 @@
       "max": 23,
       "default": 15,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "A multiplier to apply to the delay time set by the parameters, the tap tempo, or the clock. See below for the available values."
+      "is_bus": false
     },
     {
       "name": "Feedback",
@@ -47,10 +54,7 @@
       "max": 100,
       "default": 50,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "The overall delay feedback amount.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "L-L Time",
@@ -58,10 +62,7 @@
       "max": 100,
       "default": 100,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Scales the delay time of the left-to-left feedback path, as a percentage of the overall delay time.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "L-R Time",
@@ -69,10 +70,7 @@
       "max": 100,
       "default": 50,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Scales the delay time of the left-to-right feedback path, as a percentage of the overall delay time.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "R-L Time",
@@ -80,10 +78,7 @@
       "max": 100,
       "default": 50,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Scales the delay time of the right-to-left feedback path, as a percentage of the overall delay time.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "R-R Time",
@@ -91,10 +86,7 @@
       "max": 100,
       "default": 100,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Scales the delay time of the right-to-right feedback path, as a percentage of the overall delay time.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "L-L Level",
@@ -102,10 +94,7 @@
       "max": 100,
       "default": 100,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Scales the amount of the delayed left signal mixed into the left feedback path.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "L-R Level",
@@ -113,10 +102,7 @@
       "max": 100,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Scales the amount of the delayed left signal mixed into the right feedback path.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "R-L Level",
@@ -124,10 +110,7 @@
       "max": 100,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Scales the amount of the delayed right signal mixed into the left feedback path.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "R-R Level",
@@ -135,10 +118,7 @@
       "max": 100,
       "default": 100,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Scales the amount of the delayed right signal mixed into the right feedback path.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "Mono-ize",
@@ -146,10 +126,7 @@
       "max": 100,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Reduces the stereo width of the incoming signal. At zero the signal is reduced to mono, at a pan position set by the 'Initial pan' parameter.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "Initial pan",
@@ -157,10 +134,7 @@
       "max": 100,
       "default": -100,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the pan position of the mono-ized signal. -100 is fully left; 100 is fully right.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "Dry gain",
@@ -168,10 +142,7 @@
       "max": 6,
       "default": -40,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "The amount of the dry signal to mix into the outputs. At “-40” there is no dry signal at all i.e. it's actually –∞dB.",
-      "unit": "dB"
+      "is_bus": false
     },
     {
       "name": "Effect gain",
@@ -179,10 +150,7 @@
       "max": 6,
       "default": -3,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "The amount of the effect (delay) signal to mix into the outputs. At “-40” there is no effect signal at all i.e. it's actually –∞dB.",
-      "unit": "dB"
+      "is_bus": false
     },
     {
       "name": "Input level",
@@ -190,10 +158,7 @@
       "max": 100,
       "default": 100,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Attenuates the input signal fed to the tape write head.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "Pitch inertia",
@@ -201,9 +166,7 @@
       "max": 125,
       "default": 64,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the amount of 'inertia' or slew on the pitch CV input. At zero, the tape speed follows the pitch input closely; at the maximum value, pitch changes are quite gradual."
+      "is_bus": false
     },
     {
       "name": "Stop tape",
@@ -211,9 +174,7 @@
       "max": 1,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "When on, the tape speed is set to zero. Note that the Pitch inertia affects how quickly the tape stops and starts."
+      "is_bus": false
     },
     {
       "name": "Reverse tape",
@@ -221,9 +182,7 @@
       "max": 1,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "When on, the tape is reversed. Note that the Pitch inertia affects how quickly the tape reverses."
+      "is_bus": false
     },
     {
       "name": "Bit depth",
@@ -231,9 +190,7 @@
       "max": 1,
       "default": 1,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Controls the bit depth used in the delay memory (note, not the bit depth used in any other processing). Setting this to '0' (16 bit) doubles the maximum delay time."
+      "is_bus": false
     },
     {
       "name": "Inertia free",
@@ -241,9 +198,7 @@
       "max": 1,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Enables 'Inertia free' mode. See below."
+      "is_bus": false
     },
     {
       "name": "Inertia fade time",
@@ -251,10 +206,7 @@
       "max": 1000,
       "default": 100,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "The fade time to use when in Inertia free mode.",
-      "unit": "ms"
+      "is_bus": false
     },
     {
       "name": "Pitch LFO speed",
@@ -262,9 +214,7 @@
       "max": 127,
       "default": 96,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the speed of the pitch modulation LFO."
+      "is_bus": false
     },
     {
       "name": "Pitch LFO depth",
@@ -272,10 +222,7 @@
       "max": 100,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the depth of pitch modulation by the LFO.",
-      "unit": "%"
+      "is_bus": false
     },
     {
       "name": "Clear loop",
@@ -283,9 +230,7 @@
       "max": 1,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "When on, instigates a rapid clear of the delay buffer (while maintaining passthrough of the dry signal)."
+      "is_bus": false
     },
     {
       "name": "Filter type",
@@ -293,9 +238,7 @@
       "max": 400,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the filter type. See below."
+      "is_bus": false
     },
     {
       "name": "Filter freq",
@@ -303,9 +246,7 @@
       "max": 127,
       "default": 64,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the filter frequency."
+      "is_bus": false
     },
     {
       "name": "Filter Q",
@@ -313,19 +254,15 @@
       "max": 100,
       "default": 20,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the filter resonance."
+      "is_bus": false
     },
     {
-      "name": "Saturation enable",
+      "name": "Sat(uration) enable",
       "min": 0,
       "max": 1,
       "default": 1,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Enables the saturation processing (on the tape output, before the filter)."
+      "is_bus": false
     },
     {
       "name": "Saturation",
@@ -333,19 +270,15 @@
       "max": 110,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the depth of the saturation effect, by applying gain before the saturation waveshaper."
+      "is_bus": false
     },
     {
-      "name": "Saturation shape",
+      "name": "Sat(uration) shape",
       "min": 0,
       "max": 100,
       "default": 100,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Controls the shape of the saturation. At '100' the effect is that of soft saturation and clipping. At '0' the effect is of hard digital clipping. Note that at shape settings other than '0', some alteration is applied to the signal even if the Saturation level is zero."
+      "is_bus": false
     },
     {
       "name": "Tap tempo",
@@ -353,9 +286,7 @@
       "max": 1,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "When this parameter transitions from 0 to 1, the algorithm acts on a tap tempo event. See tap tempo, below."
+      "is_bus": false
     },
     {
       "name": "Clocks required",
@@ -363,9 +294,7 @@
       "max": 10,
       "default": 1,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the number of consistent clocks required to change the delay time. See below."
+      "is_bus": false
     },
     {
       "name": "Output mode",
@@ -373,9 +302,7 @@
       "max": 1,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
+      "is_bus": false
     },
     {
       "name": "FX Loop position",
@@ -383,55 +310,49 @@
       "max": 2,
       "default": 0,
       "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Enables the effects loop and sets in position the signal flow. See below."
+      "is_bus": false
     },
     {
       "name": "FX Loop output L",
       "min": 0,
       "max": 64,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": true,
-      "description": "Sets the left output to the effect loop."
+      "type": "bus",
+      "is_bus": true
     },
     {
       "name": "FX Loop output R",
       "min": 0,
       "max": 64,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": true,
-      "description": "Sets the right output to the effect loop."
+      "type": "bus",
+      "is_bus": true
     },
     {
       "name": "FX Loop input L",
       "min": 0,
       "max": 64,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": true,
-      "description": "Sets the left input from the effects loop."
+      "type": "bus",
+      "is_bus": true
     },
     {
       "name": "FX Loop input R",
       "min": 0,
       "max": 64,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": true,
-      "description": "Sets the right input from the effects loop."
+      "type": "bus",
+      "is_bus": true
     }
   ],
   "input_ports": [
     {
-      "name": "Input",
-      "description": "Main audio input (stereo)"
+      "name": "Left input",
+      "description": "Left audio input signal"
+    },
+    {
+      "name": "Right input",
+      "description": "Right audio input signal"
     },
     {
       "name": "Pitch CV",
@@ -439,37 +360,41 @@
     },
     {
       "name": "Clock",
-      "description": "CV input for clock-based delay time setting"
+      "description": "CV input for clock signal to set delay time"
+    },
+    {
+      "name": "FX Loop input L",
+      "description": "Left input from the external effects loop"
+    },
+    {
+      "name": "FX Loop input R",
+      "description": "Right input from the external effects loop"
     },
     {
       "name": "Pitch CV input",
-      "description": "The CV input to use for pitch."
+      "description": ""
     },
     {
       "name": "Clock input",
-      "description": "The CV input to use as the clock. The delay time is set as the time between two rising clock edges."
-    },
-    {
-      "name": "Left input",
-      "description": "Sets the bus for the left input."
-    },
-    {
-      "name": "Right input",
-      "description": "Sets the bus for the right input."
+      "description": ""
     }
   ],
   "output_ports": [
     {
-      "name": "Output",
-      "description": "Main audio output (stereo)"
-    },
-    {
       "name": "Left output",
-      "description": "Sets the bus for the left output."
+      "description": "Left audio output signal"
     },
     {
       "name": "Right output",
-      "description": "Sets the bus for the right output."
+      "description": "Right audio output signal"
+    },
+    {
+      "name": "FX Loop output L",
+      "description": "Left output to the external effects loop"
+    },
+    {
+      "name": "FX Loop output R",
+      "description": "Right output to the external effects loop"
     }
   ]
 }

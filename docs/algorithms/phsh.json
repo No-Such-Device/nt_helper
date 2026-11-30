@@ -4,13 +4,8 @@
   "short_description": "Shifts the phase of signals",
   "description": "This algorithm is based on the Phase Shifter algorithm on the disting mk4. The algorithm is a phase shifter – it generates two outputs, one of which is in a fixed phase relationship to the other. Unlike the Phaser algorithm (see below), which is simply designed to create a swooshy sound, this algorithm is designed for mathematical accuracy, and can produce some interesting psycho-acoustic effects. It can also produce swooshy sounds.",
   "categories": [
-    "Modulation",
-    "Effect"
-  ],
-  "use_cases": [
-    "Mathematical phase shifting of signals",
-    "Psycho-acoustic effects",
-    "Creating swooshy sounds"
+    "modulation",
+    "effect"
   ],
   "parameters": [
     {
@@ -18,55 +13,47 @@
       "min": -360,
       "max": 360,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the phase shift.",
-      "unit": "deg"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Mix",
       "min": 0,
       "max": 100,
       "default": 100,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The output wet/dry mix.",
-      "unit": "%"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Level",
       "min": -40,
       "max": 0,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The output gain applied to the effected signal.",
-      "unit": "dB"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Width",
       "min": 1,
       "max": 8,
       "default": 1,
-      "is_common": false,
-      "is_bus": false,
-      "description": "The number of busses to process, starting from the Input. For example, for a stereo signal, set this to 2."
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Unshifted mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_common": false,
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above for the unshifted output."
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "+ve shift mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_common": false,
+      "type": "folder",
       "is_bus": false
     },
     {
@@ -74,24 +61,24 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_common": false,
+      "type": "folder",
       "is_bus": false
     }
   ],
   "input_ports": [
     {
       "name": "Shift input",
-      "description": "The bus to use for the phase shift CV, scaled as 5V per 360°."
+      "description": ""
     },
     {
       "name": "Input",
-      "description": "The first audio input bus."
+      "description": ""
     }
   ],
   "output_ports": [
     {
       "name": "Unshifted output",
-      "description": "The bus to use for the unshifted output signal. Note that this is not the same as the dry signal unless the input is a pure sine wave."
+      "description": ""
     },
     {
       "name": "+ve shift output",

@@ -2,17 +2,25 @@
   "guid": "mist",
   "name": "Minky Starshine",
   "short_description": "An additive polysynth",
-  "description": "This algorithm is a version of the very early (2007) Expert Sleepers VST plug-in of the same name. Minky Starshine is at heart an additive synthesiser, augmented with possibilities for subtractive synthesis (i.e. filtering) and pulse width modulation. A waveform is created by summing 16 independently controllable 'partials'. By setting the relative levels of the partials appropriately you can create familiar waveforms such as sawtooth and squarewave, but you can also create an infinite range of timbres in between. As well as simply setting the levels of the partials, you can flexibly assign them to three 'groups'. Each group has a very flexible envelope generator and an LFO, so you can change the balance of the partials (and therefore the timbre of the sound) over time. The LFOs have a wide frequency range and can also be used as ring modulators. The waveform as a whole can have its pulsewidth controlled. An envelope and LFO is provided, as well as control by note velocity. A resonant filter is available, capable of lowpass, bandpass and highpass and a continuous range in between. Again, control by envelope, LFO and note velocity are possible.",
+  "description": "This algorithm is a version of the very early (2007) Expert Sleepers VST plug-in of the same name. Minky Starshine is at heart an additive synthesizer, augmented with possibilities for subtractive synthesis (i.e. filtering) and pulse width modulation. A waveform is created by summing 16 independently controllable 'partials'. By setting the relative levels of the partials appropriately you can create familiar waveforms such as sawtooth and squarewave, but you can also create an infinite range of timbres in between. As well as simply setting the levels of the partials, you can flexibly assign them to three 'groups'. Each group has a very flexible envelope generator and an LFO, so you can change the balance of the partials (and therefore the timbre of the sound) over time. The LFOs have a wide frequency range and can also be used as ring modulators. The waveform as a whole can have its pulsewidth controlled. An envelope and LFO are provided, as well as control by note velocity. A resonant filter is available, capable of lowpass, bandpass and highpass and a continuous range in between. Again, control by envelope, LFO and note velocity are possible.",
   "categories": [
-    "Synth",
+    "Synthesis",
     "Additive",
     "Polyphonic"
   ],
+  "use_cases": [
+    "Additive synthesis",
+    "Timbre creation",
+    "Subtractive synthesis (filtering)",
+    "Pulse width modulation",
+    "Ring modulation"
+  ],
+  "gui_description": "The display varies depending on the current parameter being edited. In all cases, a waveform view is drawn in the background, to aid in visualisation of the timbre being created. By default the display shows the notes being played by the various voices, each superimposed on a bar to indicate the note envelope. When an envelope is being edited, the display shows the envelope curve. When the levels and groups are being edited, the display shows the levels as vertical bars, and the groups as small lines below. The current partial is indicated by a vertical line.",
   "specifications": [
     {
       "name": "Voices",
-      "value": "1-16",
-      "description": "The number of simultaneous voices."
+      "min": 1,
+      "max": 16
     }
   ],
   "parameters": [
@@ -21,682 +29,576 @@
       "min": -60,
       "max": 60,
       "default": 0,
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false,
+      "scope": "setup",
       "description": "Adjusts the tuning in semitones.",
-      "unit": "ST"
+      "type": "string"
     },
     {
       "name": "Fine tune",
       "min": -100,
       "max": 100,
       "default": 0,
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false,
+      "scope": "setup",
       "description": "Adjusts the tuning in cents.",
-      "unit": "cents"
+      "type": "string"
     },
     {
       "name": "Bend range",
       "min": 0,
       "max": 48,
       "default": 2,
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false,
-      "description": "The MIDI pitch bend range."
+      "scope": "setup",
+      "description": "The MIDI pitch bend range.",
+      "type": "string"
     },
     {
       "name": "Sustain mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false,
-      "description": "The standard polysynth sustain mode parameter. See above."
+      "scope": "setup",
+      "description": "The standard polysynth sustain mode parameter.",
+      "type": "string"
     },
     {
       "name": "Sustain",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false,
-      "description": "Directly controls the sustain (like a MIDI sustain pedal)."
+      "scope": "setup",
+      "description": "Directly controls the sustain (like a MIDI sustain pedal).",
+      "type": "string"
     },
     {
       "name": "Quality",
       "min": 0,
       "max": 1,
       "default": 1,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the quality of the sine wave approximation used for the partials. Low quality uses less CPU."
+      "scope": "setup",
+      "description": "Sets the quality of the sine wave approximation used for the partials. Low quality uses less CPU.",
+      "type": "string"
     },
     {
       "name": "Gain",
       "min": -40,
       "max": 24,
       "default": 0,
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false,
+      "scope": "setup",
       "description": "Applies an overall output gain.",
-      "unit": "dB"
+      "type": "string"
     },
     {
       "name": "MIDI channel",
       "min": 0,
       "max": 16,
       "default": 1,
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false,
-      "description": "The MIDI channel to listen on."
+      "scope": "routing",
+      "description": "The MIDI channel to listen on.",
+      "type": "string"
     },
     {
       "name": "MPE channels",
       "min": 1,
       "max": 16,
       "default": 1,
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false,
-      "description": "Controls how the algorithm will respond to MPE. See above."
+      "scope": "routing",
+      "description": "Controls how the algorithm will respond to MPE.",
+      "type": "string"
     },
     {
       "name": "I2C channel",
       "min": 0,
       "max": 255,
       "default": 1,
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false
+      "scope": "routing",
+      "description": "Sets the I2C channel.",
+      "type": "string"
     },
     {
       "name": "Level 1",
       "min": -100.0,
       "max": 100.0,
       "default": 100.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The amplitude of the first partial (the fundamental).",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Level 2-16",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The amplitude of partials 2-16.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Group 1-16",
       "min": 1,
       "max": 4,
       "default": 4,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "The group for the respective partial. Groups 1-3 are affected by envelopes 1-3 and LFOs 1-3 respectively. Group 4 is affected by LFO 4."
+      "scope": "filter",
+      "description": "The group for the respective partial. Groups 1-3 are affected by envelopes 1-3 and LFOs 1-3 respectively. Group 4 is affected by LFO 4.",
+      "type": "string"
     },
     {
       "name": "Attack",
       "min": 0,
       "max": 5000,
       "default": 500,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The amplitude envelope attack time.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "Decay",
       "min": 0,
       "max": 5000,
       "default": 500,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The amplitude envelope decay time.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "Release",
       "min": 0,
       "max": 5000,
       "default": 500,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The amplitude envelope release time.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "Attack shape",
       "min": 0,
       "max": 100,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The shape of the attack stage of the amplitude envelope.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Decay shape",
       "min": 0,
       "max": 100,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The shape of the decay stage of the amplitude envelope.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Release shape",
       "min": 0,
       "max": 100,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The shape of the release stage of the amplitude envelope.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Sustain",
       "min": 0.0,
       "max": 100.0,
       "default": 70.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The amplitude envelope sustain level.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Time A1",
       "min": 0,
       "max": 5000,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The time for the first attack stage.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "Time A2",
       "min": 0,
       "max": 5000,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The time for the second attack stage.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "Time A3",
       "min": 0,
       "max": 5000,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The time for the third attack stage.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "Time R1",
       "min": 0,
       "max": 5000,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The time for the first release stage.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "Time R2",
       "min": 0,
       "max": 5000,
       "default": 5000,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The time for the second release stage.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "Shape A1",
       "min": 0,
       "max": 100,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The shape of the A1 stage.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Shape A2",
       "min": 0,
       "max": 100,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The shape of the A2 stage.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Shape A3",
       "min": 0,
       "max": 100,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The shape of the A3 stage.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Shape R1",
       "min": 0,
       "max": 100,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The shape of the R1 stage.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Shape R2",
       "min": 0,
       "max": 100,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The shape of the R2 stage.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Level A1",
       "min": 0.0,
       "max": 100.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The level at the end of the A1 stage.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Level A2",
       "min": 0.0,
       "max": 100.0,
       "default": 100.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The level at the end of the A2 stage.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Sustain",
       "min": 0.0,
       "max": 100.0,
       "default": 100.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The sustain level.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Level R1",
       "min": 0.0,
       "max": 100.0,
       "default": 100.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The level at the end of the R1 stage.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Speed",
       "min": 0,
       "max": 1000,
       "default": 500,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "The LFO speed. Exponential scale from 0.05Hz to 20Hz."
+      "scope": "filter",
+      "description": "The LFO speed. Exponential scale from 0.05Hz to 20Hz.",
+      "type": "string"
     },
     {
       "name": "Offset",
       "min": 0.0,
       "max": 100.0,
       "default": 100.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "The LFO offset – the value around which the LFO oscillates. At 100% this is a normal ‘tremolo’ effect; at 0% the LFO becomes a ring modulator.",
-      "unit": "%"
+      "scope": "filter",
+      "description": "The LFO offset – the value around which the LFO oscillates. At 100% this is a normal 'tremolo' effect; at 0% the LFO becomes a ring modulator.",
+      "type": "string"
     },
     {
       "name": "Amount",
       "min": 0.0,
       "max": 100.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "The depth of the LFO around the offset.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "KB Track",
       "min": 0.0,
       "max": 100.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false
+      "scope": "filter",
+      "description": "Keyboard tracking – the amount by which the note pitch affects the LFO speed.",
+      "type": "string"
     },
     {
       "name": "Multiplier",
       "min": 0,
       "max": 2,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "A multiplier for the LFO speed: 1x, 10x, or 100x."
+      "scope": "filter",
+      "description": "A multiplier for the LFO speed: 1x, 10x, or 100x.",
+      "type": "string"
     },
     {
       "name": "Pulse width",
       "min": 0.0,
       "max": 100.0,
       "default": 50.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the pulse width.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "PW LFO Speed",
       "min": 0,
       "max": 1000,
       "default": 500,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the pulse width LFO speed. Exponential scale from 0.05Hz to 20Hz."
+      "scope": "filter",
+      "description": "Sets the pulse width LFO speed. Exponential scale from 0.05Hz to 20Hz.",
+      "type": "string"
     },
     {
       "name": "PW LFO Amount",
       "min": 0.0,
       "max": 100.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the amount of pulse width LFO modulation.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "PW Env Attack",
       "min": 0,
       "max": 5000,
       "default": 1000,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the pulse width envelope attack time.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "PW Env Decay",
       "min": 0,
       "max": 5000,
       "default": 1000,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the pulse width envelope decay time.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "PW Env Release",
       "min": 0,
       "max": 5000,
       "default": 1000,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the pulse width envelope release time.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "PW Env Sustain",
       "min": 0.0,
       "max": 100.0,
       "default": 70.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the pulse width envelope sustain level.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "PW Env Amount",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the pulse width envelope modulation amount.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Cutoff",
       "min": 0,
       "max": 1000,
       "default": 500,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the filter cutoff frequency. Exponential scale from 50Hz to 12kHz."
+      "scope": "filter",
+      "description": "Sets the filter cutoff frequency. Exponential scale from 50Hz to 12kHz.",
+      "type": "string"
     },
     {
       "name": "Q",
       "min": 1.0,
       "max": 100.0,
       "default": 10.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the filter resonance.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Type",
       "min": 0,
       "max": 400,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the filter type. Smoothly transitions from no filter, to lowpass, to bandpass, to highpass, and back to no filter."
+      "scope": "filter",
+      "description": "Sets the filter type. Smoothly transitions from no filter, to lowpass, to bandpass, to highpass, and back to no filter.",
+      "type": "string"
     },
     {
       "name": "LFO Speed",
       "min": 0,
       "max": 1000,
       "default": 500,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets the filter LFO speed. Exponential scale from 0.05Hz to 20Hz."
+      "scope": "filter",
+      "description": "Sets the filter LFO speed. Exponential scale from 0.05Hz to 20Hz.",
+      "type": "string"
     },
     {
       "name": "LFO Amount",
       "min": 0.0,
       "max": 300.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the amount of filter LFO modulation.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "LFO Type Amount",
       "min": 0,
       "max": 400,
       "default": 0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the amount of filter type LFO modulation.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Env Attack",
       "min": 0,
       "max": 5000,
       "default": 1000,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the filter envelope attack time.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "Env Decay",
       "min": 0,
       "max": 5000,
       "default": 1000,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the filter envelope decay time.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "Env Release",
       "min": 0,
       "max": 5000,
       "default": 1000,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the filter envelope release time.",
-      "unit": "ms"
+      "type": "string"
     },
     {
       "name": "Env Sustain",
       "min": 0.0,
       "max": 100.0,
       "default": 70.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the filter envelope sustain level.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Env Amount",
-      "min": -100.0,
-      "max": 100.0,
+      "min": -400.0,
+      "max": 400.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets the filter envelope modulation amount.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "KB Track",
       "min": 0.0,
       "max": 100.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false
+      "scope": "filter",
+      "description": "Sets the amount of filter keyboard tracking.",
+      "type": "string"
     },
     {
       "name": "Vel Env Amount",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets how velocity affects the overall amplitude of the note. When set to zero, all notes play at full volume regardless of velocity.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Vel Filter Amount",
       "min": -800.0,
       "max": 800.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
+      "scope": "filter",
       "description": "Sets how velocity affects the filter cutoff.",
-      "unit": "%"
+      "type": "string"
     },
     {
       "name": "Vel Filter Env Amount",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets how velocity affects the depth of the filter envelope."
+      "scope": "filter",
+      "description": "Sets how velocity affects the depth of the filter envelope.",
+      "type": "string"
     },
     {
       "name": "Vel PW Amount",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets how velocity affects the pulse width."
+      "scope": "filter",
+      "description": "Sets how velocity affects the pulse width.",
+      "type": "string"
     },
     {
       "name": "Vel PW Env Amount",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false,
-      "description": "Sets how velocity affects the depth of the pulse width envelope."
+      "scope": "filter",
+      "description": "Sets how velocity affects the depth of the pulse width envelope.",
+      "type": "string"
     }
   ],
   "input_ports": [],

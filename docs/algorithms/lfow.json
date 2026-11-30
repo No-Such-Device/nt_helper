@@ -2,16 +2,14 @@
   "guid": "lfow",
   "name": "LFO - Wavetable",
   "short_description": "A wavetable LFO/envelope",
-  "description": "This algorithm is a version of the LFO algorithm which uses wavetables for its wave shapes. Please see the section above on how wavetables are formatted and arranged on the MicroSD card.",
+  "description": "This algorithm is a version of the LFO algorithm (above) which uses wavetables for its wave shapes. Please see the section above on how wavetables are formatted and arranged on the MicroSD card.",
   "categories": [
     "LFO",
-    "Envelope",
     "Modulation"
   ],
   "use_cases": [
-    "Generating wavetable-based LFO modulation",
-    "Creating envelope shapes from wavetables",
-    "Modulating other parameters with wavetable LFOs"
+    "Wavetable-based LFO modulation",
+    "Envelope generation with wavetable shapes"
   ],
   "gui_description": "The display shows the shape of the current channel's output, or if the 'Globals' page is active, the shape of all the channels.",
   "specifications": [
@@ -55,7 +53,7 @@
       "max": 3,
       "default": 0,
       "scope": "channel",
-      "description": "The trigger mode for the channel."
+      "description": "The trigger mode for the channel. See above."
     },
     {
       "name": "Wave offset",
@@ -64,7 +62,8 @@
       "default": 0.0,
       "scope": "channel",
       "description": "Sets the position within the wavetable.",
-      "unit": "%"
+      "type": "scaled",
+      "is_bus": false
     },
     {
       "name": "Speed",
@@ -72,7 +71,9 @@
       "max": 16383,
       "default": 8605,
       "scope": "channel",
-      "description": "Sets the LFO speed, from 0.05Hz to 15Hz with an exponential scaling."
+      "description": "Sets the LFO speed, from 0.05Hz to 15Hz with an exponential scaling.",
+      "type": "scaled",
+      "is_bus": false
     },
     {
       "name": "Multiplier",
@@ -80,7 +81,7 @@
       "max": 3,
       "default": 1,
       "scope": "channel",
-      "description": "Sets a multiplier for the LFO speed.",
+      "description": "Sets a multiplier for the LFO speed. The options are \"x0.1\", \"x1\", \"x10\", & \"x100\".",
       "enum_values": [
         "x0.1",
         "x1",
@@ -92,10 +93,11 @@
       "name": "Scale",
       "min": -10.0,
       "max": 10.0,
-      "default": 0.0,
+      "default": 10.0,
       "scope": "channel",
       "description": "Sets the amplitude of the LFO.",
-      "unit": "V"
+      "type": "scaled",
+      "is_bus": false
     },
     {
       "name": "Offset",
@@ -104,7 +106,8 @@
       "default": 0.0,
       "scope": "channel",
       "description": "Adds a constant voltage to the LFO output.",
-      "unit": "V"
+      "type": "scaled",
+      "is_bus": false
     },
     {
       "name": "Output mode",
@@ -112,7 +115,11 @@
       "max": 1,
       "default": 1,
       "scope": "channel",
-      "description": "The standard Add/Replace mode selector."
+      "description": "The standard Add/Replace mode selector as described above.",
+      "enum_values": [
+        "Add",
+        "Replace"
+      ]
     },
     {
       "name": "Sync",
@@ -120,7 +127,7 @@
       "max": 4,
       "default": 0,
       "scope": "channel",
-      "description": "Selects how the LFO will sync to external clocks or MIDI."
+      "description": "Selects how the LFO will sync to external clocks or MIDI. See above."
     },
     {
       "name": "Clock multiplier",

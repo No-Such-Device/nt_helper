@@ -2,23 +2,23 @@
   "guid": "quad",
   "name": "Quadraphonic Mixer",
   "short_description": "A quadraphonic mixer",
-  "description": "This algorithm is based on the disting EX algorithm of the same name. It is a quadraphonic mixer – that is, it has four outputs for four speakers, rather than the usual two for a stereo mixer. The algorithm provides two means to perform the classic quadraphonic trick, spinning the audio around the audience. Each channel has a Spinner and an Orbiter. By default, each channel uses its own, but you can set it up to share spinners and orbiters between channels. The spinner internally modulates the Angle parameter; it only works if the channel is using polar coordinates. Therefore it spins the position around the centre. The orbiter is what was called the spinner in the disting EX version. It spins the audio position around the nominal position set by the coordinates; it therefore works in both polar and rectangular coordinate modes.",
+  "description": "This algorithm is based on the disting EX algorithm of the same name. It is a quadraphonic mixer – that is, it has four outputs for four speakers, rather than the usual two for a stereo mixer. The algorithm provides two means to perform that classic quadraphonic trick, spinning the audio around the audience. Each channel has a Spinner and an Orbiter. By default, each channel uses its own, but you can set it up to share spinners and orbiters between channels. The spinner internally modulates the Angle parameter; it only works if the channel is using polar coordinates. Therefore it spins the position around the centre. The orbiter is what was called the spinner in the disting EX version. It spins the audio position around the nominal position set by the coordinates; it therefore works in both polar and rectangular coordinate modes.",
   "categories": [
     "Mixer",
-    "Spatial Audio",
-    "Routing"
+    "Quadraphonic",
+    "Spatial"
   ],
   "use_cases": [
     "Quadraphonic audio mixing",
     "Spatial audio positioning",
-    "Multi-speaker audio routing"
+    "Spinning audio around an audience"
   ],
   "gui_description": "When on the common parameters page, the GUI shows a mixer view similar to that of the Mixer Stereo algorithm, though with four outputs. When viewing the parameters of a channel, a graphical view is shown representing the channel position in the quadraphonic field.",
   "specifications": [
     {
       "name": "Channels",
-      "min": 1,
-      "max": 12
+      "value": "1-12",
+      "description": "The number of mixer channels."
     }
   ],
   "parameters": [
@@ -27,196 +27,193 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "The standard Add/Replace mode selector as described above, for all outputs."
+      "description": "The standard Add/Replace mode selector as described above, for all outputs.",
+      "type": "enum",
+      "is_common": true
     },
     {
       "name": "Overall gain",
       "min": -70.0,
-      "max": -12.0,
+      "max": 12.0,
       "default": 0.0,
-      "isCommon": true,
-      "is_bus": false,
-      "description": "An overall gain control; combines with the front and rear gain controls.",
-      "unit": "dB"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Front gain",
       "min": -70.0,
-      "max": -12.0,
+      "max": 12.0,
       "default": 0.0,
-      "isCommon": true,
-      "is_bus": false,
-      "description": "A gain control for the front speakers.",
-      "unit": "dB"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Rear gain",
       "min": -70.0,
-      "max": -12.0,
+      "max": 12.0,
       "default": 0.0,
-      "isCommon": true,
-      "is_bus": false,
-      "description": "A gain control for the rear speakers.",
-      "unit": "dB"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Front bass",
       "min": -24.0,
       "max": 24.0,
       "default": 0.0,
-      "isCommon": true,
-      "is_bus": false,
-      "description": "A shelving cut/boost bass tone control for the front speakers.",
-      "unit": "dB"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Front treble",
       "min": -24.0,
       "max": 24.0,
       "default": 0.0,
-      "isCommon": true,
-      "is_bus": false,
-      "description": "A shelving cut/boost treble tone control for the front speakers.",
-      "unit": "dB"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Rear bass",
       "min": -24.0,
       "max": 24.0,
       "default": 0.0,
-      "isCommon": true,
-      "is_bus": false,
-      "description": "A shelving cut/boost bass tone control for the rear speakers.",
-      "unit": "dB"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Rear treble",
       "min": -24.0,
       "max": 24.0,
       "default": 0.0,
-      "isCommon": true,
-      "is_bus": false
+      "type": "folder",
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Gain",
       "min": -70.0,
       "max": 6.0,
       "default": -70.0,
-      "is_bus": false,
-      "description": "The channel’s gain.",
-      "unit": "dB"
+      "type": "folder",
+      "is_bus": true
     },
     {
       "name": "Coordinates",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Whether the channel uses Rectangular or Polar coordinates."
+      "description": "Whether the channel uses Rectangular or Polar coordinates.",
+      "type": "enum"
     },
     {
       "name": "X",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "If using Rectangular coordinates, the channel’s X position, from left (-100%) to right (100%).",
-      "unit": "%"
+      "description": "If using Rectangular coordinates, the channel's X position, from left (-100%) to right (100%).",
+      "type": "folder"
     },
     {
       "name": "Y",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "If using Rectangular coordinates, the channel’s Y position, from rear (-100%) to front (100%).",
-      "unit": "%"
+      "description": "If using Rectangular coordinates, the channel's Y position, from rear (-100%) to front (100%).",
+      "type": "folder"
     },
     {
       "name": "Angle",
       "min": -180.0,
       "max": 180.0,
       "default": 0.0,
-      "is_bus": false,
-      "description": "If using Polar coordinates, the channel’s angle, where 0 is front centre and ±180 is rear centre.",
-      "unit": "deg"
+      "description": "If using Polar coordinates, the channel's angle, where 0 is front centre and ±180 is rear centre.",
+      "type": "folder"
     },
     {
       "name": "Radius",
       "min": 0,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "If using Polar coordinates, the channel’s radius, where 0% is centre and 100% is the maximum distance from the centre.",
-      "unit": "%"
+      "description": "If using Polar coordinates, the channel's radius, where 0% is centre and 100% is the maximum distance from the centre.",
+      "type": "folder"
     },
     {
       "name": "Spinner",
       "min": 1,
-      "description": "Which channel's spinner to use."
+      "description": "Which channel's spinner to use.",
+      "type": "enum"
     },
     {
       "name": "Spin rate",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "The rate of spin to apply."
+      "description": "The rate of spin to apply.",
+      "type": "folder"
     },
     {
       "name": "Orbiter",
       "min": 1,
-      "description": "Which channel's orbiter to use."
+      "description": "Which channel's orbiter to use.",
+      "type": "enum"
     },
     {
       "name": "Orbit rate",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "The rate of the orbiter."
+      "description": "The rate of the orbiter.",
+      "type": "folder"
     },
     {
       "name": "Orbit radius",
       "min": 0,
       "max": 100,
       "default": 0,
-      "is_bus": false,
       "description": "The radius of the orbiter.",
-      "unit": "%"
+      "type": "folder"
     },
     {
       "name": "Orbit phase",
       "min": -180,
       "max": 180,
       "default": 0,
-      "is_bus": false,
       "description": "Sets the phase angle to add to the orbiter. Different inputs with the same orbiter but different phase follow each other around the circle at a fixed offset.",
-      "unit": "deg"
+      "type": "folder"
     },
     {
       "name": "Mute",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Mutes the channel."
+      "description": "Mutes the channel.",
+      "type": "enum"
     },
     {
       "name": "Solo",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Solos the channel."
+      "description": "Solos the channel.",
+      "type": "enum"
     },
     {
       "name": "Name",
-      "description": "A text name for the channel for identification."
+      "description": "A text name for the channel for identification.",
+      "type": "string"
     },
     {
       "name": "Distance gain",
       "min": -24.0,
       "max": 24.0,
       "default": 0.0,
-      "is_bus": false
+      "description": "Sets the amount by which the gain will change when moving away from the centre. For example, if the listener is notionally in the centre position, you may like the audio to get quieter as the source moves away from the centre, in which case set this to a negative value.",
+      "type": "folder"
     }
   ],
   "input_ports": [

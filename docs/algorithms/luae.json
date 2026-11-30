@@ -2,11 +2,12 @@
   "guid": "luae",
   "name": "Lua Expression",
   "short_description": "A single line of Lua",
-  "description": "This algorithm allows you to define an arbitrary CV or audio process by simply entering a line of text on the module, for example \"a + b\" to add two signals together. It is designed to catch those little corner cases where stringing together, say, a bunch of attenuverters would be tedious, and writing a full blown Lua script seems like overkill (or, if you're out and about without a computer on which to write the script).",
+  "description": "This algorithm allows you to define an arbitrary CV or audio process by simply entering a line of text on the module, for example \"a + b\" to add two signals together. It is designed to catch those little corner cases where stringing together, say, a bunch of attenuverters would be tedious, and writing a full blown Lua script seems like overkill (or, if you're out and about without a computer on which to write the script). For more extensive discussion of Lua on the disting NT, see the Lua Script algorithm (below) and the UI Scripts (below).",
   "categories": [
     "Scripting",
-    "Expression",
-    "CV Processing"
+    "Audio",
+    "CV",
+    "Expression"
   ],
   "parameters": [
     {
@@ -27,7 +28,7 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "The standard Add/Replace mode selector."
+      "description": "The standard Add/Replace mode selector as described above."
     },
     {
       "name": "Enable",
@@ -49,42 +50,74 @@
   ],
   "input_ports": [
     {
-      "name": "Input A",
-      "description": "First expression input variable"
+      "name": "a",
+      "description": "Input variable a"
     },
     {
-      "name": "Input B",
-      "description": "Second expression input variable"
+      "name": "b",
+      "description": "Input variable b"
     },
     {
-      "name": "Input C",
-      "description": "Third expression input variable"
+      "name": "c",
+      "description": "Input variable c"
     },
     {
-      "name": "Input D",
-      "description": "Fourth expression input variable"
+      "name": "d",
+      "description": "Input variable d"
     },
     {
-      "name": "Input E",
-      "description": "Fifth expression input variable"
+      "name": "e",
+      "description": "Input variable e"
     },
     {
-      "name": "Input F",
-      "description": "Sixth expression input variable"
+      "name": "f",
+      "description": "Input variable f"
     },
     {
-      "name": "Input G",
-      "description": "Seventh expression input variable"
+      "name": "g",
+      "description": "Input variable g"
     },
     {
-      "name": "Input H",
-      "description": "Eighth expression input variable"
+      "name": "h",
+      "description": "Input variable h"
     }
   ],
   "output_ports": [
     {
+      "name": "Output 1",
+      "description": "Expression 1 output"
+    },
+    {
+      "name": "Output 2",
+      "description": "Expression 2 output"
+    },
+    {
+      "name": "Output 3",
+      "description": "Expression 3 output"
+    },
+    {
+      "name": "Output 4",
+      "description": "Expression 4 output"
+    },
+    {
+      "name": "Output 5",
+      "description": "Expression 5 output"
+    },
+    {
+      "name": "Output 6",
+      "description": "Expression 6 output"
+    },
+    {
+      "name": "Output 7",
+      "description": "Expression 7 output"
+    },
+    {
+      "name": "Output 8",
+      "description": "Expression 8 output"
+    },
+    {
       "name": "Output",
-      "description": "The expression output signal"
+      "description": "The bus to use for the expression output."
     }
   ]
 }

@@ -2,211 +2,45 @@
   "guid": "ssjw",
   "name": "Seaside Jawari",
   "short_description": "Tanpura synth by Seaside Modular",
-  "description": "This algorithm is based on the open source Jawari VCV Rack module by Seaside Modular. It is a simulation of the tanpura, the Indian drone instrument. The tanpura is a four-stringed instrument, without frets. The four strings are typically played in sequence, in a continuous loop, and this is what this algorithm does. Each time it gets a strum (from the strum input bus, or via the strum parameter) it advances to and plays the next string. The second, third, and fourth strings of the tanpura are generally tuned in octaves, with the fourth string an octave below the other two. The first string is tuned to another note of the scale, very often the fifth. For a completely authentic sound, you might consider using the microtuning support to tune the strings to just intervals.",
+  "description": "This algorithm is based on the open source Jawari VCV Rack module by Seaside Modular. It is a simulation of the tanpura, the Indian drone instrument.\n\nThe tanpura is a four-stringed instrument, without frets. The four strings are typically played in sequence, in a continuous loop, and this is what this algorithm does. Each time it gets a strum (from the strum input bus, or via the strum parameter) it advances to and plays the next string.\n\nThe second, third, and fourth strings of the tanpura are generally tuned in octaves, with the fourth string an octave below the other two. The first string is tuned to another note of the scale, very often the fifth. For a completely authentic sound, you might consider using the microtuning support to tune the strings to just intervals.",
   "categories": [
-    "Drone",
-    "Synth",
-    "Plucked String",
-    "World Music"
+    "synth",
+    "drone",
+    "string"
   ],
   "use_cases": [
-    "Indian classical music drone",
     "Tanpura simulation",
-    "Drone backgrounds",
-    "Meditation music"
+    "Indian classical music",
+    "Drone soundscapes"
   ],
   "gui_description": "The display shows the tuning of the four strings, with the last string played highlighted.",
-  "parameters": [
-    {
-      "name": "Bridge shape",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.5,
-      "description": "Sets the blend between the raw string pluck and a comb filtered version.",
-      "is_bus": false
-    },
-    {
-      "name": "Tuning (1st string)",
-      "min": 0,
-      "max": 11,
-      "default": 7,
-      "description": "Sets the tuning of the first string, in semitones above the fourth string.",
-      "is_bus": false
-    },
-    {
-      "name": "Transpose",
-      "min": -36,
-      "max": 36,
-      "default": 0,
-      "description": "Transposes the whole instrument.",
-      "is_bus": false,
-      "unit": "ST"
-    },
-    {
-      "name": "Fine tune",
-      "min": -100,
-      "max": 100,
-      "default": 0,
-      "description": "Fine tuning control for the whole instrument.",
-      "is_bus": false,
-      "unit": "cents"
-    },
-    {
-      "name": "Strum",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "description": "Causes a strum when changed from 0 to 1.",
-      "is_bus": false
-    },
-    {
-      "name": "Reset",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "description": "Resets the sequence so that the next strum plays the first string.",
-      "is_bus": false
-    },
-    {
-      "name": "Velocity",
-      "min": 1,
-      "max": 127,
-      "default": 127,
-      "description": "Sets the strum velocity.",
-      "is_bus": false
-    },
-    {
-      "name": "Damping",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.995,
-      "description": "The damping factor for the string model.",
-      "is_bus": false
-    },
-    {
-      "name": "Length",
-      "min": 0.0,
-      "max": 2.0,
-      "default": 1.0,
-      "description": "The decay time for the string model.",
-      "is_bus": false,
-      "unit": "s"
-    },
-    {
-      "name": "Bounce count",
-      "min": 1,
-      "max": 10000,
-      "default": 1200,
-      "description": "The number of bridge bounces after the initial strum.",
-      "is_bus": false
-    },
-    {
-      "name": "Strum level",
-      "min": 0.0,
-      "max": 100.0,
-      "default": 25.0,
-      "description": "The relative strength of the strum vs the bounces.",
-      "is_bus": false,
-      "unit": "%"
-    },
-    {
-      "name": "Bounce level",
-      "min": 0.0,
-      "max": 1000.0,
-      "default": 150.0,
-      "description": "The relative strength of the bounces vs the strum.",
-      "is_bus": false,
-      "unit": "%"
-    },
-    {
-      "name": "Start harmonic",
-      "min": 1,
-      "max": 20,
-      "default": 3,
-      "description": "The emphasised harmonic at the start of the bounces.",
-      "is_bus": false
-    },
-    {
-      "name": "End harmonic",
-      "min": 1,
-      "max": 20,
-      "default": 10,
-      "description": "The emphasised harmonic at the end of the bounces.",
-      "is_bus": false
-    },
-    {
-      "name": "Strum type",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "description": "The shape of the initial strum applied to the string model: Flat or Ramped.",
-      "is_bus": false
-    },
-    {
-      "name": "Strum",
-      "min": 0,
-      "max": 64,
-      "default": 0,
-      "description": "The bus to use for a strum trigger.",
-      "type": "bus",
-      "is_bus": true
-    },
-    {
-      "name": "Bridge shape",
-      "min": 0,
-      "max": 64,
-      "default": 0,
-      "description": "The bus to use for CV control over the 'bridge shape'.",
-      "type": "bus",
-      "is_bus": true
-    },
-    {
-      "name": "Reset",
-      "min": 0,
-      "max": 64,
-      "default": 0,
-      "description": "The bus to use for a reset trigger.",
-      "type": "bus",
-      "is_bus": true
-    },
-    {
-      "name": "V/oct main",
-      "min": 0,
-      "max": 64,
-      "default": 0,
-      "description": "The bus to use for pitch control over the instrument as a whole.",
-      "type": "bus",
-      "is_bus": true
-    },
-    {
-      "name": "V/oct 1st string",
-      "min": 0,
-      "max": 64,
-      "default": 0,
-      "description": "The bus to use for pitch control over the tuning of the first string.",
-      "type": "bus",
-      "is_bus": true
-    },
-    {
-      "name": "Output mode",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "description": "The standard Add/Replace mode selector as described above.",
-      "type": "bus",
-      "is_bus": true
-    }
-  ],
+  "specifications": [],
   "input_ports": [
     {
       "name": "Strum",
       "description": "Strum trigger input bus"
+    },
+    {
+      "name": "Bridge shape",
+      "description": "CV control over the bridge shape"
+    },
+    {
+      "name": "Reset",
+      "description": "Reset trigger input bus"
+    },
+    {
+      "name": "V/oct main",
+      "description": "Pitch control over the instrument as a whole"
+    },
+    {
+      "name": "V/oct 1st string",
+      "description": "Pitch control over the tuning of the first string"
     }
   ],
   "output_ports": [
     {
       "name": "Output",
-      "description": "Audio output bus"
+      "description": "Main audio output"
     }
   ]
 }

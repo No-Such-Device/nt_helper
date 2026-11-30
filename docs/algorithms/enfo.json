@@ -5,20 +5,8 @@
   "description": "This algorithm is a simple envelope follower. It outputs a CV according to the volume envelope of the input audio. When operating on stereo (or multichannel) signals, it tracks the maximum of the various signals and outputs a single CV. If you want to separately track the left and right sides of a stereo signal, use this algorithm configured as two mono channels.",
   "categories": [
     "Envelope",
-    "CV",
-    "Analysis"
-  ],
-  "use_cases": [
-    "Tracking audio volume envelope for CV control",
-    "Generating CV from audio signal dynamics",
-    "Stereo or multichannel envelope detection"
-  ],
-  "specifications": [
-    {
-      "name": "Channels",
-      "min": 1,
-      "max": 12
-    }
+    "Analysis",
+    "CV"
   ],
   "parameters": [
     {
@@ -60,7 +48,7 @@
   "input_ports": [
     {
       "name": "Audio Input",
-      "description": "The audio signal whose volume envelope is tracked."
+      "description": "The audio signal to track the envelope of."
     },
     {
       "name": "Input",
@@ -74,7 +62,7 @@
     },
     {
       "name": "Output",
-      "description": "The output bus. If set to 'None', the input bus is used as output, and the mode is always 'Replace'."
+      "description": "The output bus."
     }
   ]
 }

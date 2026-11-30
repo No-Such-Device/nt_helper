@@ -2,77 +2,62 @@
   "guid": "delt",
   "name": "Delay (Tape)",
   "short_description": "A tape delay effect",
-  "description": "This algorithm is based on the disting mk4 algorithm \"D-2 Tape Delay\", which is itself a simplified version of the \"Augustus Loop\" effect. It is a delay/echo effect which simulates a variable speed tape loop echo device.\n\nThe 'Tape length' parameter sets the range of delay times available. Note though that changing this may introduce clicks and pops. The primary means of changing the delay time is the \"Tape speed\" parameter and/or the Speed CV input.\n\nThe tape speed can be set in the range from half speed (0.5x) to double speed (2x). If using the CV input, the scaling is 8V/octave i.e. +8V gives double speed and -4V gives half speed.\n\nThree options are available for how the wet/dry mix is controlled:\n\n- With feedback - the amount of delay in the mix rises in direct proportion to the amount of feedback.\n- Crossfade - the 'Mix' parameter is a crossfader.\n- Add delay - the dry level is constant, and the 'Mix' parameter adds in the delay signal.",
+  "description": "This algorithm is based on the disting mk4 algorithm \"D-2 Tape Delay\", which is itself a simplified version of the \"Augustus Loop\" effect. It is a delay/echo effect which simulates a variable speed tape loop echo device. The 'Tape length' parameter sets the range of delay times available. Note though that changing this may introduce clicks and pops. The primary means of changing the delay time is the \"Tape speed\" parameter and/or the Speed CV input. The tape speed can be set in the range from half speed (0.5x) to double speed (2x). If using the CV input, the scaling is linear, with 8V giving an increment of 1x speed (so from the default 1x speed, an 8V CV gives 2x speed, and a -4V CV gives 0.5x speed). Three options are available for how the wet/dry mix is controlled: With feedback - the amount of delay in the mix rises in direct proportion to the amount of feedback. Crossfade - the 'Mix' parameter is a crossfader. Add delay - the dry level is constant, and the 'Mix' parameter adds in the delay signal.",
   "categories": [
-    "Delay",
-    "Echo",
-    "Tape"
+    "delay",
+    "effects"
+  ],
+  "use_cases": [
+    "tape echo simulation",
+    "delay effects",
+    "echo effects"
   ],
   "parameters": [
-    {
-      "name": "Max tape length",
-      "min": 1,
-      "max": 30,
-      "default": 30,
-      "description": "The maximum length of the 'tape'.",
-      "type": "enum"
-    },
-    {
-      "name": "Stereo",
-      "description": "Whether the algorithm is mono or stereo.",
-      "type": "enum"
-    },
     {
       "name": "Mix mode",
       "min": 0,
       "max": 2,
       "default": 0,
-      "description": "Sets how the delay and dry signals are mixed. 0: With feedback, 1: Crossfade, 2: Add delay.",
-      "type": "enum",
-      "is_bus": false
+      "description": "Sets how the delay and dry signals are mixed. 0=With feedback, 1=Crossfade, 2=Add delay."
     },
     {
       "name": "Mix",
       "min": 0,
       "max": 100,
       "default": 100,
-      "description": "Controls the wet/dry mix, unless the 'Mix mode' is 'With feedback'.",
-      "is_bus": false,
-      "unit": "%"
+      "defaultValue": 100,
+      "description": "Controls the wet/dry mix, unless the 'Mix mode' is 'With feedback'."
     },
     {
       "name": "Feedback",
       "min": 0,
       "max": 110,
       "default": 50,
-      "description": "The delay feedback.",
-      "is_bus": false,
-      "unit": "%"
+      "defaultValue": 50,
+      "description": "The delay feedback."
     },
     {
       "name": "Tape length",
       "min": 1,
       "default": 250,
-      "description": "Sets the length of the tape i.e. the delay time at 1x speed.",
-      "is_bus": false,
-      "unit": "ms"
+      "defaultValue": 250,
+      "description": "Sets the length of the tape i.e. the delay time at 1x speed."
     },
     {
       "name": "Tape speed",
       "min": -500,
       "max": 1000,
       "default": 0,
-      "description": "Sets the tape speed (in conjunction with the CV input).",
-      "is_bus": false
+      "defaultValue": 0,
+      "description": "Sets the tape speed (in conjunction with the CV input)."
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "The standard Add/Replace mode selector as described above.",
-      "type": "bus",
-      "is_bus": true
+      "defaultValue": 0,
+      "description": "The standard Add/Replace mode selector as described above."
     }
   ],
   "input_ports": [
