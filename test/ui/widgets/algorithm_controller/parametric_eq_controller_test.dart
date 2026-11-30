@@ -278,7 +278,7 @@ void main() {
     );
   });
 
-  testWidgets('EQ Q slider and plot readout use a dash for unpaired text', (
+  testWidgets('EQ Q readouts follow raw edits and ignore stale text', (
     tester,
   ) async {
     final slot = await _eqpaSlot(
@@ -373,8 +373,14 @@ void main() {
     sample();
 
     await mount(
+      _withDisplayStrings(_withParamValues(slot, {q: 127}), {q: '10.6'}),
+    );
+    sample();
+    await mount(
       _withDisplayStrings(_withParamValues(slot, {q: 114}), {q: '1.25'}),
     );
+    sample();
+    await mount(_withParamValues(slot, {q: 128}));
     sample();
 
     await _mouseClick(tester, _bandPoint(rect, 12000 / 16383, 0));
@@ -388,9 +394,11 @@ void main() {
       (algorithmIndex: 4, parameterNumber: q, value: 127, changing: true),
       (algorithmIndex: 4, parameterNumber: q, value: 127, changing: false),
     ]);
+    const values = ['10.2', '10.6', '18.0', '18.0', '18.0', '10.6', '—'];
+    expect(labels, values);
     expect(
-      [labels, readouts.map((summary) => summary.split(' · ').last).toList()],
-      [List.filled(5, '—'), List.filled(5, 'Q —')],
+      readouts.map((summary) => summary.split(' · ').last),
+      values.map((value) => 'Q $value'),
     );
   });
 
@@ -442,14 +450,14 @@ void main() {
       final canvases = nodes.whereType<AlgorithmControllerCanvas>().toList();
       expect(canvases, hasLength(2));
 
-      // Verify illustrative labels and opt-in canvas flags.
+      // Verify accessible response copy and opt-in canvas flags.
       for (final canvas in canvases) {
         expect(canvas.cycleOverlappingSelection, isTrue);
         expect(canvas.dimOtherTargetsOnDrag, isTrue);
         expect(canvas.preserveGrabOffset, isTrue);
         expect(canvas.showReadout, isTrue);
         expect(canvas.readoutTopSpacing, 16);
-        expect(canvas.idleReadout, contains('Illustrative preview'));
+        expect(canvas.idleReadout, contains('Select or drag a numbered band'));
         expect(canvas.choiceRail, isNotNull);
         expect(canvas.choiceRail!.families.map((f) => f.label), [
           'Low cut',
@@ -463,7 +471,10 @@ void main() {
               .toList(),
           ['hp1', 'hp2', 'ls', 'pk', 'hs', 'lp1', 'lp2'],
         );
-        expect(canvas.semanticsLabel.toLowerCase(), contains('illustrative'));
+        expect(
+          canvas.semanticsLabel,
+          contains('Calculated EQ response preview'),
+        );
         expect(
           canvas.shapes.whereType<AlgorithmControllerCircle>(),
           isEmpty,
@@ -575,7 +586,7 @@ void main() {
     });
 
     testWidgets(
-      'curve-swap regression: replacing only curve sample math changes line shapes while handle geometry, hit targets, and writes stay identical',
+      'unavailable evaluator omits the curve while keeping handles and writes',
       (tester) async {
         final slot = await _eqpaSlot(
           resolver,
@@ -596,11 +607,7 @@ void main() {
           },
         );
 
-        final swappedSource = eqSource.replaceFirst(
-          'return response\nend\n\nlocal function calculate_curve_samples',
-          'return -response * 0.5 + 4\nend\n\nlocal function calculate_curve_samples',
-        );
-        expect(swappedSource, isNot(eqSource));
+        final unavailableSource = 'local _nt_eqpa_curve_db = nil\n$eqSource';
 
         final origDoc = engine.evaluate(
           source: eqSource,
@@ -609,7 +616,7 @@ void main() {
           units: metadataUnits,
         );
         final swapDoc = engine.evaluate(
-          source: swappedSource,
+          source: unavailableSource,
           slot: slot,
           slotIndex: slot.algorithm.algorithmIndex,
           units: metadataUnits,
@@ -622,17 +629,16 @@ void main() {
             .whereType<AlgorithmControllerCanvas>()
             .first;
 
-        // Curve polyline samples MUST differ.
-        final origPolylines = origCanvas.shapes
-            .whereType<AlgorithmControllerPolyline>()
-            .map((p) => p.points)
-            .toList();
-        final swapPolylines = swapCanvas.shapes
-            .whereType<AlgorithmControllerPolyline>()
-            .map((p) => p.points)
-            .toList();
-        expect(origPolylines, isNotEmpty);
-        expect(swapPolylines, isNot(origPolylines));
+        expect(
+          origCanvas.shapes
+              .whereType<AlgorithmControllerPolyline>()
+              .single
+              .points,
+          hasLength(64),
+        );
+        expect(swapCanvas.shapes, isEmpty);
+        expect(swapCanvas.idleReadout, contains('EQ response unavailable'));
+        expect(swapCanvas.semanticsLabel, contains('EQ response unavailable'));
 
         // Targets, hit areas, axes, wheel, badges, and guards MUST stay identical.
         expect(swapCanvas.targets.length, origCanvas.targets.length);
@@ -700,7 +706,7 @@ void main() {
         }
 
         final origWrites = await runGesture(eqSource, 'orig');
-        final swapWrites = await runGesture(swappedSource, 'swap');
+        final swapWrites = await runGesture(unavailableSource, 'unavailable');
         expect(origWrites, isNotEmpty);
         expect(swapWrites, origWrites);
       },
@@ -1964,7 +1970,7 @@ void main() {
           find.textContaining('Channel 1 · Band 1 · Peak'),
           findsOneWidget,
         );
-        expect(find.textContaining('Q —'), findsOneWidget);
+        expect(find.textContaining('Q 0.742'), findsOneWidget);
         expect(
           find.byKey(
             const ValueKey('algorithm-controller-canvas-readout-status'),
@@ -1991,7 +1997,7 @@ void main() {
           find.textContaining('Channel 1 · Band 2 · Low pass (2nd)'),
           findsOneWidget,
         );
-        expect(find.textContaining('Q —'), findsOneWidget);
+        expect(find.textContaining('Q 18.0'), findsOneWidget);
 
         // Wheel down over Band 2 steps 127 -> 126.
         tester.binding.handlePointerEvent(mouse.scroll(const Offset(0, 40)));
@@ -2259,7 +2265,7 @@ void main() {
     }
 
     testWidgets(
-      'P1+P5 regression on real DistingCubit + ParameterUpdateQueue: wheel and drag keep modeled Frequency, unavailable Q, and neutral post-edit status through delayed refresh',
+      'P1+P5 regression on real DistingCubit + ParameterUpdateQueue: wheel and drag keep modeled Frequency and Q, and neutral post-edit status through delayed refresh',
       (tester) async {
         final env = await createRealEqCubit(
           tester,
@@ -2316,10 +2322,13 @@ void main() {
         await _mouseClick(tester, c);
         expect(statusBadgeText(tester), '<none>');
         final afterClick = readoutSemanticValue(tester);
-        expect(afterClick, contains('Frequency 37 Hz · Gain +5.0 dB · Q —'));
+        expect(
+          afterClick,
+          contains('Frequency 37 Hz · Gain +5.0 dB · Q 0.910'),
+        );
         expect(afterClick, isNot(contains('(Synced)')));
 
-        // 2) The wheel updates raw Q while its readout remains unavailable.
+        // 2) The wheel updates the raw and displayed Q together.
         final pointer = TestPointer(11, PointerDeviceKind.mouse);
         await tester.sendEventToBinding(pointer.hover(c));
         await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
@@ -2328,14 +2337,14 @@ void main() {
         expect(statusBadgeText(tester), '<none>');
         final afterWheel = readoutSemanticValue(tester);
         expect(afterWheel, contains('Frequency 37 Hz'));
-        expect(afterWheel, contains('Q —'));
+        expect(afterWheel, contains('Q 0.948'));
         expect(afterWheel, isNot(contains('Q 0.71')));
         expect(afterWheel, isNot(contains('Unconfirmed')));
         expect(afterWheel, isNot(contains('(Synced)')));
         expect(afterWheel, isNot(contains('Sent')));
         expect(
           targetSemanticValue(tester, 'eq-ch1-band1'),
-          contains('1:1:Q —'),
+          contains('1:1:Q 0.948'),
         );
 
         // 3) Drag Frequency horizontally: Editing during gesture uses the requested value.
@@ -2371,7 +2380,7 @@ void main() {
           afterRelease,
           contains('Frequency ${_modelFrequencyLabel(draggedFreq)}'),
         );
-        expect(afterRelease, contains('Q —'));
+        expect(afterRelease, contains('Q 0.948'));
         expect(afterRelease, isNot(contains('Unconfirmed')));
         expect(afterRelease, isNot(contains('(Editing)')));
         expect(afterRelease, isNot(contains('(Synced)')));
@@ -2402,7 +2411,7 @@ void main() {
           afterRefresh,
           contains('Frequency ${_modelFrequencyLabel(draggedFreq)}'),
         );
-        expect(afterRefresh, contains('Q —'));
+        expect(afterRefresh, contains('Q 0.948'));
         expect(afterRefresh, isNot(contains('140 Hz')));
         expect(afterRefresh, isNot(contains('0.71')));
         expect(afterRefresh, isNot(contains('Unconfirmed')));
@@ -2533,7 +2542,7 @@ void main() {
               .value,
           55,
         );
-        expect(readoutSemanticValue(tester), contains('Q —'));
+        expect(readoutSemanticValue(tester), contains('Q 0.948'));
         expect(statusBadgeText(tester), '<none>');
 
         final syncState = env.realCubit.state as DistingStateSynchronized;
@@ -2549,7 +2558,7 @@ void main() {
               .value,
           60,
         );
-        expect(readoutSemanticValue(tester), contains('Q —'));
+        expect(readoutSemanticValue(tester), contains('Q 1.16'));
         expect(statusBadgeText(tester), '<none>');
 
         // 4) Semantic/keyboard adjustment on Band 2 Frequency updates readout & semantics
@@ -2674,7 +2683,7 @@ void main() {
         expect(afterLp1, isNot(contains('(Synced)')));
         expect(afterLp1, isNot(contains('Q ')));
 
-        // Change Type back to Peak (6) in same session -> Frequency stays modeled and Q is unavailable.
+        // Change Type back to Peak (6) in same session -> Frequency and Q stay modeled.
         emitSlotTransform((s) => _withParamValues(s, {typeParam: 6}));
         await tester.pump();
         expect(statusBadgeText(tester), '<none>');
@@ -2683,7 +2692,7 @@ void main() {
           backToPeak,
           contains('Frequency ${_modelFrequencyLabel(editedFreq)}'),
         );
-        expect(backToPeak, contains('Q —'));
+        expect(backToPeak, contains('Q 0.948'));
         expect(backToPeak, isNot(contains('140 Hz')));
         expect(backToPeak, isNot(contains('0.71')));
         expect(backToPeak, isNot(contains('Unconfirmed')));
@@ -3671,7 +3680,7 @@ void main() {
           await tester.pump();
           expectCleanPostEditState('cancel');
 
-          // 3) Wheel Q keeps neutral status and unavailable Q.
+          // 3) Wheel Q keeps the modeled value and neutral status.
           final mouse = TestPointer(77, PointerDeviceKind.mouse);
           tester.binding.handlePointerEvent(mouse.hover(b1Center));
           tester.binding.handlePointerEvent(mouse.scroll(const Offset(0, -40)));
@@ -3679,7 +3688,7 @@ void main() {
           expectCleanPostEditState('wheel');
           expect(
             (tester.widget(readoutFinder) as Semantics).properties.value,
-            contains('Q —'),
+            contains('Q 0.948'),
           );
           expect(tester.takeException(), isNull);
         }
@@ -4904,8 +4913,11 @@ void main() {
           expect(polylines.single.fill, 'plot_fill');
           expect(polylines.single.fillBaselineY, closeTo(0.5, 1e-9));
 
-          // Accessible description retains illustrative meaning & actual scales.
-          expect(canvas.semanticsLabel.toLowerCase(), contains('illustrative'));
+          // The accessible description includes the plot scales.
+          expect(
+            canvas.semanticsLabel,
+            contains('Calculated EQ response preview'),
+          );
           expect(canvas.semanticsLabel, contains('100 Hz, 1 kHz, and 10 kHz'));
           expect(canvas.semanticsLabel, contains('-12 dB to +12 dB'));
         }
@@ -5693,7 +5705,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(of: ch1QRow, matching: find.text('—')),
+          find.descendant(of: ch1QRow, matching: find.text('0.712')),
           findsOneWidget,
         );
         expect(
@@ -5723,12 +5735,11 @@ void main() {
         expect(writes.every((w) => w.parameterNumber == ch1B1Q), isTrue);
         expect(writes.last.value, 49);
         expect(writes.last.changing, isFalse);
-        // The selected slider and readout both show unavailable Q.
         expect(
-          find.descendant(of: ch1QRow, matching: find.text('—')),
+          find.descendant(of: ch1QRow, matching: find.text('0.742')),
           findsOneWidget,
         );
-        expect(find.textContaining('Q —'), findsOneWidget);
+        expect(find.textContaining('Q 0.742'), findsOneWidget);
         expect(find.text('Synced'), findsNothing);
         expect(find.text('Unconfirmed'), findsNothing);
 
@@ -5746,6 +5757,7 @@ void main() {
           matching: find.byType(Slider),
         );
         expect(tester.widget<Slider>(namedQSliderFinder).value, 49.0);
+        expect(tester.widget<Slider>(namedQSliderFinder).label, '0.742');
 
         // Drag Q slider: writes ONLY 1:1:Q (changing: true then false), never Bus width or other params.
         writes.clear();
@@ -5814,6 +5826,8 @@ void main() {
         expect(tester.widget<Slider>(ch2QInput).value, 32.0);
         // Channel 1 still bound to Band 1 at 95!
         expect(tester.widget<Slider>(ch1QInput).value, 95.0);
+        expect(tester.widget<Slider>(ch1QInput).label, '4.86');
+        expect(tester.widget<Slider>(ch2QInput).label, '0.417');
         expect(
           find.descendant(
             of: ch1Canvas,
@@ -5835,6 +5849,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(writes.every((w) => w.parameterNumber == ch2B1Q), isTrue);
         expect(writes.last.value, 90);
+        expect(tester.widget<Slider>(ch2QInput).label, '18.0');
         expect(writes.where((w) => w.parameterNumber == ch2Width), isEmpty);
 
         // Ineligible bands: Band 2 (Low shelf) and Band 4 (LP 1st) show N/A and disable slider; Band 3 (HP 2nd) enables slider.
@@ -7341,10 +7356,10 @@ void main() {
               bands: 4,
               overrides: {
                 '1:1:Enable': 1,
-                '1:1:Type': 6,
-                '1:1:Frequency': 5400,
-                '1:1:Gain': 40,
-                '1:1:Q': 48,
+                '1:1:Type': 4,
+                '1:1:Frequency': 10100,
+                '1:1:Gain': -75,
+                for (var band = 2; band <= 4; band++) '1:$band:Enable': 0,
                 if (channelCount > 1) ...{
                   '2:1:Enable': 1,
                   '2:1:Type': 6,
@@ -7408,6 +7423,34 @@ void main() {
               reason:
                   '$label: exactly one channel graph visible immediately without clicking',
             );
+            final graph = tester
+                .widget<InteractiveAlgorithmControllerCanvas>(
+                  find.byType(InteractiveAlgorithmControllerCanvas),
+                )
+                .node;
+            final trace = graph.shapes
+                .whereType<AlgorithmControllerPolyline>()
+                .single
+                .points;
+            // The reciprocal second-order shelf is about -0.30 dB at
+            // 3.21 kHz (three quarters along the log sweep). Leave 0.08 dB
+            // for interpolation between rendered points and float rounding.
+            const probeX = 0.73;
+            final rightIndex = trace.indexWhere((point) => point.x >= probeX);
+            final left = trace[rightIndex - 1];
+            final right = trace[rightIndex];
+            final fraction = (probeX - left.x) / (right.x - left.x);
+            final plottedY = left.y + fraction * (right.y - left.y);
+            expect(
+              (0.5 - plottedY) * 36,
+              closeTo(-0.30, 0.08),
+              reason: 'plotted low-shelf cut at 3.21 kHz',
+            );
+            expect(trace, hasLength(64));
+            expect(trace.first.x, closeTo(0.04, 1e-9));
+            expect(trace.last.x, closeTo(0.96, 1e-9));
+            expect(trace.first.y, closeTo(0.5 + 7.5 / 36, 0.001));
+            expect(trace.last.y, closeTo(0.5, 0.001));
             expect(
               find.byKey(
                 const ValueKey('algorithm-controller-canvas-selection-slider'),
@@ -8240,15 +8283,15 @@ void main() {
                 '$label: plot fill should match primary@12% over field ($expectedFillComposite, got $actualFill)',
           );
 
-          // 3) Composite trace stroke along curve near x=0.86.
+          // Sample the trace on the low-pass rolloff between the handles.
           final tracePixel = _closestColorInRect(
             snap,
             pxRect(
               Rect.fromLTRB(
-                surfaceLocal.left + surfaceLocal.width * 0.86 - 1,
-                surfaceLocal.top + surfaceLocal.height * 0.72,
-                surfaceLocal.left + surfaceLocal.width * 0.86 + 1,
-                surfaceLocal.top + surfaceLocal.height * 0.92,
+                surfaceLocal.left + surfaceLocal.width * 0.54 - 2,
+                surfaceLocal.top + surfaceLocal.height * 0.40,
+                surfaceLocal.left + surfaceLocal.width * 0.54 + 2,
+                surfaceLocal.top + surfaceLocal.height * 0.96,
               ),
             ),
             cs.primary,

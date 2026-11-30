@@ -1045,7 +1045,7 @@ return {
           closeTo(_displayPlotXForHz(10000), 1e-9),
         );
 
-        // Unchanged dB ticks, 57-point curve polyline bounds, and thumb bounds.
+        // The 64-point trace and the thumb use the existing plot bounds.
         expect(
           [for (final t in plotFrame.yTicks) t.label],
           const ['+12 dB', '0 dB', '-12 dB'],
@@ -1053,7 +1053,7 @@ return {
         final polyline = canvas.shapes
             .whereType<AlgorithmControllerPolyline>()
             .single;
-        expect(polyline.points.length, 57);
+        expect(polyline.points, hasLength(64));
         expect(polyline.points.first.x, closeTo(_kPlotXMin, 1e-9));
         expect(polyline.points.last.x, closeTo(_kPlotXMax, 1e-9));
         expect(polyline.fillBaselineY, closeTo(0.5, 1e-9));
