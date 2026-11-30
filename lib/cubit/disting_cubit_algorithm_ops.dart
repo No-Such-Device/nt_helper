@@ -541,6 +541,7 @@ mixin _DistingCubitAlgorithmOps on _DistingCubitBase {
   Future<bool> _waitForAlgorithmSlotCountIncrease(
     IDistingMidiManager disting, {
     required int previousSlotCount,
+    bool skipInitialSettleDelay = false,
   }) async {
     final deadlineReached = Completer<void>();
     var remainingSeconds = _addAlgorithmVerificationWindow.inSeconds;
@@ -553,10 +554,12 @@ mixin _DistingCubitAlgorithmOps on _DistingCubitBase {
     });
 
     try {
-      await Future.any<void>([
-        Future<void>.delayed(_addAlgorithmInitialSettleDelay),
-        deadlineReached.future,
-      ]);
+      if (!skipInitialSettleDelay) {
+        await Future.any<void>([
+          Future<void>.delayed(_addAlgorithmInitialSettleDelay),
+          deadlineReached.future,
+        ]);
+      }
 
       while (!deadlineReached.isCompleted) {
         try {
@@ -682,6 +685,7 @@ mixin _DistingCubitAlgorithmOps on _DistingCubitBase {
         final didAppear = await _waitForAlgorithmSlotCountIncrease(
           disting,
           previousSlotCount: syncstate.slots.length,
+          skipInitialSettleDelay: syncstate.offline,
         );
         if (!didAppear) {
           _removeOptimisticAlgorithmPlaceholder(

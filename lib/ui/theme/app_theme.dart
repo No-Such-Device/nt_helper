@@ -6,17 +6,23 @@ abstract final class AppTheme {
   /// light, dark, and high-contrast themes.
   static const Color defaultSeedColor = Color(0xFF00BFA5);
 
+  static final Map<(int, Brightness, double), ColorScheme> _colorSchemeCache =
+      {};
+
   static ThemeData build({
     required Color seedColor,
     required Brightness brightness,
     double contrastLevel = 0,
   }) {
     final opaqueSeed = Color(0xFF000000 | (seedColor.toARGB32() & 0x00FFFFFF));
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: opaqueSeed,
-      dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
-      brightness: brightness,
-      contrastLevel: contrastLevel,
+    final colorScheme = _colorSchemeCache.putIfAbsent(
+      (opaqueSeed.toARGB32(), brightness, contrastLevel),
+      () => ColorScheme.fromSeed(
+        seedColor: opaqueSeed,
+        dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
+        brightness: brightness,
+        contrastLevel: contrastLevel,
+      ),
     );
 
     return ThemeData(
@@ -183,44 +189,33 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
     Color(0xFF06B6D4), // Repeat
   ];
 
+  static final Map<(Brightness, double), _DerivedPalettes> _paletteCache = {};
+
   factory AppThemeColors.fromColorScheme(
     ColorScheme colorScheme, {
     double contrastLevel = 0,
   }) {
     final brightness = colorScheme.brightness;
-    final success = _roleFor(
-      _successSeed,
+    final palettes = _paletteCache.putIfAbsent((
       brightness,
-      contrastLevel: contrastLevel,
-    );
-    final warning = _roleFor(
-      _warningSeed,
-      brightness,
-      contrastLevel: contrastLevel,
-    );
-    final info = _roleFor(_infoSeed, brightness, contrastLevel: contrastLevel);
-    final categorical = _categoricalSeeds
-        .map((seed) => _pairFor(seed, brightness, contrastLevel: contrastLevel))
-        .toList(growable: false);
-    final sequencer = _sequencerSeeds
-        .map((seed) => _pairFor(seed, brightness, contrastLevel: contrastLevel))
-        .toList(growable: false);
+      contrastLevel,
+    ), () => _DerivedPalettes.compute(brightness, contrastLevel));
 
     return AppThemeColors(
-      success: success,
-      warning: warning,
-      info: info,
-      categorical: categorical,
-      sequencer: sequencer,
-      audioPort: categorical[0],
-      cvPort: categorical[2],
-      gatePort: success,
-      clockPort: categorical[3],
+      success: palettes.success,
+      warning: palettes.warning,
+      info: palettes.info,
+      categorical: palettes.categorical,
+      sequencer: palettes.sequencer,
+      audioPort: palettes.categorical[0],
+      cvPort: palettes.categorical[2],
+      gatePort: palettes.success,
+      clockPort: palettes.categorical[3],
       unknownPort: AppColorPair(
         color: colorScheme.outline,
         onColor: colorScheme.surface,
       ),
-      backwardConnection: warning.color,
+      backwardConnection: palettes.warning.color,
       emptyBus: colorScheme.outlineVariant,
     );
   }
@@ -340,6 +335,63 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
       a.length,
       (index) => AppColorPair.lerp(a[index], b[index], t),
       growable: false,
+    );
+  }
+}
+
+class _DerivedPalettes {
+  const _DerivedPalettes({
+    required this.success,
+    required this.warning,
+    required this.info,
+    required this.categorical,
+    required this.sequencer,
+  });
+
+  final AppColorRole success;
+  final AppColorRole warning;
+  final AppColorRole info;
+  final List<AppColorPair> categorical;
+  final List<AppColorPair> sequencer;
+
+  factory _DerivedPalettes.compute(
+    Brightness brightness,
+    double contrastLevel,
+  ) {
+    return _DerivedPalettes(
+      success: AppThemeColors._roleFor(
+        AppThemeColors._successSeed,
+        brightness,
+        contrastLevel: contrastLevel,
+      ),
+      warning: AppThemeColors._roleFor(
+        AppThemeColors._warningSeed,
+        brightness,
+        contrastLevel: contrastLevel,
+      ),
+      info: AppThemeColors._roleFor(
+        AppThemeColors._infoSeed,
+        brightness,
+        contrastLevel: contrastLevel,
+      ),
+      categorical: AppThemeColors._categoricalSeeds
+          .map(
+            (seed) => AppThemeColors._pairFor(
+              seed,
+              brightness,
+              contrastLevel: contrastLevel,
+            ),
+          )
+          .toList(growable: false),
+      sequencer: AppThemeColors._sequencerSeeds
+          .map(
+            (seed) => AppThemeColors._pairFor(
+              seed,
+              brightness,
+              contrastLevel: contrastLevel,
+            ),
+          )
+          .toList(growable: false),
     );
   }
 }

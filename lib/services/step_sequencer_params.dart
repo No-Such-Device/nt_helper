@@ -1,5 +1,4 @@
 import 'package:nt_helper/cubit/disting_cubit.dart' show Slot;
-import 'package:nt_helper/domain/disting_nt_sysex.dart' show ParameterInfo;
 
 /// Parameter discovery service for Step Sequencer algorithm
 ///
@@ -11,42 +10,24 @@ import 'package:nt_helper/domain/disting_nt_sysex.dart' show ParameterInfo;
 /// - "Step 1 Pitch", "Step 2 Pitch"
 /// - "1_Pitch", "2_Pitch"
 class StepSequencerParams {
-  final int numSteps;
+  late final int numSteps;
   final Map<String, int> _paramIndices = {};
 
-  StepSequencerParams.fromSlot(Slot slot) : numSteps = _discoverNumSteps(slot) {
-    _buildParameterMap(slot.parameters);
-  }
-
-  /// Discovers the number of steps by finding the highest step number
-  /// in parameter names using hardware format "N:Param"
-  static int _discoverNumSteps(Slot slot) {
-    // Pattern matches: "1:Pitch", "2:Velocity", etc.
-    final stepPattern = RegExp(r'^(\d+):');
-
-    int maxStep = 0;
-
-    for (final param in slot.parameters) {
-      final name = param.name;
-      final match = stepPattern.firstMatch(name);
-
-      if (match != null) {
-        final step = int.tryParse(match.group(1)!) ?? 0;
-        if (step > maxStep) maxStep = step;
+  StepSequencerParams.fromSlot(Slot slot) {
+    var maxStep = 0;
+    final parameters = slot.parameters;
+    for (var i = 0; i < parameters.length; i++) {
+      final name = parameters[i].name;
+      _paramIndices[name] = i;
+      final colon = name.indexOf(':');
+      if (colon > 0) {
+        final step = int.tryParse(name.substring(0, colon));
+        if (step != null && step > maxStep) {
+          maxStep = step;
+        }
       }
     }
-
-    final discovered = maxStep > 0 ? maxStep : 16;
-    return discovered;
-  }
-
-  /// Builds parameter index map for O(1) lookups
-  void _buildParameterMap(List<ParameterInfo> parameters) {
-    for (int i = 0; i < parameters.length; i++) {
-      final param = parameters[i];
-      final name = param.name;
-      _paramIndices[name] = i;
-    }
+    numSteps = maxStep > 0 ? maxStep : 16;
   }
 
   /// Gets parameter index for a specific step and parameter type

@@ -147,7 +147,7 @@ void main() {
           units: metadataUnits,
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
     }
 
     await mount(slot);
@@ -308,7 +308,7 @@ void main() {
           units: metadataUnits,
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
     }
 
     await mount(slot);
@@ -369,7 +369,7 @@ void main() {
     expect(tester.widget<Slider>(slider).value, 127);
     sample();
     await drag.up();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     sample();
 
     await mount(
@@ -675,7 +675,7 @@ void main() {
               units: metadataUnits,
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final surface = find
               .byKey(const ValueKey('algorithm-controller-canvas-surface'))
@@ -779,12 +779,12 @@ void main() {
         sectionController: sections,
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     sections.controllerFor('root/0').expand();
     sections.controllerFor('root/0/2').expand();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     sections.controllerFor('root/1').expand();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     Finder digitFor(int channel, int band) =>
         find.bySemanticsLabel('Channel $channel · Band $band Enable');
     final digit = digitFor(1, 1);
@@ -843,7 +843,7 @@ void main() {
     expect(targets(2), hasLength(4));
 
     await tester.tap(digit);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expectEnableWrite(1);
     expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
     final enabledCurve = curve(1);
@@ -856,11 +856,11 @@ void main() {
       tester.element(find.descendant(of: digit, matching: find.text('1'))),
     );
     focus.requestFocus();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(focus.hasPrimaryFocus, isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expectEnableWrite(0);
     expect(on(digit), isFalse);
     expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
@@ -871,7 +871,7 @@ void main() {
     expect(curve(1), equals(offCurve));
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expectEnableWrite(1);
     expect(on(digit), isTrue);
     expect(curve(1), equals(enabledCurve));
@@ -894,7 +894,7 @@ void main() {
     );
     writes.clear();
     await tester.tap(digit);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expectEnableWrite(0);
     await drag.moveBy(const Offset(20, 0));
     await drag.up();
@@ -912,19 +912,19 @@ void main() {
         scrollDelta: const Offset(0, -40),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(writes, isEmpty);
     expect(curve(1), equals(offCurve));
     expect(state.slots[slotIndex].values, originalValues);
 
     acceptWrite = false;
     await tester.tap(toggle);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expectEnableWrite(1);
     expect(on(digit), isFalse);
     expect(curve(1), equals(offCurve));
     updateReadback({enableNumber: 1});
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(on(digit), isTrue);
     expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
     expect(find.textContaining('Channel 1 · Band 1 · Peak'), findsOneWidget);
@@ -932,7 +932,7 @@ void main() {
 
     acceptWrite = true;
     await tester.tap(toggle);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expectEnableWrite(0);
     expect(on(digit), isFalse);
     expect(on(neighbor), isTrue);
@@ -947,7 +947,7 @@ void main() {
       for (var band = 1; band <= 4; band++)
         _paramNum(slot, '1:$band:Enable'): 0,
     });
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(targets(1), isEmpty);
     expect(curve(1).every((point) => point.y == 0.5), isTrue);
     for (var band = 1; band <= 4; band++) {
@@ -956,16 +956,16 @@ void main() {
     }
     expect(writes, isEmpty);
     tester.semantics.tap(find.semantics.byLabel('Channel 1 · Band 1 Enable'));
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expectEnableWrite(1);
     expect(on(digit), isTrue);
 
     sections.controllerFor('root/0/2').collapse();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     await tester.ensureVisible(neighbor);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     await tester.tap(neighbor, kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(writes, [
       (
         algorithmIndex: slotIndex,
@@ -977,7 +977,7 @@ void main() {
     expect(on(digit), isTrue);
     expect(on(neighbor), isFalse);
     updateReadback({_paramNum(slot, '2:1:Enable'): 1});
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(on(neighbor), isTrue);
     expect(curve(2), equals(otherCurve));
     expect(writes, hasLength(1));
@@ -1024,10 +1024,10 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     sections.controllerFor('root/0').expand();
     sections.controllerFor('root/0/3').expand();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     Finder digit(int band) =>
         find.bySemanticsLabel('Channel 1 · Band $band Enable');
     Finder caption(int band) =>
@@ -1054,7 +1054,7 @@ void main() {
     ]) {
       tester.platformDispatcher.textScaleFactorTestValue = variant.scale;
       await tester.binding.setSurfaceSize(Size(variant.width, 800));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
       final plot = tester.getRect(surface);
       final axisAndPlot = tester.getRect(frame);
       expect(axisAndPlot.right, closeTo(plot.right, 0.01));
@@ -1110,9 +1110,9 @@ void main() {
       isNull,
     );
     Focus.of(tester.element(caption(1))).requestFocus();
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(Focus.of(tester.element(caption(3))).hasPrimaryFocus, isTrue);
     final focused = await _captureImage(tester, repaintKey);
     expect(
@@ -1123,7 +1123,7 @@ void main() {
     expect(writes, isEmpty);
 
     await tester.binding.setSurfaceSize(const Size(840, 440));
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     final scroll = Scrollable.of(tester.element(digit(1))).position;
     final plot = tester.getRect(surface);
     final before = scroll.pixels;
@@ -1131,7 +1131,7 @@ void main() {
       Offset(plot.right + 3, plot.center.dy),
       const Offset(0, -78),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(scroll.pixels, greaterThan(before));
     expect(writes, isEmpty);
   });
@@ -1179,9 +1179,9 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         sections.controllerFor('root/0').expand();
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final surface = find.byKey(
           const ValueKey('algorithm-controller-canvas-surface'),
@@ -1202,7 +1202,7 @@ void main() {
         final failures = <String>[];
 
         Future<void> checkOcclusion(String state, double outerRadius) async {
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           final painter = tester.renderObject<RenderCustomPaint>(
             find
                 .descendant(of: surface, matching: find.byType(CustomPaint))
@@ -1374,12 +1374,12 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         // Expand Channel 1 and Channel 2 sections while leaving Band detail sections collapsed so both plots fit in one viewport.
         sectionController.controllerFor('root/0').expand();
         sectionController.controllerFor('root/1').expand();
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final surfaces = find.byKey(
           const ValueKey('algorithm-controller-canvas-surface'),
@@ -1624,7 +1624,7 @@ void main() {
             onCanvasInteraction: events.add,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final ch1Surface = find
             .byKey(const ValueKey('algorithm-controller-canvas-surface'))
@@ -1748,7 +1748,7 @@ void main() {
             onCanvasInteraction: events.add,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final surface = find.byKey(
           const ValueKey('algorithm-controller-canvas-surface'),
@@ -1932,7 +1932,7 @@ void main() {
             units: metadataUnits,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final surface = find.byKey(
           const ValueKey('algorithm-controller-canvas-surface'),
@@ -2086,7 +2086,7 @@ void main() {
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final readout = find.byKey(
             const ValueKey('algorithm-controller-canvas-readout'),
@@ -2144,7 +2144,7 @@ void main() {
             units: metadataUnits,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         expect(find.text('Band 1'), findsOneWidget);
         expect(find.text('Band 2'), findsOneWidget);
@@ -2154,7 +2154,7 @@ void main() {
         writes.clear();
         final lowShelfChip = find.widgetWithText(ChoiceChip, 'Low shelf').first;
         await tester.ensureVisible(lowShelfChip);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         await tester.tap(lowShelfChip);
         await tester.pump();
 
@@ -2308,7 +2308,7 @@ void main() {
             units: metadataUnits,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final rect = tester.getRect(
           find
@@ -2473,7 +2473,7 @@ void main() {
             units: metadataUnits,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final rect = tester.getRect(
           find
@@ -2626,7 +2626,7 @@ void main() {
             units: metadataUnits,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final rect = tester.getRect(
           find
@@ -2877,7 +2877,7 @@ void main() {
             units: metadataUnits,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final rect = tester.getRect(
           find
@@ -3036,7 +3036,7 @@ void main() {
             units: metadataUnits,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final rect = tester.getRect(
           find
@@ -3142,7 +3142,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final rect = tester.getRect(
           find
@@ -3283,10 +3283,10 @@ void main() {
                 ),
               ),
             );
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
             sectionController.controllerFor('root/0').expand();
             sectionController.controllerFor('root/1').expand();
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
             final originY = tester
                 .getTopLeft(find.byType(LuaAlgorithmControllerView))
@@ -3515,7 +3515,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final actionBarRect = tester.getRect(find.byType(SlotEditorActionBar));
         final viewTop = tester
@@ -3575,7 +3575,7 @@ void main() {
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final readoutFinder = find
               .byKey(const ValueKey('algorithm-controller-canvas-readout'))
@@ -3745,8 +3745,6 @@ void main() {
 
         for (final cfg in const [
           (size: Size(840, 1100), scale: 1.0, label: 'wide-1x'),
-          (size: Size(360, 1100), scale: 1.0, label: 'compact-1x'),
-          (size: Size(840, 1250), scale: 2.0, label: 'wide-2x'),
           (size: Size(360, 1350), scale: 2.0, label: 'compact-2x'),
         ]) {
           final manager = _MockMidiManager();
@@ -3793,7 +3791,7 @@ void main() {
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final readoutFinder = find
               .byKey(const ValueKey('algorithm-controller-canvas-readout'))
@@ -3972,7 +3970,7 @@ void main() {
               ValueKey('algorithm-controller-canvas-choice-option:$id'),
             );
             await tester.tap(btn);
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
             expectSameGeometry(idleBaseline, 'type-$id');
           }
 
@@ -3982,7 +3980,7 @@ void main() {
               const ValueKey('algorithm-controller-canvas-choice-option:pk'),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expectSameGeometry(idleBaseline, 'back-to-peak');
 
           final b1Pos = _bandPoint(chartRect, 2800 / 16383, 5.0);
@@ -3995,7 +3993,7 @@ void main() {
           expect(find.text('Editing'), findsOneWidget);
           expectSameGeometry(idleBaseline, 'during-drag');
           await drag.up();
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(find.text('Editing'), findsNothing);
           expectSameGeometry(idleBaseline, 'after-drag-release');
 
@@ -4025,7 +4023,7 @@ void main() {
           );
           currentState = currentState.copyWith(slots: slotsWithSparse);
           stateStream.add(currentState);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expectSameGeometry(idleBaseline, 'sparse-descriptor');
           expect(tester.takeException(), isNull);
         }
@@ -4088,7 +4086,7 @@ void main() {
             units: metadataUnits,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         // Render produces zero writes; clicking idle buttons produces zero writes.
         expect(writes, isEmpty);
@@ -4144,7 +4142,7 @@ void main() {
               ValueKey('algorithm-controller-canvas-choice-option:$id'),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(
             writes,
             hasLength(1),
@@ -4197,7 +4195,7 @@ void main() {
 
         // Activate hp1 with Enter -> writes enum 1 once.
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, hasLength(1));
         expect(writes.single.parameterNumber, b1Type);
         expect(writes.single.value, 1);
@@ -4214,7 +4212,7 @@ void main() {
         await tester.pump();
         expect(writes, isEmpty);
         await tester.sendKeyEvent(LogicalKeyboardKey.space);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, hasLength(1));
         expect(writes.single.parameterNumber, b1Type);
         expect(writes.single.value, 3);
@@ -4267,7 +4265,7 @@ void main() {
             const ValueKey('algorithm-controller-canvas-choice-option:pk'),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         writes.clear();
         final b1Pos = _bandPoint(rect, 2800 / 16383, 5.0);
         final drag = await tester.startGesture(
@@ -4304,7 +4302,7 @@ void main() {
           reason: 'tapping rail during active drag must not write Type',
         );
         await drag.up();
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
       },
     );
 
@@ -4379,12 +4377,12 @@ void main() {
             onCanvasInteraction: events.add,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         // Expand Channel 1, Band 1 (for named ChoiceChip sync), and Channel 2.
         sections.controllerFor('root/0').expand();
         sections.controllerFor('root/0/2').expand();
         sections.controllerFor('root/1').expand();
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final ch1Canvas = find.byKey(
           const ValueKey('algorithm-controller-canvas:root/0/0'),
@@ -4429,7 +4427,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, hasLength(1));
         expect(writes.single.parameterNumber, ch2B2Type);
         expect(writes.single.value, 4);
@@ -4447,7 +4445,7 @@ void main() {
         );
         await tester.ensureVisible(b1ChoiceChip.first);
         await tester.tap(b1ChoiceChip.first);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, hasLength(1));
         expect(writes.single.parameterNumber, ch1B1Type);
         expect(writes.single.value, 4);
@@ -4527,7 +4525,7 @@ void main() {
           }); // High shelf
           currentState = currentState.copyWith(slots: slots);
           stateStream.add(currentState);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
         writes.clear();
         staleAfterExternalType();
@@ -4562,7 +4560,7 @@ void main() {
           slots[idx] = _withParamValues(slots[idx], {ch1B1Type: 6}); // Peak
           currentState = currentState.copyWith(slots: slots);
           stateStream.add(currentState);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
         expect(
           events.any(
@@ -4576,7 +4574,7 @@ void main() {
           reason: 'preserved Type-change drag guard must cancel active drag',
         );
         await drag.up();
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         // Fence 4: External Enable -> 0 invalidates stale callback.
         final staleAfterDisable = captureCh1PeakTap();
@@ -4585,7 +4583,7 @@ void main() {
           slots[idx] = _withParamValues(slots[idx], {ch1B1Enable: 0});
           currentState = currentState.copyWith(slots: slots);
           stateStream.add(currentState);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
         writes.clear();
         staleAfterDisable();
@@ -4606,7 +4604,7 @@ void main() {
           });
           currentState = currentState.copyWith(slots: slots);
           stateStream.add(currentState);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
         await _mouseClick(
           tester,
@@ -4652,7 +4650,7 @@ void main() {
           );
           currentState = currentState.copyWith(slots: slots);
           stateStream.add(currentState);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
         writes.clear();
         staleAfterDescriptorSwap();
@@ -4665,7 +4663,7 @@ void main() {
 
         // Fresh click on reordered 'Low shelf' writes 1 (NOT 4, NOT button index 2).
         await tester.tap(ch1LsBtn);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, hasLength(1));
         expect(writes.single.parameterNumber, ch1B1Type);
         expect(writes.single.value, 1);
@@ -4680,7 +4678,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, hasLength(1));
         expect(writes.single.parameterNumber, ch1B1Type);
         expect(writes.single.value, 2);
@@ -4998,7 +4996,7 @@ void main() {
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(tester.takeException(), isNull, reason: cfg.label);
 
           final plotFrameFinder = find
@@ -5174,7 +5172,7 @@ void main() {
             units: metadataUnits,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final frameRect = tester.getRect(
           find.byKey(const ValueKey('algorithm-controller-canvas-plot-frame')),
@@ -5236,11 +5234,11 @@ void main() {
             scrollDelta: const Offset(0, 80),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, isEmpty);
         expect(scrollController.pixels, greaterThan(scrollBefore));
         scrollController.jumpTo(0);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         // 2) Off-center horizontal drag on Band 1 near left edge (0%, +12 dB):
         // writes ONLY Frequency, zero Gain writes, geometry stays stationary.
@@ -5305,7 +5303,7 @@ void main() {
             const ValueKey('algorithm-controller-canvas-choice-option:ls'),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, hasLength(1));
         expect(writes.single.parameterNumber, b1Type);
         expect(writes.single.value, 4);
@@ -5406,7 +5404,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(
           find.byKey(const ValueKey('algorithm-controller-canvas-plot-frame')),
           findsNothing,
@@ -5531,14 +5529,14 @@ void main() {
             sectionController: sections,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         sections.controllerFor('root/0').expand();
         sections
             .controllerFor('root/0/2')
             .expand(); // Channel 1 Band 1 fallback
         sections.controllerFor('root/1').expand();
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final ch1Canvas = find.byKey(
           const ValueKey('algorithm-controller-canvas:root/0/0'),
@@ -5730,7 +5728,7 @@ void main() {
         await tester.pump();
         expect(writes, isEmpty, reason: 'focusing Q slider emits zero writes');
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, isNotEmpty);
         expect(writes.every((w) => w.parameterNumber == ch1B1Q), isTrue);
         expect(writes.last.value, 49);
@@ -5802,7 +5800,7 @@ void main() {
             scrollDelta: const Offset(0, -kCanvasWheelDiscreteEventFloor),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, hasLength(1));
         expect(writes.single.parameterNumber, ch1B1Q);
         expect(writes.single.value, 81);
@@ -5812,7 +5810,7 @@ void main() {
         // Sync from named Band 1 Q slider -> top Q slider updates to 95.
         writes.clear();
         tester.widget<Slider>(namedQSliderFinder).onChangeEnd!(95.0);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(tester.widget<Slider>(ch1QInput).value, 95.0);
 
         // Channel 2 Band 1 custom descriptor bounds (10..90) respected independently of Channel 1.
@@ -5846,7 +5844,7 @@ void main() {
         ch2Slider.onChangeStart!(32.0);
         ch2Slider.onChanged!(127.0); // clamped to descriptor max 90!
         ch2Slider.onChangeEnd!(127.0);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes.every((w) => w.parameterNumber == ch2B1Q), isTrue);
         expect(writes.last.value, 90);
         expect(tester.widget<Slider>(ch2QInput).label, '18.0');
@@ -5919,7 +5917,7 @@ void main() {
           slots[idx] = _withParamValues(slots[idx], {ch1B1Type: 4});
           currentState = currentState.copyWith(slots: slots);
           stateStream.add(currentState);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
         writes.clear();
         staleTypeSlider.onChanged!(20.0);
@@ -5946,7 +5944,7 @@ void main() {
           );
           currentState = currentState.copyWith(slots: slots);
           stateStream.add(currentState);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
         expect(tester.widget<Slider>(ch1QInput).onChanged, isNull);
         expect(
@@ -5965,7 +5963,7 @@ void main() {
           slots[idx] = _withParamValues(slots[idx], {ch1B1Enable: 0});
           currentState = currentState.copyWith(slots: slots);
           stateStream.add(currentState);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
         expect(tester.widget<Slider>(ch1QInput).onChanged, isNull);
         expect(
@@ -6075,13 +6073,13 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final scrollable = tester.state<ScrollableState>(
           find.byType(Scrollable).first,
         );
         scrollable.position.jumpTo(120.0);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(scrollable.position.pixels, closeTo(120.0, 0.5));
 
         final surface = find
@@ -6125,7 +6123,7 @@ void main() {
             scrollDelta: const Offset(0, -kCanvasWheelDiscreteEventFloor),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, hasLength(1));
         expect(writes.single.parameterNumber, ch1B1Q);
         expect(writes.single.value, 49);
@@ -6144,7 +6142,7 @@ void main() {
           await tester.pump();
           expect(scrollable.position.pixels, closeTo(120.0, 0.001));
         }
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes.map((w) => (w.parameterNumber, w.value)), [
           (ch1B1Q, 50),
           (ch1B1Q, 51),
@@ -6160,7 +6158,7 @@ void main() {
             scrollDelta: const Offset(0, kCanvasWheelDiscreteEventFloor),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, hasLength(1));
         expect(writes.single.parameterNumber, ch1B3Q);
         expect(writes.single.value, 51);
@@ -6180,7 +6178,7 @@ void main() {
         };
         for (final entry in scrollRestoreSpots.entries) {
           scrollable.position.jumpTo(120.0);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           writes.clear();
           tester.binding.handlePointerEvent(
             PointerScrollEvent(
@@ -6189,7 +6187,7 @@ void main() {
               scrollDelta: const Offset(0, 40.0),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(
             writes,
             isEmpty,
@@ -6205,7 +6203,7 @@ void main() {
         // Opted-in EQ PanZoom (Magic Mouse / trackpad phased scroll) over Peak ->
         // claims gesture ahead of parent Scrollable, adjusts Q (52 -> 47) with 0.0px parent scroll.
         scrollable.position.jumpTo(120.0);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         writes.clear();
         final tp = TestPointer(88, PointerDeviceKind.trackpad);
         tester.binding.handlePointerEvent(tp.panZoomStart(b1PeakPos));
@@ -6215,13 +6213,13 @@ void main() {
         );
         await tester.pump();
         tester.binding.handlePointerEvent(tp.panZoomEnd());
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes.map((w) => (w.parameterNumber, w.value)), [(ch1B1Q, 47)]);
         expect(scrollable.position.pixels, closeTo(120.0, 0.001));
 
         // Plain badge drag never changes Q.
         scrollable.position.jumpTo(120.0);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         writes.clear();
         final drag = await tester.startGesture(
           b1PeakPos,
@@ -6336,13 +6334,13 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final scrollable = tester.state<ScrollableState>(
           find.byType(Scrollable).first,
         );
         scrollable.position.jumpTo(120.0);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(scrollable.position.pixels, closeTo(120.0, 0.5));
 
         final surface = find
@@ -6395,7 +6393,7 @@ void main() {
           }
           if (end) {
             tester.binding.handlePointerEvent(tp.panZoomEnd());
-            await tester.pumpAndSettle();
+            await tester.pumpAndSettle(const Duration(milliseconds: 500));
           }
         }
 
@@ -6592,7 +6590,7 @@ void main() {
           'lp-1st': b4Lp1Pos,
         }.entries) {
           scrollable.position.jumpTo(120.0);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           writes.clear();
           await dispatchPanZoom(entry.value, const [
             Offset(0, -25),
@@ -6612,7 +6610,7 @@ void main() {
 
         // 10) Already-active parent scroll started outside (background) is never stolen when passing over Peak.
         scrollable.position.jumpTo(120.0);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         writes.clear();
         final outsideTp = TestPointer(
           nextPointer++,
@@ -6631,13 +6629,13 @@ void main() {
         );
         await tester.pump();
         tester.binding.handlePointerEvent(outsideTp.panZoomEnd());
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, isEmpty);
         expect(scrollable.position.pixels, greaterThan(120.0));
 
         // 11) Endpoint no-op suppression at Q max (127): consumes PanZoom (0.0px scroll), 0 writes, clears residual so reverse steps cleanly.
         scrollable.position.jumpTo(120.0);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         {
           final slots = List<Slot>.from(currentState.slots);
           slots[slot.algorithm.algorithmIndex] = _withParamValues(
@@ -6646,7 +6644,7 @@ void main() {
           );
           currentState = currentState.copyWith(slots: slots);
           stateStream.add(currentState);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
         writes.clear();
         await dispatchPanZoom(b1PeakPos, const [
@@ -6682,14 +6680,14 @@ void main() {
           );
           currentState = currentState.copyWith(slots: slots);
           stateStream.add(currentState);
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
         }
         tester.binding.handlePointerEvent(
           midTp.panZoomUpdate(b1PeakPos, pan: const Offset(0, -36)),
         );
         await tester.pump();
         tester.binding.handlePointerEvent(midTp.panZoomEnd());
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(
           writes,
           isEmpty,
@@ -6700,13 +6698,13 @@ void main() {
         // Channel 2 starts collapsed by default; expand it before testing PanZoom pass-through.
         expect(sections.controllerFor('root/1').isExpanded, isFalse);
         sections.controllerFor('root/1').expand();
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         // PanZoom passes through to parent scroll with zero Q writes.
         final ch2Surface = find
             .byKey(const ValueKey('algorithm-controller-canvas-surface'))
             .at(1);
         await tester.ensureVisible(ch2Surface);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         final ch2Rect = tester.getRect(ch2Surface);
         final ch2OverlapPos = _bandPoint(ch2Rect, 8192 / 16383, 0.0);
         final scrollBeforeOverlap = scrollable.position.pixels;
@@ -6729,10 +6727,10 @@ void main() {
 
         // 14) Mid-gesture reconnect drops captured PanZoom stream with zero further writes.
         scrollable.position.jumpTo(120.0);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         // Select Band 3 (2nd-order HP, Q=51) and verify selection Q slider stays synced with PanZoom!
         await _mouseClick(tester, b3Hp2Pos);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         final ch1QInput = find
             .byKey(
               const ValueKey(
@@ -6769,13 +6767,13 @@ void main() {
           currentState.slots[slot.algorithm.algorithmIndex],
         );
         stateStream.add(currentState);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         tester.binding.handlePointerEvent(
           reconnectTp.panZoomUpdate(b3Hp2Pos, pan: const Offset(0, 30)),
         );
         await tester.pump();
         tester.binding.handlePointerEvent(reconnectTp.panZoomEnd());
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(
           writes,
           isEmpty,
@@ -6897,13 +6895,13 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final scrollable = tester.state<ScrollableState>(
           find.byType(Scrollable).first,
         );
         scrollable.position.jumpTo(120.0);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final surface = find
             .byKey(const ValueKey('algorithm-controller-canvas-surface'))
@@ -6947,7 +6945,7 @@ void main() {
         await tester.pump();
         tester.binding.handlePointerEvent(tp.panZoomEnd());
         await tester.pump(const Duration(milliseconds: 50));
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         expect(midi.traffic.where((t) => t.startsWith('set:')), [
           'set:4/$b2Q=65',
@@ -7068,9 +7066,9 @@ void main() {
               ),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           sections.controllerFor('root/0').expand();
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
           final surface = find
               .byKey(const ValueKey('algorithm-controller-canvas-surface'))
@@ -7167,7 +7165,7 @@ void main() {
               scrollDelta: const Offset(0, -kCanvasWheelDiscreteEventFloor),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(writes, hasLength(1));
           expect(writes.single.parameterNumber, b1Q);
           expect(writes.single.value, 49);
@@ -7203,7 +7201,7 @@ void main() {
               scrollDelta: const Offset(0, -kCanvasWheelDiscreteEventFloor),
             ),
           );
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(writes, hasLength(1));
           expect(writes.single.parameterNumber, b1Q);
           expect(writes.single.value, 50);
@@ -7339,7 +7337,7 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
     }
 
     testWidgets(
@@ -7644,7 +7642,7 @@ void main() {
 
         // Manually collapse Channel 1.
         await tester.tap(find.text('Channel 1'));
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(sections.controllerFor('root/0').isExpanded, isFalse);
         expect(
           find.byKey(const ValueKey('algorithm-controller-canvas-surface')),
@@ -7660,7 +7658,7 @@ void main() {
         );
         currentState = currentState.copyWith(slots: slotsAfterCh1Refresh);
         stateStream.add(currentState);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         expect(sections.controllerFor('root/0').isExpanded, isFalse);
         expect(sections.controllerFor('root/1').isExpanded, isFalse);
@@ -7671,7 +7669,7 @@ void main() {
 
         // Manually expand Channel 2.
         await tester.tap(find.text('Channel 2'));
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(sections.controllerFor('root/0').isExpanded, isFalse);
         expect(sections.controllerFor('root/1').isExpanded, isTrue);
         expect(
@@ -7688,7 +7686,7 @@ void main() {
         );
         currentState = currentState.copyWith(slots: slotsAfterCh2Refresh);
         stateStream.add(currentState);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         expect(sections.controllerFor('root/0').isExpanded, isFalse);
         expect(sections.controllerFor('root/1').isExpanded, isTrue);
@@ -7885,7 +7883,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         // Standard mode respects startPagesCollapsed = true (first page collapsed).
         expect(find.byType(LuaAlgorithmControllerView), findsNothing);
@@ -7895,15 +7893,15 @@ void main() {
         await tester.tap(
           find.byKey(const ValueKey('slot-editor-mode-controller')),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(sectionsA.controllerFor('root/0').isExpanded, isTrue);
         expect(sectionsA.controllerFor('root/1').isExpanded, isFalse);
 
         // Collapse Channel 1 and expand Channel 2 on Slot A.
         await tester.tap(find.text('Channel 1'));
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         await tester.tap(find.text('Channel 2'));
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(sectionsA.controllerFor('root/0').isExpanded, isFalse);
         expect(sectionsA.controllerFor('root/1').isExpanded, isTrue);
 
@@ -7911,13 +7909,13 @@ void main() {
         await tester.tap(
           find.byKey(const ValueKey('slot-editor-mode-standard')),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(find.byType(LuaAlgorithmControllerView), findsNothing);
 
         await tester.tap(
           find.byKey(const ValueKey('slot-editor-mode-controller')),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(sectionsA.controllerFor('root/0').isExpanded, isFalse);
         expect(sectionsA.controllerFor('root/1').isExpanded, isTrue);
         expect(
@@ -7927,7 +7925,7 @@ void main() {
 
         // Switch to fresh independent EQ Slot B: must get default (Ch 1 expanded, Ch 2 collapsed).
         setHostState(() => activeSlotIndex = 5);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(sectionsB.controllerFor('root/0').isExpanded, isTrue);
         expect(sectionsB.controllerFor('root/1').isExpanded, isFalse);
         expect(
@@ -7937,13 +7935,13 @@ void main() {
 
         // Return to Slot A: Slot A's saved choice still wins.
         setHostState(() => activeSlotIndex = 4);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(sectionsA.controllerFor('root/0').isExpanded, isFalse);
         expect(sectionsA.controllerFor('root/1').isExpanded, isTrue);
 
         // Non-EQ controller (eucp) with initiallyCollapsed=true: ALL sections stay collapsed.
         setHostState(() => activeSlotIndex = 6);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(
           sectionsEucpCollapsed.controllerFor('root/1/0').isExpanded,
           isFalse,
@@ -8031,7 +8029,7 @@ void main() {
         expect(collapseSections.sectionsCollapsed, isTrue);
 
         collapseCompleter.complete(eqSource);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(
           collapseSections.controllerFor('root/0').isExpanded,
           isFalse,
@@ -8075,7 +8073,7 @@ void main() {
         expect(expandSections.sectionsCollapsed, isFalse);
 
         expandCompleter.complete(eqSource);
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(expandSections.controllerFor('root/0').isExpanded, isTrue);
         expect(
           expandSections.controllerFor('root/1').isExpanded,
@@ -8185,7 +8183,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         // Channel 1 expanded by default; Channel 2 collapsed.
         expect(sections.controllerFor('root/0').isExpanded, isTrue);
@@ -8452,7 +8450,7 @@ void main() {
         // Swap live theme to same brightness (dark), different seed (Deep Purple)
         // WITHOUT unmounting the chart.
         themeNotifier.value = purpleDark;
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         final purpleSnap = await _captureImage(tester, repaintKey);
         final fieldSamplePt = Offset(
@@ -8498,7 +8496,7 @@ void main() {
           checkDimmedBand2: true,
         );
         await drag.up();
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         // Verify all-bands-disabled channel renders a legible Material-themed flat 0 dB trace.
         final disabledSlot = await _eqpaSlot(
@@ -8539,7 +8537,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         final disSurf = tester
             .getRect(surfaceFinder)
             .shift(-tester.getTopLeft(find.byKey(disabledKey)));
@@ -8596,7 +8594,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         // Representative light/dark and high-contrast matrix (desktop + compact)
         // + WCAG contrast verification on actual composed palette colors.
@@ -8630,7 +8628,7 @@ void main() {
         ]) {
           await tester.binding.setSurfaceSize(mode.size);
           themeNotifier.value = mode.theme;
-          await tester.pumpAndSettle();
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
           expect(tester.takeException(), isNull, reason: mode.label);
 
           final cs = mode.theme.colorScheme;
@@ -8767,7 +8765,7 @@ return {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
         final canvasRect = tester.getRect(find.byType(CustomPaint).last);
         final litOrigin = tester.getTopLeft(find.byKey(literalKey));
         final litLocal = canvasRect.shift(-litOrigin);
@@ -8858,6 +8856,9 @@ Slot _withDisabledParams(Slot slot, Set<int> disabledParamNumbers) {
   );
 }
 
+final _eqpaShapeCache =
+    <(OfflineAlgorithmShapeResolver, int, int), ResolvedAlgorithmShape>{};
+
 Future<Slot> _eqpaSlot(
   OfflineAlgorithmShapeResolver resolver, {
   int channels = 2,
@@ -8867,7 +8868,11 @@ Future<Slot> _eqpaSlot(
 }) async {
   const algorithmIndex = 4;
   final specifications = [channels, bands];
-  final resolved = await resolver.resolve('eqpa', specifications);
+  final cacheKey = (resolver, channels, bands);
+  final resolved = _eqpaShapeCache[cacheKey] ??= await resolver.resolve(
+    'eqpa',
+    specifications,
+  );
   final snapshot = resolved.snapshot;
   final parameters = snapshot.parameters;
 

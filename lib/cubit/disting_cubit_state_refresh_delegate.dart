@@ -20,7 +20,9 @@ class _StateRefreshDelegate {
     final generation = ++_refreshGeneration;
     _cubit._emitState(currentState.copyWith(loading: true));
     final guardedState = _cubit.state;
-    await Future.delayed(delay);
+    if (delay > Duration.zero) {
+      await _cubit._pacingDelay(delay);
+    }
 
     final disting = currentState.disting; // Could be online or offline
 

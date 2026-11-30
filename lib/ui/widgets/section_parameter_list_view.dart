@@ -43,7 +43,22 @@ class SectionParameterListView extends StatefulWidget {
 }
 
 class _SectionParameterListViewState extends State<SectionParameterListView> {
+  static final List<DropdownMenuItem<int>> _perfIndexDropdownItems =
+      List.unmodifiable([
+        const DropdownMenuItem(value: 0, child: Text('Not Assigned')),
+        for (var i = 0; i < 30; i++)
+          DropdownMenuItem(value: i + 1, child: Text('Index ${i + 1}')),
+      ]);
+
+  static final List<DropdownMenuItem<int>> _perfPageDropdownItems =
+      List.unmodifiable([
+        const DropdownMenuItem(value: 0, child: Text('Not Assigned')),
+        for (var i = 0; i < 30; i++)
+          DropdownMenuItem(value: i + 1, child: Text('Page ${i + 1}')),
+      ]);
+
   late List<ExpansibleController> _tileControllers;
+  late List<bool> _tileExpanded;
   late bool _isCollapsed;
   // Track optimistic performance page assignments for immediate UI updates
   final Map<int, int> _optimisticPerfPageAssignments = {};
@@ -52,11 +67,12 @@ class _SectionParameterListViewState extends State<SectionParameterListView> {
   @override
   void initState() {
     super.initState();
+    _isCollapsed = SettingsService().startPagesCollapsed;
     _tileControllers = List.generate(
       widget.pages.pages.length,
       (_) => ExpansibleController(),
     );
-    _isCollapsed = SettingsService().startPagesCollapsed;
+    _tileExpanded = List.filled(widget.pages.pages.length, !_isCollapsed);
     _subscribeSectionController();
   }
 
@@ -68,7 +84,9 @@ class _SectionParameterListViewState extends State<SectionParameterListView> {
       if (isBypassOnlyPage(widget.slot, pageIndex)) return;
       if (pageIndex >= 0 && pageIndex < _tileControllers.length) {
         for (int i = 0; i < _tileControllers.length; i++) {
-          if (i == pageIndex) {
+          final expanded = i == pageIndex;
+          _tileExpanded[i] = expanded;
+          if (expanded) {
             _tileControllers[i].expand();
           } else {
             _tileControllers[i].collapse();
@@ -84,6 +102,9 @@ class _SectionParameterListViewState extends State<SectionParameterListView> {
   @override
   void dispose() {
     _sectionControllerSub?.cancel();
+    for (final controller in _tileControllers) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -116,12 +137,15 @@ class _SectionParameterListViewState extends State<SectionParameterListView> {
         }
         return controller;
       });
+      _tileExpanded = List.filled(widget.pages.pages.length, !_isCollapsed);
     }
   }
 
   void _collapseAllTiles() {
-    for (var element in _tileControllers) {
-      _isCollapsed ? element.expand() : element.collapse();
+    final expand = _isCollapsed;
+    for (var i = 0; i < _tileControllers.length; i++) {
+      _tileExpanded[i] = expand;
+      expand ? _tileControllers[i].expand() : _tileControllers[i].collapse();
     }
     setState(() {
       _isCollapsed = !_isCollapsed;
@@ -453,17 +477,9 @@ class _SectionParameterListViewState extends State<SectionParameterListView> {
                     _assignToPerformancePage(parameterNumber, newValue);
                   }
                 },
-                items: [
-                  const DropdownMenuItem(value: 0, child: Text('Not Assigned')),
-                  ...List.generate(30, (i) {
-                    return DropdownMenuItem(
-                      value: i + 1,
-                      child: Text(
-                        _usePerfPageItems ? 'Index ${i + 1}' : 'Page ${i + 1}',
-                      ),
-                    );
-                  }),
-                ],
+                items: _usePerfPageItems
+                    ? _perfIndexDropdownItems
+                    : _perfPageDropdownItems,
               ),
             ),
           ],
@@ -579,35 +595,48 @@ class _SectionParameterListViewState extends State<SectionParameterListView> {
   }
 
   Widget _buildParameterSectionList() {
-    return ListView(
-      children: [
-        // Performance Parameters Section
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: _buildPerformanceParametersSection(),
-        ),
-        // Regular parameter pages
-        ...widget.pages.pages.indexed
-            .map((entry) => _buildRegularParameterPage(entry.$1, entry.$2))
-            .whereType<Widget>(),
-        const SizedBox(height: 24), // Bottom padding
-      ],
+    final regularPages = <(int, ParameterPage, List<int>)>[];
+    for (var i = 0; i < widget.pages.pages.length; i++) {
+      final page = widget.pages.pages[i];
+      final parameterNumbers = page.parameters
+          .where(
+            (parameterNumber) =>
+                !isUniversalBypassParameter(widget.slot, parameterNumber),
+          )
+          .toList();
+      if (parameterNumbers.isNotEmpty) {
+        regularPages.add((i, page, parameterNumbers));
+      }
+    }
+
+    final itemCount = regularPages.length + 2;
+    return ListView.builder(
+      itemCount: itemCount,
+      itemBuilder: (context, itemIndex) {
+        if (itemIndex == 0) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: _buildPerformanceParametersSection(),
+          );
+        }
+        if (itemIndex == itemCount - 1) {
+          return const SizedBox(height: 24);
+        }
+        final (pageIndex, page, parameterNumbers) = regularPages[itemIndex - 1];
+        return _buildRegularParameterPage(pageIndex, page, parameterNumbers);
+      },
     );
   }
 
-  Widget? _buildRegularParameterPage(int index, ParameterPage page) {
-    final parameterNumbers = page.parameters
-        .where(
-          (parameterNumber) =>
-              !isUniversalBypassParameter(widget.slot, parameterNumber),
-        )
-        .toList();
-    if (parameterNumbers.isEmpty) return null;
-
+  Widget _buildRegularParameterPage(
+    int index,
+    ParameterPage page,
+    List<int> parameterNumbers,
+  ) {
     return Padding(
       padding: const EdgeInsets.only(left: 8, right: 8),
       child: _HeaderShadedExpansionTile(
-        initiallyExpanded: !_isCollapsed,
+        initiallyExpanded: _tileExpanded[index],
         controller: _tileControllers.elementAt(index),
         title: Text(page.name),
         children: parameterNumbers.map((parameterNumber) {
