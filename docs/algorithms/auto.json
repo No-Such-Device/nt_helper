@@ -4,9 +4,9 @@
   "short_description": "Creates multisamples",
   "description": "This algorithm allows you to automatically create multi-sampled instruments in a format that can be used by the Poly Multisample algorithm, by triggering an external synth (by MIDI or CV/gate) and recording the resulting audio.\n\nYou can set the range of notes to be sampled, and the step size (e.g. every note, every fourth note etc.). You can also choose to sample multiple velocity levels per note, and multiple round-robins of each note.\n\nThe samples are stored on the MicroSD card, in a folder within the root 'samples' folder.",
   "categories": [
-    "Sampling",
-    "Recording",
-    "Multisampling"
+    "sampling",
+    "recording",
+    "multisampling"
   ],
   "parameters": [
     {
@@ -90,9 +90,8 @@
       "default": 1.0,
       "description": "The note length (i.e. how long the gate is held high, or between MIDI note on and note off).",
       "type": "scaled",
-      "is_common": true,
-      "is_bus": true,
-      "unit": "s"
+      "is_common": false,
+      "is_bus": false
     },
     {
       "name": "Gap",
@@ -101,16 +100,15 @@
       "default": 0.1,
       "description": "The time to keep recording after the note is released.",
       "type": "scaled",
-      "is_common": true,
-      "is_bus": true,
-      "unit": "s"
+      "is_common": false,
+      "is_bus": false
     },
     {
       "name": "Latency",
       "min": 0,
       "max": 2048,
       "default": 0,
-      "description": "Adjusts for latency. See below."
+      "description": "Adjusts for latency. When you activate the Test note, the module listens for incoming audio and measures the delay between generating the note and receiving audio. Set the Latency parameter to something close to the shown value to avoid a silence at the start of every recorded sample."
     },
     {
       "name": "Preview note",

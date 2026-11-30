@@ -7,11 +7,11 @@
     "Oscillator",
     "Wavetable"
   ],
-  "gui_description": "The display shows a single cycle of the current wavetable waveform, and the VCO's pitch as a MIDI note name plus cents and as a frequency in Hz.",
   "parameters": [
     {
       "name": "Wavetable",
       "min": 0,
+      "default": 0,
       "description": "Chooses the wavetable."
     },
     {
@@ -19,8 +19,11 @@
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "description": "Sets the position within the wavetable.",
-      "unit": "%"
+      "type": "folder",
+      "channelCountRef": "%",
+      "isCommon": true,
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Octave",
@@ -34,32 +37,44 @@
       "min": -60,
       "max": 60,
       "default": 0,
-      "description": "Adjusts the VCO tuning in semitones.",
-      "unit": "ST"
+      "type": "folder",
+      "channelCountRef": "ST",
+      "isCommon": true,
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Fine tune",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "Adjusts the VCO tuning in cents.",
-      "unit": "cents"
+      "type": "folder",
+      "channelCountRef": "cents",
+      "isCommon": true,
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Amplitude",
       "min": 0.0,
       "max": 10.0,
       "default": 10.0,
-      "description": "Sets the amplitude of the output (before it's affected by the gain).",
-      "unit": "V"
+      "type": "folder",
+      "channelCountRef": "V",
+      "isCommon": true,
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "description": "Sets the level of the output.",
-      "unit": "dB"
+      "type": "folder",
+      "channelCountRef": "dB",
+      "isCommon": true,
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "MIDI channel",

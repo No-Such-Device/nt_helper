@@ -5,16 +5,15 @@
   "description": "This algorithm is a looper, based on the disting EX algorithm of the same name, but significantly extended. Loops can have crossfades, they can fade in and out, and overdubbing can fade in and out, all of which is designed to make it easy to achieve smooth, ambient looping. All looping operations can also be synchronised to a clock input, if tight rhythmic looping is more your thing. The looper can also generate clocks (analogue and/or MIDI), if you prefer the looper to be the source of tempo in your setup. Loops may also be reversed, and played at half speed (an octave down). A 'layers' system is also implemented, which is like the 'undo/redo' found on some loopers but more powerful. The core control setup is a two button record/play/overdub paradigm in the manner of many stompbox loopers, though many more controls are available. These can be mapped to CV, MIDI, or I2C as usual; a dedicated MIDI-note based interface is also provided for ease of use with MIDI pedalboards which send notes when footswitches are pressed.",
   "categories": [
     "Looping",
-    "Recording",
-    "Time-based"
+    "Effects"
   ],
   "use_cases": [
     "Ambient looping",
     "Rhythmic looping",
-    "Layered composition",
-    "Clock generation"
+    "Layered overdubbing",
+    "Clock-synchronized looping"
   ],
-  "gui_description": "The display shows a considerable amount of information about the loop(s). A special large version of the GUI is shown if there is only a single loop. The target loops are indicated with a box drawn around their section of the display. Each loop shows an icon to indicate its state: Square (Empty), Circle (Record), Triangle (Play), Triangle and circle (Overdub), Two vertical lines (Stop), Two vertical lines with downward triangle (Fade to stop/clear). The length of the loop and position within the loop are shown top right. The loop's envelope level is indicated by the vertical bar at the right side.",
+  "gui_description": "The display shows a considerable amount of information about the loop(s). A special large version of the GUI is shown if there is only a single loop. The target loops are indicated with a box drawn around their section of the display. Each loop shows an icon to indicate its state: Square (Empty), Circle (Record), Triangle (Play), Triangle and circle (Overdub), Two vertical lines (Stop), Two vertical lines with downward triangle (Fade to stop/clear), 'M' (Mute). The length of the loop and the position within the loop are shown top right in seconds. The loop's envelope level is indicated by the vertical bar at the right side.",
   "specifications": [
     {
       "name": "Loops",
@@ -31,10 +30,9 @@
     {
       "name": "Target loop",
       "min": 0,
-      "max": 1,
       "default": 1,
       "description": "Sets the target loop(s).",
-      "type": "toggle"
+      "type": "enum"
     },
     {
       "name": "Record",
@@ -162,11 +160,8 @@
       "max": 2,
       "default": 0,
       "description": "Controls what happens when a loop is stopped.",
-      "enum_values": [
-        "Pause",
-        "Mute",
-        "Retrigger"
-      ]
+      "type": "enum",
+      "channelCountRef": "Pause/mute"
     },
     {
       "name": "Attack time",
@@ -174,14 +169,15 @@
       "max": 1000,
       "default": 0,
       "description": "The loop envelope attack time. The scale is exponential, from 1ms to 30s.",
-      "type": "enum"
+      "type": "scaled"
     },
     {
       "name": "Decay time",
       "min": 0,
       "max": 1000,
       "default": 0,
-      "description": "The decay envelope attack time. The scale is exponential, from 1ms to 30s."
+      "description": "The loop envelope decay time. The scale is exponential, from 1ms to 30s.",
+      "type": "scaled"
     },
     {
       "name": "Attack shape",
@@ -189,8 +185,7 @@
       "max": 100,
       "default": 0,
       "description": "The loop envelope attack stage shape.",
-      "type": "enum",
-      "unit": "%"
+      "type": "scaled"
     },
     {
       "name": "Decay shape",
@@ -198,22 +193,23 @@
       "max": 100,
       "default": 0,
       "description": "The loop envelope decay stage shape.",
-      "type": "enum",
-      "unit": "%"
+      "type": "scaled"
     },
     {
       "name": "Overdub attack time",
       "min": 0,
       "max": 1000,
       "default": 0,
-      "description": "The overdub envelope attack time. The scale is exponential, from 1ms to 30s."
+      "description": "The overdub envelope attack time. The scale is exponential, from 1ms to 30s.",
+      "type": "scaled"
     },
     {
       "name": "Overdub decay time",
       "min": 0,
       "max": 1000,
       "default": 0,
-      "description": "The overdub envelope attack time. The scale is exponential, from 1ms to 30s."
+      "description": "The overdub envelope decay time. The scale is exponential, from 1ms to 30s.",
+      "type": "scaled"
     },
     {
       "name": "Overdub fade",
@@ -221,8 +217,7 @@
       "max": 0.0,
       "default": 0.0,
       "description": "Sets how much the previous loop content will fade out on each pass while overdubbing.",
-      "type": "enum",
-      "unit": "dB"
+      "type": "scaled"
     },
     {
       "name": "Retrigger fade",
@@ -230,8 +225,7 @@
       "max": 100.0,
       "default": 2.0,
       "description": "Sets the duration of the crossfade applied when retriggering.",
-      "type": "enum",
-      "unit": "ms"
+      "type": "scaled"
     },
     {
       "name": "Layer fade",
@@ -239,8 +233,7 @@
       "max": 1000,
       "default": 10,
       "description": "Sets the duration of the crossfade when changing layers.",
-      "type": "enum",
-      "unit": "ms"
+      "type": "scaled"
     },
     {
       "name": "Clear hold time",
@@ -248,8 +241,7 @@
       "max": 5.0,
       "default": 1.0,
       "description": "Sets how long Record needs to be held before a Clear happens.",
-      "type": "enum",
-      "unit": "s"
+      "type": "scaled"
     },
     {
       "name": "Record hold time",
@@ -257,8 +249,7 @@
       "max": 5.0,
       "default": 1.0,
       "description": "Sets how long Record needs to be held before releasing it is treated as pressing it again.",
-      "type": "enum",
-      "unit": "s"
+      "type": "scaled"
     },
     {
       "name": "Next hold time",
@@ -266,8 +257,7 @@
       "max": 5.0,
       "default": 0.3,
       "description": "Sets how long 'Target next' needs to be held before the target loop is set to None (or all loops, if it is already None).",
-      "type": "enum",
-      "unit": "s"
+      "type": "scaled"
     },
     {
       "name": "Next hold order",
@@ -282,12 +272,8 @@
       "min": 0,
       "max": 2,
       "default": 0,
-      "description": "Sets what happens when you hit 'Play' and some targetted loops are playing while others are stopped. The default 'Toggle' applies the command to each loop individually – playing loops stop, while stopped loops play. 'All play' means that in such a situation, all the targetted loops will play; 'All stop' means all the targetted loops will stop.",
-      "enum_values": [
-        "Toggle",
-        "All play",
-        "All stop"
-      ]
+      "description": "Sets what happens when you hit 'Play' and some targeted loops are playing while others are stopped. The default 'Toggle' applies the command to each loop individually – playing loops stop, while stopped loops play. 'All play' means that in such a situation, all the targeted loops will play; 'All stop' means all the targeted loops will stop.",
+      "type": "enum"
     },
     {
       "name": "Controls wake UI",
@@ -310,27 +296,24 @@
       "min": 0,
       "max": 3,
       "default": 0,
-      "description": "The clock source for synchronisation.",
-      "enum_values": [
-        "None",
-        "Clock input",
-        "MIDI clock",
-        "Loop 1"
-      ]
+      "description": "The clock source for synchronisation – one of 'None', 'Clock input', 'MIDI clock', or 'Loop 1'.",
+      "type": "enum"
     },
     {
       "name": "MIDI divisor",
       "min": 0,
       "max": 19,
       "default": 9,
-      "description": "The MIDI clock divisor to sync to, if the 'Clock source' is 'MIDI clock'."
+      "description": "The MIDI clock divisor to sync to, if the 'Clock source' is 'MIDI clock'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI numerator",
       "min": 1,
       "max": 16,
       "default": 1,
-      "description": "A multiplier for the MIDI clock. For example, if your song is in 5/4 time, and you want to sync the loops to whole bars, you could set the divisor to 1/4 and the numerator to 5."
+      "description": "A multiplier for the MIDI clock. For example, if your song is in 5/4 time, and you want to sync the loops to whole bars, you could set the divisor to 1/4 and the numerator to 5.",
+      "type": "scaled"
     },
     {
       "name": "MIDI transport",
@@ -345,9 +328,8 @@
       "min": 0,
       "max": 1000,
       "default": 0,
-      "description": "See 'Clocked operation', above. Specifies a time window around the clock – if a loop would naturally loop during this window, it is retriggered so that it begins exactly on the clock pulse.",
-      "type": "enum",
-      "unit": "ms"
+      "description": "See 'Clocked operation', above.",
+      "type": "scaled"
     },
     {
       "name": "2nd press cancels",
@@ -362,7 +344,8 @@
       "min": 1,
       "max": 48,
       "default": 1,
-      "description": "The number of pulses per quarter note for output clocks. Set this to '24' when generating MIDI clock."
+      "description": "The number of pulses per quarter note for output clocks. Set this to '24' when generating MIDI clock.",
+      "type": "scaled"
     },
     {
       "name": "Output to breakout",
@@ -402,11 +385,7 @@
       "max": 1,
       "default": 0,
       "description": "Selects stereo or mono operation.",
-      "enum_values": [
-        "Mono",
-        "Stereo"
-      ],
-      "type": "toggle"
+      "type": "enum"
     },
     {
       "name": "Bit depth",
@@ -414,67 +393,71 @@
       "max": 2,
       "default": 0,
       "description": "Selects '32 bit (float)', '24 bit', or '16 bit'.",
-      "enum_values": [
-        "32 bit (float)",
-        "24 bit",
-        "16 bit"
-      ]
+      "type": "enum"
     },
     {
       "name": "Crossfade time",
       "min": 0,
       "max": 1000,
       "default": 70,
-      "description": "Sets the loop crossfade time. The scale is exponential, from 0.5ms to 5s."
+      "description": "Sets the loop crossfade time. The scale is exponential, from 0.5ms to 5s.",
+      "type": "scaled"
     },
     {
       "name": "Minimum layers",
       "min": 0,
       "max": 8,
       "default": 0,
-      "description": "The minimum number of layers the loop should have, or '0' for 'Layers disabled'."
+      "description": "The minimum number of layers the loop should have, or '0' for 'Layers disabled'.",
+      "type": "scaled"
     },
     {
       "name": "Current layer",
       "min": 1,
       "max": 999,
       "default": 1,
-      "description": "The current layer for the loop."
+      "description": "The current layer for the loop.",
+      "type": "scaled"
     },
     {
       "name": "1/4 notes (out)",
       "min": 1,
       "max": 128,
       "default": 1,
-      "description": "Length of the loop in quarter notes. Used to determine the rate at which to output clocks."
+      "description": "Length of the loop in quarter notes. Used to determine the rate at which to output clocks.",
+      "type": "scaled"
     },
     {
       "name": "Input left/mono",
       "min": 1,
       "max": 64,
       "default": 1,
-      "description": "The input bus for the left (if stereo) or mono signal."
+      "description": "The input bus for the left (if stereo) or mono signal.",
+      "type": "scaled"
     },
     {
       "name": "Input right",
       "min": 1,
       "max": 64,
       "default": 2,
-      "description": "The input bus for the right signal, if stereo."
+      "description": "The input bus for the right signal, if stereo.",
+      "type": "scaled"
     },
     {
       "name": "Output left/mono",
       "min": 1,
       "max": 64,
       "default": 13,
-      "description": "The output bus for the left (if stereo) or mono signal."
+      "description": "The output bus for the left (if stereo) or mono signal.",
+      "type": "scaled"
     },
     {
       "name": "Output right",
       "min": 1,
       "max": 64,
       "default": 14,
-      "description": "The output bus for the right signal, if stereo."
+      "description": "The output bus for the right signal, if stereo.",
+      "type": "scaled"
     },
     {
       "name": "Output mode",
@@ -482,11 +465,7 @@
       "max": 1,
       "default": 0,
       "description": "The standard Add/Replace mode selector, for the loop outputs.",
-      "enum_values": [
-        "Add",
-        "Replace"
-      ],
-      "type": "toggle"
+      "type": "enum"
     },
     {
       "name": "Trigger mode",
@@ -494,132 +473,160 @@
       "max": 1,
       "default": 0,
       "description": "The standard Add/Replace mode selector, for the trigger output.",
-      "enum_values": [
-        "Add",
-        "Replace"
-      ],
-      "type": "toggle"
+      "type": "enum"
     },
     {
       "name": "MIDI channel",
       "min": 0,
       "max": 16,
       "default": 0,
-      "description": "The MIDI channel on which to receive notes."
+      "description": "The MIDI channel on which to receive notes.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Target 1",
       "min": 0,
       "max": 127,
       "default": 48,
-      "description": "The MIDI note to automate 'Target 1'."
+      "description": "The MIDI note to automate 'Target 1'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Target 2",
       "min": 0,
       "max": 127,
       "default": 50,
-      "description": "The MIDI note to automate 'Target 2'."
+      "description": "The MIDI note to automate 'Target 2'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Target 3",
       "min": 0,
       "max": 127,
       "default": 52,
-      "description": "The MIDI note to automate 'Target 3'."
+      "description": "The MIDI note to automate 'Target 3'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Target 4",
       "min": 0,
       "max": 127,
       "default": 53,
-      "description": "The MIDI note to automate 'Target 4'."
+      "description": "The MIDI note to automate 'Target 4'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Target next",
       "min": 0,
       "max": 127,
       "default": 54,
-      "description": "The MIDI note to automate 'Target next'."
+      "description": "The MIDI note to automate 'Target next'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Record",
       "min": 0,
       "max": 127,
       "default": 55,
-      "description": "The MIDI note to automate 'Record'."
+      "description": "The MIDI note to automate 'Record'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Play",
       "min": 0,
       "max": 127,
       "default": 57,
-      "description": "The MIDI note to automate 'Play'."
+      "description": "The MIDI note to automate 'Play'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Reverse",
       "min": 0,
       "max": 127,
       "default": 59,
-      "description": "The MIDI note to automate 'Reverse'."
+      "description": "The MIDI note to automate 'Reverse'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Octave down",
       "min": 0,
       "max": 127,
       "default": 60,
-      "description": "The MIDI note to automate 'Octave down'."
+      "description": "The MIDI note to automate 'Octave down'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Retrigger",
       "min": 0,
       "max": 127,
       "default": 58,
-      "description": "The MIDI note to automate 'Retrigger'."
+      "description": "The MIDI note to automate 'Retrigger'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Stop all",
       "min": 0,
       "max": 127,
       "default": 62,
-      "description": "The MIDI note to automate 'Stop all'."
+      "description": "The MIDI note to automate 'Stop all'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Bypass clock",
       "min": 0,
       "max": 127,
       "default": 71,
-      "description": "The MIDI note to automate 'Bypass clock'."
+      "description": "The MIDI note to automate 'Bypass clock'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Undo",
       "min": 0,
       "max": 127,
       "default": 72,
-      "description": "The MIDI note to automate 'Undo'."
+      "description": "The MIDI note to automate 'Undo'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Redo",
       "min": 0,
       "max": 127,
       "default": 74,
-      "description": "The MIDI note to automate 'Redo'."
+      "description": "The MIDI note to automate 'Redo'.",
+      "type": "scaled"
     },
     {
       "name": "MIDI Fade to clear",
       "min": 0,
       "max": 127,
       "default": 76,
-      "description": "The MIDI note to automate 'Fade to clear'."
+      "description": "The MIDI note to automate 'Fade to clear'.",
+      "type": "scaled"
     }
   ],
   "input_ports": [
+    {
+      "name": "Input left/mono",
+      "description": "The input bus for the left (if stereo) or mono signal."
+    },
+    {
+      "name": "Input right",
+      "description": "The input bus for the right signal, if stereo."
+    },
     {
       "name": "Clock input",
       "description": "The input bus to use as clock if the 'Clock source' is 'Clock input'."
     }
   ],
   "output_ports": [
+    {
+      "name": "Output left/mono",
+      "description": "The output bus for the left (if stereo) or mono signal."
+    },
+    {
+      "name": "Output right",
+      "description": "The output bus for the right signal, if stereo."
+    },
     {
       "name": "Trigger output",
       "description": "The output bus for an end-of-loop trigger pulse or clock."

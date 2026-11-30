@@ -2,19 +2,17 @@
   "guid": "gran",
   "name": "Granulator",
   "short_description": "A granulator",
-  "description": "This algorithm is an implementation of the original Granulator algorithm on the disting EX. It implements a granular synthesis engine, taking as its source material either live audio input or audio loaded from the MicroSD card. Live audio can be recorded into a buffer or streamed continuously. Granular synthesis works by playing many short snippets of sound, or 'grains', typically of the order of 100ms in length. Often various properties of the grains (e.g. their timing, length, pitch, stereo panning etc.) are randomised to some extent. In this algorithm, the creation ('spawning') of grains is controlled by 'notes'. Notes control when grain clouds begin and end, and affect other features e.g. the grain pitch. Notes can be played via CV/gate pairs, or MIDI, or I2C. The algorithm also offers three 'drone' voices, which can simply be enabled via the usual parameter interface. When using the algorithm as an audio processing effect you're likely to just enable one or more of these drones and leave them on while manipulating other grain parameters. The algorithm does nothing until you've recorded some audio into it or loaded some audio from the SD card.",
+  "description": "This algorithm is an implementation of the original Granulator algorithm on the disting EX. It implements a granular synthesis engine, taking as its source material either live audio input or audio loaded from the MicroSD card. Live audio can be recorded into a buffer or streamed continuously. Granular synthesis works by playing many short snippets of sound, or 'grains', typically of the order of 100ms in length. Often various properties of the grains (e.g. their timing, length, pitch, stereo panning etc.) are randomised to some extent. In this algorithm, the creation ('spawning') of grains is controlled by 'notes'. Notes control when grain clouds begin and end, and affect other features e.g. the grain pitch. Notes can be played via CV/gate pairs, or MIDI, or I2C. The algorithm also offers three 'drone' voices, which can simply be enabled via the usual parameter interface. When using the algorithm as an audio processing effect you're likely to just enable one or more of these drones and leave them on while manipulating other grain parameters. The algorithm does nothing until you've recorded some audio into it or loaded some audio from the MicroSD card.",
   "categories": [
-    "Synthesis",
     "Granular",
-    "Audio Processing",
+    "Synthesis",
     "Effect"
   ],
   "use_cases": [
-    "Granular synthesis",
-    "Live performance",
-    "Audio processing effect",
-    "Sound design",
-    "Texture generation"
+    "Granular synthesis from live audio input",
+    "Granular synthesis from loaded audio samples",
+    "Audio processing with granular effects",
+    "Drone generation"
   ],
   "gui_description": "The display shows a waveform representation of the audio buffer, on which are superimposed dots indicating the currently playing grains. The two dotted lines represent the 'Size mean' (by their separation) and the 'Delay mean' (by their position within the buffer). On the right of the screen you can see the current buffer size, the current delay, and the number of grains currently playing.",
   "specifications": [
@@ -30,414 +28,377 @@
       "min": -34,
       "max": 12,
       "default": 0,
-      "is_bus": false,
-      "description": "Gain applied to the audio being recorded (does not affect the dry signal).",
-      "unit": "dB"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Dry gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "is_bus": false,
-      "description": "Level of the input signal in the output mix.",
-      "unit": "dB"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Granulator gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "is_bus": false,
-      "description": "Level of the granulator signal in the output mix.",
-      "unit": "dB"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Input feedback",
       "min": 0,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "The amount of feedback to apply around the audio buffer itself when recording (resulting in an echo effect on the input material, with a delay time equal to the buffer size).",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Main feedback",
       "min": 0,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "The amount of the granulator output to feed back into the audio buffer when recording.",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Normalize",
       "min": 0,
       "max": 1,
       "default": 1,
-      "is_bus": false,
-      "description": "If enabled, the overall volume of the grain cloud is lowered according to how many grains are active."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Record",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_bus": false,
-      "description": "Enables recording into the buffer."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Buffer size",
       "min": 100,
       "max": 32000,
       "default": 1000,
-      "is_bus": false,
-      "description": "The audio buffer size in milliseconds.",
-      "unit": "ms"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Record fade",
       "min": 0,
       "max": 1000,
       "default": 5,
-      "is_bus": false,
-      "description": "The duration of the fade applied when starting and stopping recording, to avoid clicks.",
-      "unit": "ms"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Shape",
       "min": 0,
       "max": 5,
       "default": 0,
-      "is_bus": false,
-      "description": "The grain envelope/window shape. See below."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Spawn mode",
       "min": 0,
       "max": 4,
       "default": 0,
-      "is_bus": false,
-      "description": "How grains are spawned. See below."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Rate mean",
       "min": 1,
       "max": 1000,
       "default": 5,
-      "is_bus": false,
-      "description": "The average time between new grains being spawned.",
-      "unit": "ms"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Rate spread",
       "min": 0,
       "max": 200,
       "default": 10,
-      "is_bus": false,
-      "description": "The amount of variation in the spawn rate, expressed as a percentage of 'Rate mean'.",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Size mean",
       "min": 0,
       "max": 1000,
       "default": 100,
-      "is_bus": false,
-      "description": "The average grain size. '0' has a special meaning – see below.",
-      "unit": "ms"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Size spread",
       "min": 0,
       "max": 200,
       "default": 10,
-      "is_bus": false,
-      "description": "The amount of variation in grain size, expressed as a percentage of 'Size mean'.",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Pitch mean",
       "min": -24,
       "max": 24,
       "default": 0,
-      "is_bus": false,
-      "description": "The average grain pitch shift (in semitones). This is added to the pitch shift determined by the note's pitch CV.",
-      "unit": "ST"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Pitch spread",
       "min": 0,
       "max": 1200,
       "default": 0,
-      "is_bus": false,
-      "description": "The amount of variation in grain pitch shift.",
-      "unit": "cents"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Pan mean",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "The average grain pan position.",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Pan spread",
       "min": 0,
       "max": 100,
       "default": 10,
-      "is_bus": false,
-      "description": "The amount of variation in grain pan.",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Delay mean",
       "min": 0,
       "max": 100,
       "default": 50,
-      "is_bus": false,
-      "description": "The average grain delay (equivalently, the position in the audio buffer), expressed as a percentage of the buffer size.",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Delay spread",
       "min": 0,
       "max": 100,
       "default": 5,
-      "is_bus": false,
-      "description": "The amount of variation in grain delay, expressed as a percentage of the buffer size.",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Reverse",
       "min": 0,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "Sets the probability that a grain will be played backwards.",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Grain limit",
       "min": 1,
       "max": 40,
       "default": 40,
-      "is_bus": false,
-      "description": "Imposes an arbitrary limit on the number of simultaneous grains."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Natural pitch",
       "min": 0,
       "max": 127,
       "default": 48,
-      "is_bus": false,
-      "description": "Sets the natural pitch of the audio i.e. the MIDI note number that will play back the audio at the same pitch at which it was recorded.",
-      "unit": "ST"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Pitch quantize",
       "min": 0,
       "max": 5,
       "default": 0,
-      "is_bus": false,
-      "description": "Quantizes the random pitch deviation (the sum of the 'Pitch mean' and 'Pitch spread') to musical intervals. See below."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Opacity",
       "min": 0,
       "max": 100,
       "default": 100,
-      "is_bus": false,
-      "description": "The 'opacity' of a note, which is the percentage of",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Grain position",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_bus": false,
-      "description": "Sets how the grain position is computed relative to the position set by the Delay mean/spread parameters. The options are ‘Centred on delay’ and ‘Start at delay’."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "LFO depth",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "The depth of the LFO that affects the grain delay, expressed as a percentage of the buffer size.",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "LFO speed",
       "min": 0,
       "max": 255,
       "default": 196,
-      "is_bus": false,
-      "description": "The speed of the grain delay LFO. This is scaled relative to the buffer size – at the default value of 196 the LFO will cause the 'play head' (to use a tape metaphor) to advance at 1x speed."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "LFO shape",
       "min": 0,
       "max": 2,
       "default": 0,
-      "is_bus": false,
-      "description": "Sets the LFO shape. The options are “Triangle”, “Ramp up”, and “Ramp down”."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Attack time",
       "min": 0,
       "max": 127,
       "default": 64,
-      "is_bus": false,
-      "description": "The envelope attack time, from 100ms to 30s with an exponential scaling."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Release time",
       "min": 0,
       "max": 127,
       "default": 64,
-      "is_bus": false,
-      "description": "The envelope release time, from 100ms to 30s with an exponential scaling."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Env -> opacity",
       "min": 0,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "The amount by which the note envelope affects the note opacity.",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Env -> level",
       "min": 0,
       "max": 100,
       "default": 100,
-      "is_bus": false,
-      "description": "The amount by which the note envelope affects the note level (volume).",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Veloc -> level",
       "min": 0,
       "max": 100,
       "default": 100,
-      "is_bus": false,
-      "description": "The amount by which the note velocity affects the note level (volume).",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Veloc -> delay",
-      "min": 0,
+      "min": -100,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "The amount by which the note velocity affects the grain delay.",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Pitch -> pitch",
-      "min": 0,
+      "min": -100,
       "max": 100,
       "default": 100,
-      "is_bus": false,
-      "description": "The amount by which the note pitch affects the grain pitch. Commonly this will either be 100% (normal pitch tracking) or 0% (the incoming pitch doesn't affect the grain pitch at all, but may still affect e.g. the grain delay).",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Pitch -> delay",
-      "min": 0,
+      "min": -100,
       "max": 100,
       "default": 0,
-      "is_bus": false,
-      "description": "The amount by which the note pitch affects the grain delay.",
-      "unit": "%"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
-      "name": "Drone 1 pitch",
+      "name": "Drone 1-3 pitch",
       "min": 0,
       "max": 127,
       "default": 48,
+      "type": "folder",
+      "is_common": true,
       "is_bus": false
     },
     {
-      "name": "Drone 2 pitch",
-      "min": 0,
-      "max": 127,
-      "default": 36,
-      "is_bus": false
-    },
-    {
-      "name": "Drone 3 pitch",
-      "min": 0,
-      "max": 127,
-      "default": 60,
-      "is_bus": false
-    },
-    {
-      "name": "Drone 1 enable",
+      "name": "Drone 1-3 enable",
       "min": 0,
       "max": 1,
       "default": 0,
+      "type": "folder",
+      "is_common": true,
       "is_bus": false
     },
     {
-      "name": "Drone 2 enable",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "is_bus": false
-    },
-    {
-      "name": "Drone 3 enable",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "is_bus": false
-    },
-    {
-      "name": "Drone 1 opacity",
+      "name": "Drone 1-3 opacity",
       "min": 0,
       "max": 100,
       "default": 100,
+      "type": "folder",
+      "is_common": true,
       "is_bus": false
     },
     {
-      "name": "Drone 2 opacity",
-      "min": 0,
-      "max": 100,
-      "default": 100,
-      "is_bus": false
-    },
-    {
-      "name": "Drone 3 opacity",
-      "min": 0,
-      "max": 100,
-      "default": 100,
-      "is_bus": false
-    },
-    {
-      "name": "Drone 1 level",
+      "name": "Drone 1-3 level",
       "min": -40,
       "max": 6,
       "default": 0,
-      "is_bus": false
-    },
-    {
-      "name": "Drone 2 level",
-      "min": -40,
-      "max": 6,
-      "default": 0,
-      "is_bus": false
-    },
-    {
-      "name": "Drone 3 level",
-      "min": -40,
-      "max": 6,
-      "default": 0,
+      "type": "folder",
+      "is_common": true,
       "is_bus": false
     },
     {
@@ -445,57 +406,63 @@
       "min": 0,
       "max": 16,
       "default": 0,
-      "is_bus": false,
-      "description": "The MIDI channel to listen on."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "MPE channels",
       "min": 1,
       "max": 16,
       "default": 1,
-      "is_bus": false,
-      "description": "Controls how the algorithm will respond to MPE. See above."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "I2C channel",
       "min": 0,
       "max": 255,
       "default": 1,
-      "is_bus": false,
-      "description": "Sets the I2C channel."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Bend range",
       "min": 0,
       "max": 48,
       "default": 2,
-      "is_bus": false,
-      "description": "The MIDI pitch bend range.",
-      "unit": "ST"
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Delay unit",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_bus": false,
-      "description": "Determines whether the Delay mean and spread parameters work in terms of % or ms."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Delay mean sampled",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_bus": false,
-      "description": "If enabled, the Delay mean input is sampled once at the start of a note. Otherwise, it is sampled afresh as every grain spawns."
+      "type": "folder",
+      "is_common": true,
+      "is_bus": false
     }
   ],
   "input_ports": [
@@ -508,12 +475,8 @@
       "description": "The right audio input bus."
     },
     {
-      "name": "CV/gate",
-      "description": "CV/gate pairs for note triggering. Notes control when grain clouds begin and end, and affect grain pitch."
-    },
-    {
       "name": "Delay mean input",
-      "description": "CV input to control the grain delay. A CV of 5V corresponds to 100% of the buffer size."
+      "description": "The input bus to use to control the grain delay. A CV of 5V corresponds to 100% of the buffer size."
     }
   ],
   "output_ports": [

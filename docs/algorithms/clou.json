@@ -5,14 +5,8 @@
   "description": "This algorithm is an implementation of the open source Clouds module by Émilie Gillet. This implementation should behave and sound identical to the original. Any demos or tutorials you may find online should apply just as well to this version. The user manual for the original module is available online. The documentation below assumes some familiarity with this.",
   "categories": [
     "Granular",
-    "Effects",
-    "Synthesis"
-  ],
-  "use_cases": [
-    "Granular synthesis",
-    "Audio stretching",
-    "Looping delay",
-    "Spectral processing"
+    "Texture",
+    "Effect"
   ],
   "parameters": [
     {
@@ -27,21 +21,35 @@
       "min": 0,
       "max": 3,
       "default": 0,
-      "description": "The effect mode: Granular, Stretch, Looping delay, or Spectral."
+      "description": "The effect mode: Granular, Stretch, Looping delay, or Spectral.",
+      "enum_values": [
+        "Granular",
+        "Stretch",
+        "Looping delay",
+        "Spectral"
+      ]
     },
     {
       "name": "Buffer channels",
       "min": 1,
       "max": 2,
       "default": 2,
-      "description": "Whether the internal audio buffer is mono or stereo."
+      "description": "Whether the internal audio buffer is mono or stereo.",
+      "enum_values": [
+        "Mono",
+        "Stereo"
+      ]
     },
     {
       "name": "Input channels",
       "min": 1,
       "max": 2,
       "default": 2,
-      "description": "Whether the audio input is mono or stereo."
+      "description": "Whether the audio input is mono or stereo.",
+      "enum_values": [
+        "Mono",
+        "Stereo"
+      ]
     },
     {
       "name": "Bit depth",
@@ -62,96 +70,99 @@
       "min": 0,
       "max": 100,
       "default": 50,
-      "description": "Selects from which part of the recording buffer the audio grains are played. Turn the knob clockwise to travel back in time.",
-      "unit": "%"
+      "defaultValue": 50,
+      "description": "Selects from which part of the recording buffer the audio grains are played. Turn the knob clockwise to travel back in time."
     },
     {
       "name": "Size",
       "min": 0,
       "max": 100,
       "default": 50,
-      "description": "Sets the grain size.",
-      "unit": "%"
+      "defaultValue": 50,
+      "description": "Sets the grain size."
     },
     {
       "name": "Pitch",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "Sets the grain transposition.",
-      "unit": "%"
+      "defaultValue": 0,
+      "description": "Sets the grain transposition."
     },
     {
       "name": "Coarse tune",
       "min": -48,
       "max": 48,
       "default": 0,
-      "description": "Sets the grain pitch in semitones.",
-      "unit": "ST"
+      "defaultValue": 0,
+      "description": "Sets the grain pitch in semitones."
     },
     {
       "name": "Fine tune",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "Sets the grain pitch in cents.",
-      "unit": "cents"
+      "defaultValue": 0,
+      "description": "Sets the grain pitch in cents."
     },
     {
       "name": "Density",
       "min": -100,
       "max": 100,
       "default": 50,
-      "description": "At 12 o'clock, no grains are generated. Turn clockwise and grains will be sown randomly, counter-clockwise and they will be played at a constant rate. The further you turn, the higher the overlap between grains.",
-      "unit": "%"
+      "defaultValue": 50,
+      "description": "At 12 o'clock, no grains are generated. Turn clockwise and grains will be sown randomly, counter-clockwise and they will be played at a constant rate. The further you turn, the higher the overlap between grains."
     },
     {
       "name": "Texture",
       "min": 0,
       "max": 100,
       "default": 50,
-      "description": "Morphs through various shapes of grain envelopes: square (boxcar), triangle, and then Hann window. Past 2 o'clock, activates a diffuser which smears transients.",
-      "unit": "%"
+      "defaultValue": 50,
+      "description": "Morphs through various shapes of grain envelopes: square (boxcar), triangle, and then Hann window. Past 2 o'clock, activates a diffuser which smears transients."
     },
     {
       "name": "Wet/dry",
       "min": 0,
       "max": 100,
       "default": 50,
-      "description": "Wet/dry mix balance.",
-      "unit": "%"
+      "defaultValue": 50,
+      "description": "Wet/dry mix balance."
     },
     {
       "name": "Spread",
       "min": 0,
       "max": 100,
       "default": 50,
-      "description": "Stereo spread (amount of random panning/balance applied to the grains).",
-      "unit": "%"
+      "defaultValue": 50,
+      "description": "Stereo spread (amount of random panning/balance applied to the grains)."
     },
     {
       "name": "Feedback",
       "min": 0,
       "max": 100,
       "default": 50,
-      "description": "Sets the amount of feedback.",
-      "unit": "%"
+      "defaultValue": 50,
+      "description": "Sets the amount of feedback."
     },
     {
       "name": "Reverb",
       "min": 0,
       "max": 100,
       "default": 50,
-      "description": "Sets the amount of reverb applied to the output.",
-      "unit": "%"
+      "defaultValue": 50,
+      "description": "Sets the amount of reverb applied to the output."
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "The standard Add/Replace mode selector as described above.",
-      "type": "bus"
+      "description": "The standard Add/Replace mode selector.",
+      "enum_values": [
+        "Add",
+        "Replace"
+      ]
     }
   ],
   "input_ports": [

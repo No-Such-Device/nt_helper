@@ -2,10 +2,10 @@
   "guid": "stpw",
   "name": "Stopwatch",
   "short_description": "Real-time clock for timing things",
-  "description": "This algorithm is simply a clock, for timing how long things (for example, your performance) have been going on, or for showing a countdown (for example, until you should stop your performance and get off the stage). It has no effect on any input/output bus and consumes almost no CPU.",
+  "description": "This algorithm is simply a clock, for timing how long things (for example, your performance) have been going on, or for showing a countdown (for example, until you should stop your performance and get off the stage).\n\nIt has no effect on any input/output bus and consumes almost no CPU.",
   "categories": [
-    "Utility",
-    "Timing"
+    "utility",
+    "display"
   ],
   "parameters": [
     {
@@ -59,10 +59,5 @@
     }
   ],
   "input_ports": [],
-  "output_ports": [
-    {
-      "name": "Output",
-      "description": "Outputs the current stopwatch time as a CV signal."
-    }
-  ]
+  "output_ports": []
 }

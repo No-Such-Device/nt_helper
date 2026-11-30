@@ -4,8 +4,8 @@
   "short_description": "Plays samples with scrub control",
   "description": "This algorithm is based on the Audio Playback with Scrub algorithm on the disting mk4. In this algorithm the sample playback position is directly driven from the input. Imagine a piece of audio tape passing over a tape head – in other algorithms, that tape is constantly moving at some speed or other as if driven by a motor, but in this algorithm you're basically dragging the tape back and forwards over the playhead yourself. You can scrub the audio using a CV input, or the Scrub parameter (which can of course be mapped). Remember that you need to trigger the sample before any playback will occur, and again to change the sample (unless you have 'Retrigger on change' on).",
   "categories": [
-    "Sample Playback",
-    "Audio"
+    "sampling",
+    "audio playback"
   ],
   "parameters": [
     {
@@ -13,59 +13,66 @@
       "min": 0.0,
       "max": 100.0,
       "default": 50.0,
-      "is_bus": false,
-      "description": "Sets the scrub position.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_common": false,
+      "is_bus": false
     },
     {
       "name": "Max speed",
       "min": 1,
       "max": 100,
       "default": 16,
-      "is_bus": false,
-      "description": "Sets the maximum playback speed."
+      "type": "folder",
+      "is_per_channel": true,
+      "is_common": false,
+      "is_bus": false
     },
     {
       "name": "Slew",
       "min": 0,
       "max": 1000,
       "default": 400,
-      "is_bus": false,
-      "description": "Sets the amount of slew applied to the scrub position."
+      "type": "folder",
+      "is_per_channel": true,
+      "is_common": false,
+      "is_bus": false
     },
     {
       "name": "Min CV",
       "min": -10,
       "max": 10,
       "default": -5,
-      "is_bus": false,
-      "description": "Sets the CV voltage corresponding to scrubbing to the start of the sample.",
-      "unit": "V"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_common": false,
+      "is_bus": false
     },
     {
       "name": "Max CV",
       "min": -10,
       "max": 10,
       "default": 5,
-      "is_bus": false,
-      "description": "Sets the CV voltage corresponding to scrubbing to the end of the sample.",
-      "unit": "V"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_common": false,
+      "is_bus": false
     }
   ],
   "input_ports": [
     {
-      "name": "CV",
-      "description": "CV input that drives the scrub position of the sample playback."
+      "name": "Scrub CV",
+      "description": "CV input that controls the scrub position of the sample playback"
     },
     {
       "name": "Scrub input",
-      "description": "The bus to use as the scrub CV input."
+      "description": ""
     }
   ],
   "output_ports": [
     {
-      "name": "Audio",
-      "description": "Audio output of the scrubbed sample playback."
+      "name": "Audio Output",
+      "description": "Audio output of the sample player"
     }
   ]
 }

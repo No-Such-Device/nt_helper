@@ -10,8 +10,15 @@
   ],
   "use_cases": [
     "Generating trigger pulses from MIDI note messages",
-    "Creating gates from MIDI/I2C note on/off messages",
-    "Routing MIDI triggers to specific output buses"
+    "Generating gate signals from MIDI note on/off messages",
+    "Routing triggers to specific output buses or ES-5 expanders"
+  ],
+  "specifications": [
+    {
+      "name": "Channels",
+      "value": "1-12",
+      "description": "The number of triggers to generate"
+    }
   ],
   "parameters": [
     {
@@ -19,6 +26,7 @@
       "min": 0,
       "max": 1,
       "default": 0,
+      "scope": "per-channel",
       "description": "Enables the trigger."
     },
     {
@@ -26,6 +34,7 @@
       "min": 0,
       "max": 1,
       "default": 0,
+      "scope": "per-channel",
       "description": "Sets whether to generate a trigger from note on messages, or a gate from note on/off messages."
     },
     {
@@ -33,34 +42,25 @@
       "min": 1,
       "max": 100,
       "default": 10,
+      "scope": "per-channel",
       "type": "trigger",
-      "isPerChannel": true,
-      "isCommon": false,
-      "is_bus": false,
-      "description": "The length of the trigger pulse.",
-      "unit": "ms"
+      "is_bus": false
     },
     {
       "name": "Level",
       "min": -10.0,
       "max": 10.0,
       "default": 5.0,
+      "scope": "per-channel",
       "type": "trigger",
-      "isPerChannel": true,
-      "isCommon": false,
-      "is_bus": false,
-      "description": "The magnitude of the trigger/gate.",
-      "unit": "V"
+      "is_bus": false
     },
     {
       "name": "Velocity",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "trigger",
-      "isPerChannel": true,
-      "isCommon": false,
-      "is_bus": false,
+      "scope": "per-channel",
       "description": "Sets whether to apply velocity scaling to the trigger/gate magnitude."
     },
     {
@@ -68,55 +68,40 @@
       "min": -10.0,
       "max": 10.0,
       "default": 1.0,
+      "scope": "per-channel",
       "type": "trigger",
-      "isPerChannel": true,
-      "isCommon": false,
-      "is_bus": false,
-      "description": "If applying velocity scaling, the voltage corresponding to minimum velocity.",
-      "unit": "V"
+      "is_bus": false
     },
     {
       "name": "MIDI channel",
       "min": 0,
       "max": 16,
       "default": 0,
-      "type": "trigger",
-      "isPerChannel": true,
-      "isCommon": false,
-      "is_bus": false,
-      "description": "The MIDI channel, or ‘Off’."
+      "scope": "per-channel",
+      "description": "The MIDI channel, or 'Off'."
     },
     {
       "name": "I2C channel",
       "min": 0,
       "max": 255,
       "default": 0,
-      "type": "trigger",
-      "isPerChannel": true,
-      "isCommon": false,
-      "is_bus": false,
-      "description": "The I2C channel, or ‘Off’."
+      "scope": "per-channel",
+      "description": "The I2C channel, or 'Off'."
     },
     {
       "name": "Note number",
       "min": -1,
       "max": 127,
       "default": -1,
-      "type": "trigger",
-      "isPerChannel": true,
-      "isCommon": false,
-      "is_bus": false,
-      "description": "The note number to respond to, or ‘Any’."
+      "scope": "per-channel",
+      "description": "The note number to respond to, or 'Any'."
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "trigger",
-      "isPerChannel": true,
-      "isCommon": false,
-      "is_bus": false,
+      "scope": "per-channel",
       "description": "The standard Add/Replace mode selector as described above."
     },
     {
@@ -124,17 +109,19 @@
       "min": 0,
       "max": 6,
       "default": 0,
-      "type": "trigger",
-      "isPerChannel": true,
-      "isCommon": false,
-      "is_bus": false,
-      "description": "If set, the ES-5 expander header to use for output instead of the bus specified by the Output parameter. “1” means the ES-5 itself."
+      "scope": "per-channel",
+      "description": "If set, the ES-5 expander header to use for output instead of the bus specified by the Output parameter. '1' means the ES-5 itself."
     }
   ],
+  "input_ports": [],
   "output_ports": [
     {
       "name": "Output",
-      "description": "The output bus for the generated trigger/gate signal."
+      "description": "The output bus."
+    },
+    {
+      "name": "ES-5 Output",
+      "description": "If using an ES-5 expander output, sets which of the 8 outputs on the expander to use."
     }
   ]
 }

@@ -5,11 +5,19 @@
   "description": "This simple utility generates MIDI CCs. These can be sent to the various external MIDI destinations, and/or routed to other algorithms within the module. Some example uses include: CV to MIDI conversion: by mapping the CC parameter to a CV, you can generate a MIDI CC from a control voltage. Macro control: you can send the CCs from this algorithm to other algorithms, and map parameters in those algorithms to be controlled by the CC. Then, by changing the CC parameter in this algorithm, you can change many parameters in other algorithms at once. This is particularly useful in combination with the Performance Page.",
   "categories": [
     "MIDI",
-    "Utility"
+    "Utility",
+    "Generator"
   ],
   "use_cases": [
-    "CV to MIDI conversion: by mapping the CC parameter to a CV, you can generate a MIDI CC from a control voltage.",
-    "Macro control: you can send the CCs from this algorithm to other algorithms, and map parameters in those algorithms to be controlled by the CC."
+    "CV to MIDI conversion",
+    "Macro control"
+  ],
+  "specifications": [
+    {
+      "name": "CCs",
+      "min": 1,
+      "max": 8
+    }
   ],
   "parameters": [
     {
@@ -79,11 +87,7 @@
     {
       "name": "Name",
       "scope": "channel",
-      "type": "string",
-      "isPerChannel": true,
-      "isCommon": false,
-      "is_common": false,
-      "is_bus": false
+      "description": "A text name for the channel for identification."
     },
     {
       "name": "Mode",
@@ -98,7 +102,5 @@
         "14 bit - high first"
       ]
     }
-  ],
-  "input_ports": [],
-  "output_ports": []
+  ]
 }

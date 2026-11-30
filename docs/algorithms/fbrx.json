@@ -9,8 +9,16 @@
     "Utility"
   ],
   "use_cases": [
-    "Creating feedback loops within a preset",
+    "Creating feedback loops in presets",
+    "Feeding signals forward",
     "Teleporting busses past a section of the preset"
+  ],
+  "specifications": [
+    {
+      "name": "Channels",
+      "min": 1,
+      "max": 8
+    }
   ],
   "parameters": [
     {
@@ -35,9 +43,8 @@
       "max": 24.0,
       "default": -40.0,
       "scope": "channel",
-      "is_bus": false,
-      "description": "The gain applied to the received signal.",
-      "unit": "dB"
+      "type": "folder",
+      "is_bus": true
     },
     {
       "name": "Identifier",

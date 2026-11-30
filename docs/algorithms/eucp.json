@@ -2,11 +2,16 @@
   "guid": "eucp",
   "name": "Euclidean Patterns",
   "short_description": "Generates Euclidean rhythm patterns",
-  "description": "This algorithm generates rhythmic patterns of output pulses known as Euclidean patterns. For a detailed description of these patterns and how they are commonly found in music around the world see e.g. here or here. A pattern is described by the total number of steps and the number of pulses (i.e. the number steps on which a pulse is output). The patterns can also be rotated. At zero rotation, the first step in the pattern will always be a pulse, and the remaining pulses distributed according to the algorithm. The rotation setting moves the first pulse later by a number of steps.",
+  "description": "This algorithm generates rhythmic patterns of output pulses known as Euclidean patterns. A pattern is described by the total number of steps and the number of pulses (i.e. the number of steps on which a pulse is output). The patterns can also be rotated. At zero rotation, the first step in the pattern will always be a pulse, and the remaining pulses distributed according to the algorithm. The rotation setting moves the first pulse later by a number of steps.",
   "categories": [
     "Rhythm",
-    "Pattern Generator",
+    "Pattern",
     "Sequencer"
+  ],
+  "use_cases": [
+    "Generating Euclidean rhythm patterns",
+    "Creating polyrhythmic patterns",
+    "MIDI note sequencing"
   ],
   "gui_description": "The display shows a graphical representation of the patterns (channel 1 at the top).",
   "specifications": [
@@ -22,14 +27,15 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Sets whether the pattern generator follows MIDI clock.",
-      "type": "toggle"
+      "scope": "global",
+      "description": "Sets whether the pattern generator follows MIDI clock."
     },
     {
       "name": "Divisor",
       "min": 0,
       "max": 19,
       "default": 4,
+      "scope": "global",
       "description": "Sets the clock divisor when following MIDI clock."
     },
     {
@@ -37,6 +43,7 @@
       "min": 0,
       "max": 128,
       "default": 0,
+      "scope": "global",
       "description": "Sets a number of quarter notes after which the pattern will automatically reset to step 1 (only available when following MIDI clock)."
     },
     {
@@ -44,46 +51,47 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Enables MIDI output to the breakout.",
-      "type": "toggle"
+      "scope": "global",
+      "description": "Enables MIDI output to the breakout."
     },
     {
       "name": "Output to Select Bus",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Enables MIDI output to the Select Bus.",
-      "type": "toggle"
+      "scope": "global",
+      "description": "Enables MIDI output to the Select Bus."
     },
     {
       "name": "Output to USB",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Enables MIDI output to USB.",
-      "type": "toggle"
+      "scope": "global",
+      "description": "Enables MIDI output to USB."
     },
     {
       "name": "Output to internal",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Enables internal MIDI output – that is, MIDI is sent to the other algorithms.",
-      "type": "toggle"
+      "scope": "global",
+      "description": "Enables internal MIDI output – that is, MIDI is sent to the other algorithms."
     },
     {
       "name": "Enable",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Enables the channel.",
-      "type": "toggle"
+      "scope": "channel",
+      "description": "Enables the channel."
     },
     {
       "name": "Steps",
       "min": 1,
       "max": 32,
       "default": 16,
+      "scope": "channel",
       "description": "The number of steps in the pattern."
     },
     {
@@ -91,6 +99,7 @@
       "min": 0,
       "max": 32,
       "default": 4,
+      "scope": "channel",
       "description": "The number of pulses in the pattern."
     },
     {
@@ -98,6 +107,7 @@
       "min": 0,
       "max": 32,
       "default": 0,
+      "scope": "channel",
       "description": "The rotation of the pattern."
     },
     {
@@ -105,6 +115,7 @@
       "min": 0,
       "max": 128,
       "default": 0,
+      "scope": "channel",
       "description": "The overall repeat count i.e. the number of clocks until the pattern repeats. If this is zero, the number of steps is used as the repeat. If the repeat count is greater than the number of steps, the pattern is extended with silence."
     },
     {
@@ -112,38 +123,41 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Sets whether the output is a fixed length trigger, or a clock pulse related to the period of the input clocks.",
-      "type": "toggle"
+      "scope": "channel",
+      "description": "Sets whether the output is a fixed length trigger, or a clock pulse related to the period of the input clocks."
     },
     {
       "name": "Length",
       "min": 1,
       "max": 100,
       "default": 10,
-      "description": "Sets the trigger length, if the 'Output type' is 'Trigger'.",
-      "unit": "ms"
+      "scope": "channel",
+      "type": "trigger",
+      "is_bus": false
     },
     {
       "name": "Length",
       "min": 1,
       "max": 100,
       "default": 50,
-      "description": "Sets the output clock pulse width, if the 'Output type' is '% of clock'.",
-      "unit": "%"
+      "scope": "channel",
+      "type": "trigger",
+      "is_bus": false
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "The standard Add/Replace mode selector as described above.",
-      "type": "toggle"
+      "scope": "channel",
+      "description": "The standard Add/Replace mode selector as described above."
     },
     {
       "name": "ES-5 Expander",
       "min": 0,
       "max": 6,
       "default": 0,
+      "scope": "channel",
       "description": "If set, the ES-5 expander header to use for output instead of the bus specified by the Output parameter. '1' means the ES-5 itself."
     },
     {
@@ -151,6 +165,7 @@
       "min": 0,
       "max": 16,
       "default": 0,
+      "scope": "channel",
       "description": "The MIDI channel on which to send a note when a pulse fires."
     },
     {
@@ -158,6 +173,7 @@
       "min": 0,
       "max": 127,
       "default": 0,
+      "scope": "channel",
       "description": "The MIDI note number to send."
     }
   ],

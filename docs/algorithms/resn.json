@@ -2,16 +2,16 @@
   "guid": "resn",
   "name": "Resonator",
   "short_description": "It's Rings!",
-  "description": "This algorithm is an implementation of the open source Rings module by Émilie Gillet. It can be played via MIDI or I2C, or simply via CV/gate as the original. Any demos or tutorials you may find online should apply just as well to this implementation. The Disting NT has no way of knowing whether its sockets are connected or not, so this algorithm relies on the various 'input' parameters being enabled or not.",
+  "description": "This algorithm is an implementation of the open source Rings module by Émilie Gillet. It can be played via MIDI or I2C, or simply via CV/gate as the original. Any demos or tutorials you may find online should apply just as well to this implementation. The user manual for the original module is available. The documentation below assumes some familiarity with this. The original Rings module made extensive use of detecting which inputs had jacks plugged in and adjusting its behaviour accordingly. The disting NT has no way of knowing whether its sockets are connected or not, so this algorithm relies on the various 'input' parameters being enabled or not.",
   "categories": [
-    "Synthesis",
-    "Effects",
-    "Physical Modeling"
+    "resonator",
+    "synthesis",
+    "audio"
   ],
   "use_cases": [
-    "Physical modeling resonator synthesis",
-    "Audio input processing with resonator effects",
-    "MIDI/I2C controlled resonator"
+    "resonant audio processing",
+    "MIDI performance",
+    "CV/gate performance"
   ],
   "specifications": [],
   "parameters": [
@@ -41,22 +41,18 @@
       "min": -36,
       "max": 24,
       "default": 0,
-      "type": "string",
+      "type": "toggle",
       "is_common": true,
-      "is_bus": true,
-      "description": "Provides a coarse tuning control.",
-      "unit": "ST"
+      "is_bus": false
     },
     {
       "name": "Fine tune",
       "min": -100,
       "max": 100,
       "default": 0,
-      "type": "string",
+      "type": "toggle",
       "is_common": true,
-      "is_bus": true,
-      "description": "Provides a fine tuning control.",
-      "unit": "cents"
+      "is_bus": false
     },
     {
       "name": "Structure",
@@ -105,47 +101,35 @@
       "min": -40,
       "max": 12,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": true,
-      "description": "A gain applied to the input audio, before it hits the resonator.",
-      "unit": "dB"
+      "description": "A gain applied to the input audio, before it hits the resonator."
     },
     {
       "name": "Odd output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "The Add/Replace mode for the Odd output."
+      "description": "The standard Add/Replace mode selector as described above, for the Odd output."
     },
     {
       "name": "Even output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "The Add/Replace mode for the Even output."
+      "description": "The standard Add/Replace mode selector as described above, for the Even output."
     },
     {
       "name": "Output gain",
       "min": -40,
       "max": 12,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": true,
-      "description": "The output level (of both the Odd and Even outputs).",
-      "unit": "dB"
+      "description": "The output level (of both the Odd and Even outputs)."
     },
     {
       "name": "Dry gain",
       "min": -40,
       "max": 12,
       "default": -40,
-      "type": "string",
-      "is_common": true,
-      "is_bus": true,
-      "description": "The level of the input audio mixed into the output(s).",
-      "unit": "dB"
+      "description": "The level of the input audio mixed into the output(s)."
     },
     {
       "name": "MIDI mode",
@@ -190,38 +174,6 @@
   ],
   "input_ports": [
     {
-      "name": "Strum",
-      "description": "CV input for strum control"
-    },
-    {
-      "name": "V/Oct",
-      "description": "CV input for pitch control"
-    },
-    {
-      "name": "Audio",
-      "description": "Audio input to the resonator"
-    },
-    {
-      "name": "Brightness",
-      "description": "CV input for brightness control"
-    },
-    {
-      "name": "Frequency",
-      "description": "CV input for frequency control"
-    },
-    {
-      "name": "Damping",
-      "description": "CV input for damping control"
-    },
-    {
-      "name": "Structure",
-      "description": "CV input for structure control"
-    },
-    {
-      "name": "Position",
-      "description": "CV input for position control"
-    },
-    {
       "name": "Strum input",
       "description": "Chooses which input bus to use for 'strum'."
     },
@@ -255,14 +207,6 @@
     }
   ],
   "output_ports": [
-    {
-      "name": "Odd",
-      "description": "Odd output audio"
-    },
-    {
-      "name": "Even",
-      "description": "Even output audio"
-    },
     {
       "name": "Odd output",
       "description": "The bus to use for the Odd output."

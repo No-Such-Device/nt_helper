@@ -4,9 +4,8 @@
   "short_description": "Full-wave rectifier/absolute value",
   "description": "This simple algorithm computes the absolute value of the input voltage.",
   "categories": [
-    "Signal Processing",
-    "Math",
-    "Wave Shaping"
+    "signal processing",
+    "rectification"
   ],
   "parameters": [
     {

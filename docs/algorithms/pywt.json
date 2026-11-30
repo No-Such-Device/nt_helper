@@ -2,16 +2,15 @@
   "guid": "pywt",
   "name": "Poly Wavetable",
   "short_description": "A polyphonic wavetable synthesizer",
-  "description": "This algorithm is inspired by the original Poly Wavetable algorithm on the disting EX. It is a complete polyphonic synthesizer, using wavetable oscillators. Each voice has two envelopes, a filter and an LFO.",
+  "description": "This algorithm is inspired by the original Poly Wavetable algorithm on the disting EX. It is a complete polyphonic synthesizer, using wavetable oscillators. Each voice has two envelopes, a filter and an LFO. Please refer to the section \"Common polysynth features\" above, and to the section on wavetables on the MicroSD card, also above. There are a number of in-depth videos on the disting EX version of this algorithm, which mostly apply equally well to this version.",
   "categories": [
-    "Synthesizer",
+    "Synth",
     "Wavetable",
     "Polyphonic"
   ],
   "use_cases": [
     "Polyphonic wavetable synthesis",
-    "MPE performance",
-    "Chord and arpeggiator patterns"
+    "Wavetable-based sound design"
   ],
   "gui_description": "The display shows the notes being played by the various voices, each superimposed on a bar to indicate the note envelope. The waveform within the wavetable of the most recently played note is also shown.",
   "specifications": [
@@ -135,330 +134,182 @@
       "min": 0,
       "max": 90,
       "default": 0,
-      "description": "Sets the phase to which LFOs are retriggered. The value, in degrees (360° per LFO cycle), is multiplied by the voice number to give the initial LFO phase. When retrigger is off, this sets the phase relationship between the free-running LFOs.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "Sets the phase to which LFOs are retriggered. The value, in degrees (360° per LFO cycle), is multiplied by the voice number to give the initial LFO phase. When retrigger is off, this sets the phase relationship between the free-running LFOs."
     },
     {
       "name": "Veloc -> volume",
       "min": 0,
       "max": 100,
       "default": 100,
-      "description": "The amount by which the note velocity affects the note volume.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which the note velocity affects the note volume."
     },
     {
       "name": "Veloc -> wave",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "The amount by which the note velocity affects the wavetable position.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which the note velocity affects the wavetable position."
     },
     {
       "name": "Veloc -> filter",
       "min": -127,
       "max": 127,
       "default": 0,
-      "description": "The amount by which the note velocity affects the filter frequency.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "The amount by which the note velocity affects the filter frequency."
     },
     {
       "name": "Veloc -> peak",
       "min": 0,
       "max": 100,
       "default": 0,
-      "description": "The amount by which the note velocity affects the envelope attack peak.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which the note velocity affects the envelope attack peak."
     },
     {
       "name": "Veloc -> sustain",
       "min": 0,
       "max": 100,
       "default": 0,
-      "description": "The amount by which the note velocity affects the envelope sustain level.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which the note velocity affects the envelope sustain level."
     },
     {
       "name": "Pitch -> wave",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "The amount by which the note pitch affects the wavetable position.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which the note pitch affects the wavetable position."
     },
     {
       "name": "Pitch -> filter",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "The amount by which the note pitch affects the filter frequency.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which the note pitch affects the filter frequency."
     },
     {
       "name": "Env-1 -> wave",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "The amount by which envelope 1 affects the wavetable position.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which envelope 1 affects the wavetable position."
     },
     {
       "name": "Env-1 -> filter",
       "min": -127,
       "max": 127,
       "default": 0,
-      "description": "The amount by which envelope 1 affects the filter frequency.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "The amount by which envelope 1 affects the filter frequency."
     },
     {
       "name": "Env-2 -> wave",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "The amount by which envelope 2 affects the wavetable position.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which envelope 2 affects the wavetable position."
     },
     {
       "name": "Env-2 -> filter",
       "min": -127,
       "max": 127,
       "default": 0,
-      "description": "The amount by which envelope 2 affects the filter frequency.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "The amount by which envelope 2 affects the filter frequency."
     },
     {
       "name": "Env-2 -> pitch",
       "min": -12.0,
       "max": 12.0,
       "default": 0.0,
-      "description": "The amount by which envelope 2 affects the note pitch.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "ST"
+      "description": "The amount by which envelope 2 affects the note pitch."
     },
     {
       "name": "LFO -> wave",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "The amount by which the LFO affects the wavetable position.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which the LFO affects the wavetable position."
     },
     {
       "name": "LFO -> filter",
       "min": -127,
       "max": 127,
       "default": 0,
-      "description": "The amount by which the LFO affects the filter frequency.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "The amount by which the LFO affects the filter frequency."
     },
     {
       "name": "LFO -> pitch",
       "min": -12.0,
       "max": 12.0,
       "default": 0.0,
-      "description": "The amount by which the LFO affects the note pitch.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "ST"
+      "description": "The amount by which the LFO affects the note pitch."
     },
     {
       "name": "Press -> volume",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "The amount by which pressure (per note for MPE) affects the note volume.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which pressure (per note for MPE) affects the note volume."
     },
     {
       "name": "Press -> wave",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "The amount by which pressure (per note for MPE) affects the wavetable position.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which pressure (per note for MPE) affects the wavetable position."
     },
     {
       "name": "Press -> filter",
       "min": -127,
       "max": 127,
       "default": 0,
-      "description": "The amount by which pressure (per note for MPE) affects the filter frequency.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "The amount by which pressure (per note for MPE) affects the filter frequency."
     },
     {
       "name": "Press -> sustain",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "The amount by which pressure (per note for MPE) affects the envelope sustain level.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which pressure (per note for MPE) affects the envelope sustain level."
     },
     {
       "name": "MPE Y -> volume",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "The amount by which the MPE Y dimension affects the note volume.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which the MPE Y dimension affects the note volume."
     },
     {
       "name": "MPE Y -> wave",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "The amount by which the MPE Y dimension affects the wavetable position.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount by which the MPE Y dimension affects the wavetable position."
     },
     {
       "name": "MPE Y -> filter",
       "min": -127,
       "max": 127,
       "default": 0,
-      "description": "The amount by which the MPE Y dimension affects the filter frequency.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "The amount by which the MPE Y dimension affects the filter frequency."
     },
     {
       "name": "Unison",
       "min": 1,
       "max": 8,
       "default": 1,
-      "description": "The number of voices to play simultaneously for each note triggered.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "The number of voices to play simultaneously for each note triggered."
     },
     {
       "name": "Unison detune",
       "min": 0,
       "max": 100,
       "default": 10,
-      "description": "The detune amount when Unison is active.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "cents"
+      "description": "The detune amount when Unison is active."
     },
     {
       "name": "Output spread",
       "min": -100,
       "max": 100,
       "default": 0,
-      "description": "The amount of output spread.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "%"
+      "description": "The amount of output spread."
     },
     {
       "name": "Spread mode",
@@ -477,13 +328,21 @@
       "min": -40,
       "max": 24,
       "default": 0,
-      "description": "Applies an overall output gain.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ],
-      "unit": "dB"
+      "description": "Applies an overall output gain."
+    },
+    {
+      "name": "Transpose",
+      "min": -60,
+      "max": 60,
+      "default": 0,
+      "description": "Transposes the instrument in semitones."
+    },
+    {
+      "name": "Fine tune",
+      "min": -100,
+      "max": 100,
+      "default": 0,
+      "description": "Adjusts the instrument's tuning in cents."
     },
     {
       "name": "Output mode",
@@ -501,84 +360,49 @@
       "min": 0,
       "max": 16,
       "default": 1,
-      "description": "The MIDI channel to listen on.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "The MIDI channel to listen on."
     },
     {
       "name": "MPE channels",
       "min": 1,
       "max": 16,
       "default": 1,
-      "description": "Controls how the algorithm will respond to MPE. See above.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "Controls how the algorithm will respond to MPE."
     },
     {
       "name": "I2C channel",
       "min": 0,
       "max": 255,
       "default": 1,
-      "description": "Sets the I2C channel.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "Sets the I2C channel."
     },
     {
       "name": "Max voices",
       "min": 1,
       "max": 24,
       "default": 24,
-      "description": "Sets the maximum number of simultaneous voices.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "Sets the maximum number of simultaneous voices."
     },
     {
       "name": "Sustain mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "The standard polysynth sustain mode parameter. See above.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "The standard polysynth sustain mode parameter."
     },
     {
       "name": "Sustain",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Directly controls the sustain (like a MIDI sustain pedal).",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "Directly controls the sustain (like a MIDI sustain pedal)."
     },
     {
       "name": "Bend range",
       "min": 0,
       "max": 48,
       "default": 2,
-      "description": "The MIDI pitch bend range.",
-      "enum_values": [
-        "Poly",
-        "Mono",
-        "Off"
-      ]
+      "description": "The MIDI pitch bend range."
     },
     {
       "name": "Trigger mode",

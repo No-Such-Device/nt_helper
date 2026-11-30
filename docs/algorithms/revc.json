@@ -2,11 +2,10 @@
   "guid": "revc",
   "name": "Reverb (Clouds)",
   "short_description": "The reverb from Clouds",
-  "description": "This algorithm implements the reverb and diffuser parts of the Clouds [111] module by Émilie Gillet.\n\nThe diffuser is a simple network of all-pass filters which 'smears' the sound slightly. It is effective at turning a mono source into something that sounds stereo.",
+  "description": "This algorithm implements the reverb and diffuser parts of the Clouds [112] module by Émilie Gillet. The diffuser is a simple network of all-pass filters which 'smears' the sound slightly. It is effective at turning a mono source into something that sounds stereo.",
   "categories": [
     "Reverb",
-    "Effect",
-    "Diffusion"
+    "Effect"
   ],
   "parameters": [
     {
@@ -14,78 +13,72 @@
       "min": 0,
       "max": 100,
       "default": 0,
-      "is_common": false,
-      "is_bus": false,
-      "description": "The diffuser wet/dry mix.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Reverb mix",
       "min": 0,
       "max": 100,
       "default": 100,
-      "is_common": false,
-      "is_bus": false,
-      "description": "The reverb wet/dry mix.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Reverb time",
       "min": 0,
       "max": 100,
       "default": 0,
-      "is_common": false,
-      "is_bus": false,
-      "description": "The reverb time.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Reverb diffusion",
       "min": 0,
       "max": 100,
       "default": 70,
-      "is_common": false,
-      "is_bus": false,
-      "description": "The reverb diffusion. (In Clouds this is fixed at 70%.)",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Reverb low pass",
       "min": 0,
       "max": 100,
       "default": 50,
-      "is_common": false,
-      "is_bus": false,
-      "description": "The cut-off frequency of a low-pass filter within the reverb.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Reverb input gain",
       "min": -40,
       "max": 0,
       "default": -14,
-      "is_common": false,
-      "is_bus": false,
-      "description": "The input gain to the reveberator.",
-      "unit": "dB"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Sample rate",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_common": false,
-      "is_bus": false,
-      "description": "Allows you to run the algorithm at the disting NT’s own sample rate (‘Native’) or the sample rate of a real Clouds module (‘Authentic (32kHz)’)."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_common": false,
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     }
   ],
   "input_ports": [

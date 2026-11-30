@@ -4,199 +4,180 @@
   "short_description": "Simple VCO with adjustable outputs",
   "description": "This algorithm is based on the OG disting algorithms \"B-8 VCO with waveshaping\" and \"B-7 VCO with linear FM\".\n\nThere are four oscillator outputs:\n\n- Triangle/saw\n- Square/pulse\n- Sub-octave square\n- Sine\n\nA shared waveshape parameter/CV controls both the shape of the triangle/saw and sine waves and the pulse width of the square/pulse wave.\n\nLinear through-zero FM is available via the 'FM input' parameter.\n\nIf the 'Sync' input is used, a rising edge on the input sets the VCO phase to zero, which can produce 'oscillator sync' sounds.\n\nNote that it is perfectly valid to set the output bus for the four signals to the same bus, in which case they can be blended to taste with their gain parameters.",
   "categories": [
-    "Oscillator",
-    "VCO"
+    "oscillator",
+    "vco"
   ],
-  "use_cases": [
-    "Oscillator synthesis",
-    "Waveshaping",
-    "FM synthesis",
-    "Oscillator sync"
-  ],
-  "gui_description": "The display shows a single cycle of the triangle/saw and square/pulse waveshapes, and the VCO's pitch as a MIDI note name plus cents and as a frequency in Hz.",
   "parameters": [
     {
       "name": "Waveshape",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the wave shape/pulsewidth.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Octave",
       "min": -16,
       "max": 8,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Adjusts the VCO tuning in octaves."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Transpose",
       "min": -60,
       "max": 60,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Adjusts the VCO tuning in semitones.",
-      "unit": "ST"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Fine tune",
       "min": -100,
       "max": 100,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Adjusts the VCO tuning in cents.",
-      "unit": "cents"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Oversampling",
       "min": 0,
       "max": 2,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Enables oversampling, to reduce aliasing noise at higher frequencies. The options are “None”, “2x”, and “4x”."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "FM scale",
       "min": 1,
       "max": 1000,
       "default": 100,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the Hz/V sensitivity of the linear FM input.",
-      "unit": "Hz"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Triangle/saw amplitude",
-      "min": 0,
-      "max": 10,
-      "default": 10,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the amplitude of the triangle/saw output (before it’s affected by the gain).",
-      "unit": "V"
+      "min": 0.0,
+      "max": 10.0,
+      "default": 10.0,
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Square/pulse amplitude",
-      "min": 0,
-      "max": 10,
-      "default": 10,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the amplitude of the square/pulse output (before it’s affected by the gain).",
-      "unit": "V"
+      "min": 0.0,
+      "max": 10.0,
+      "default": 10.0,
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Sub amplitude",
-      "min": 0,
-      "max": 10,
-      "default": 10,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the amplitude of the sub-octave output (before it’s affected by the gain).",
-      "unit": "V"
+      "min": 0.0,
+      "max": 10.0,
+      "default": 10.0,
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Sine amplitude",
-      "min": 0,
-      "max": 10,
-      "default": 10,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the amplitude of the sine output (before it’s affected by the gain).",
-      "unit": "V"
+      "min": 0.0,
+      "max": 10.0,
+      "default": 10.0,
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Triangle/saw gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the level of the triangle/saw output.",
-      "unit": "dB"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Square/pulse gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the level of the square/pulse output.",
-      "unit": "dB"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Sub gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the level of the sub-octave output.",
-      "unit": "dB"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Sine gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the level of the sine output.",
-      "unit": "dB"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "MIDI channel",
       "min": 0,
       "max": 16,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "If enabled, MIDI notes on the specified channel will set the pitch of the VCO."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Triangle/saw mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The add/replace mode for the triangle/saw signal."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Square/pulse mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The add/replace mode for the square/pulse signal."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Sub output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The add/replace mode for the sub-octave signal."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Sine output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_common": true,
-      "is_bus": false,
-      "description": "The add/replace mode for the sine signal."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     }
   ],
   "input_ports": [

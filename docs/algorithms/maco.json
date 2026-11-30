@@ -2,244 +2,43 @@
   "guid": "maco",
   "name": "Macro Oscillator",
   "short_description": "It's Braids!",
-  "description": "This algorithm is an implementation of the open source Braids module by Émilie Gillet. This implementation should behave and sound identical to the original, with the caveat that the original module runs at 96kHz – for a totally accurate recreation, you would need to run the disting NT at 96kHz. Any demos or tutorials you may find online should apply just as well to this version. The original Braids has a separate mode in which the FM CV controls the choice of synthesis model. The disting NT doesn't require a special mode for this since you can use Mappings to control the model parameter however you like.",
+  "description": "This algorithm is an implementation of the open source Braids module by Émilie Gillet. This implementation should behave and sound identical to the original, with the caveat that the original module runs at 96kHz – for a totally accurate recreation, you would need to run the disting NT at 96kHz. Any demos or tutorials you may find online should apply just as well to this version. The user manual for the original module is available. The documentation below assumes some familiarity with this.",
   "categories": [
-    "Oscillator",
-    "Synthesis"
+    "Synthesis",
+    "Oscillator"
   ],
   "use_cases": [
-    "Polyphonic synthesis",
-    "FM synthesis",
-    "Wavetable synthesis",
-    "Granular synthesis",
-    "Chiptune synthesis"
+    "Sound design",
+    "Experimental synthesis",
+    "Braids recreation"
   ],
   "specifications": [],
-  "parameters": [
+  "input_ports": [
     {
-      "name": "Model",
-      "min": 0,
-      "max": 46,
-      "default": 0,
-      "description": "Chooses the synthesis model."
+      "name": "Trigger",
+      "description": "Trigger input signal"
+    },
+    {
+      "name": "Pitch",
+      "description": "Pitch input signal"
+    },
+    {
+      "name": "FM",
+      "description": "FM input signal"
     },
     {
       "name": "Timbre",
-      "min": 0,
-      "max": 1024,
-      "default": 0,
-      "description": "Sets the timbre control."
+      "description": "Timbre input signal"
     },
     {
       "name": "Colour",
-      "min": 0,
-      "max": 1024,
-      "default": 0,
-      "description": "Sets the colour control."
-    },
-    {
-      "name": "AD Attack",
-      "min": 0,
-      "max": 15,
-      "default": 0,
-      "description": "Sets the envelope attack time."
-    },
-    {
-      "name": "AD Decay",
-      "min": 0,
-      "max": 15,
-      "default": 5,
-      "description": "Sets the envelope decay time."
-    },
-    {
-      "name": "AD FM",
-      "min": 0,
-      "max": 15,
-      "default": 0,
-      "description": "Sets the amount by which the envelope affects the FM."
-    },
-    {
-      "name": "AD Timbre",
-      "min": 0,
-      "max": 15,
-      "default": 0,
-      "description": "Sets the amount by which the envelope affects the timbre."
-    },
-    {
-      "name": "AD Colour",
-      "min": 0,
-      "max": 15,
-      "default": 0,
-      "description": "Sets the amount by which the envelope affects the colour."
-    },
-    {
-      "name": "AD VCA",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "description": "Sets whether the envelope is applied to the volume of the output."
-    },
-    {
-      "name": "Coarse",
-      "min": -48,
-      "max": 48,
-      "default": 0,
-      "description": "Coarse tuning control.",
-      "unit": "ST"
-    },
-    {
-      "name": "Fine",
-      "min": -100,
-      "max": 100,
-      "default": 0,
-      "description": "Fine tuning control.",
-      "unit": "cents"
-    },
-    {
-      "name": "Scale",
-      "min": 0,
-      "max": 48,
-      "default": 0,
-      "description": "Sets the quantizer scale."
-    },
-    {
-      "name": "Root",
-      "min": 0,
-      "max": 11,
-      "default": 0,
-      "description": "Sets the quantizer root note."
-    },
-    {
-      "name": "Resolution",
-      "min": 0,
-      "max": 6,
-      "default": 6,
-      "description": "Sets the output bit depth."
-    },
-    {
-      "name": "Sample rate",
-      "min": 0,
-      "max": 6,
-      "default": 6,
-      "description": "Sets the sample rate decimation."
-    },
-    {
-      "name": "Trigger source",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "description": "Enables automatic triggering on pitch changes."
-    },
-    {
-      "name": "Trigger delay",
-      "min": 0,
-      "max": 6,
-      "default": 1,
-      "description": "Sets the trigger delay."
-    },
-    {
-      "name": "Flatten",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "description": "Applies a detuning in the lower and higher frequencies, to recreate some of the tuning imperfections of VCOs."
-    },
-    {
-      "name": "Drift",
-      "min": 0,
-      "max": 4,
-      "default": 0,
-      "description": "Recreates the drifting of a disastrously designed VCO."
-    },
-    {
-      "name": "Signature",
-      "min": 0,
-      "max": 4,
-      "default": 0,
-      "description": "Applies grungy glitches/waveform imperfections to the output signal. The exact behavior of this option is unique to each module built."
-    },
-    {
-      "name": "Gain",
-      "min": -40,
-      "max": 12,
-      "default": 0,
-      "description": "Sets an output gain.",
-      "unit": "dB"
-    },
-    {
-      "name": "Output mode",
-      "min": 0,
-      "max": 1,
-      "default": 0,
-      "description": "The standard Add/Replace mode selector."
-    },
-    {
-      "name": "MIDI mode",
-      "min": 0,
-      "max": 3,
-      "default": 0,
-      "description": "Controls the algorithm's response to MIDI.",
-      "enum_values": [
-        "Off",
-        "Pitch",
-        "Trigger",
-        "Pitch & trigger"
-      ]
-    },
-    {
-      "name": "I2C mode",
-      "min": 0,
-      "max": 3,
-      "default": 0,
-      "description": "Controls the algorithm's response to I2C.",
-      "enum_values": [
-        "Off",
-        "Pitch",
-        "Trigger",
-        "Pitch & trigger"
-      ]
-    },
-    {
-      "name": "MIDI channel",
-      "min": 0,
-      "max": 16,
-      "default": 1,
-      "description": "The MIDI channel to receive on."
-    },
-    {
-      "name": "I2C channel",
-      "min": 0,
-      "max": 255,
-      "default": 1,
-      "description": "The I2C channel to receive on."
-    }
-  ],
-  "input_ports": [
-    {
-      "name": "Trigger input",
-      "description": "Selects which bus is used as the trigger input."
-    },
-    {
-      "name": "Pitch input",
-      "description": "Selects which bus is used as the pitch input."
-    },
-    {
-      "name": "FM input",
-      "description": "Selects which bus is used as the FM input."
-    },
-    {
-      "name": "Timbre input",
-      "description": "Selects which bus is used as the timbre input."
-    },
-    {
-      "name": "Colour input",
-      "description": "Selects which bus is used as the colour input."
+      "description": "Colour input signal"
     }
   ],
   "output_ports": [
     {
       "name": "Output",
-      "description": "The bus for the output signal."
+      "description": "Output signal"
     }
   ]
 }

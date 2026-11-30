@@ -2,16 +2,11 @@
   "guid": "vcam",
   "name": "VCA/Multiplier",
   "short_description": "Four quadrant multiplier",
-  "description": "This algorithm is a voltage multiplier, which can be used as a VCA. The CV on the common channel is used to multiply the voltages on the other channels. The algorithm supports zero-cross detection, in the manner of our Persephone 136 analogue VCA module.",
+  "description": "This algorithm is a voltage multiplier, which can be used as a VCA. The CV on the common channel is used to multiply the voltages on the other channels. The algorithm supports zero-cross detection, in the manner of our Persephone 137 analogue VCA module.",
   "categories": [
     "VCA",
     "Multiplier",
-    "Amplifier"
-  ],
-  "use_cases": [
-    "Voltage controlled amplitude (VCA)",
-    "Four quadrant multiplier",
-    "Zero-cross detection VCA"
+    "Mixing"
   ],
   "parameters": [
     {
@@ -19,44 +14,57 @@
       "min": 0,
       "max": 1,
       "default": 1,
-      "scope": "common",
-      "description": "Whether to clamp the common input to 0V (typical VCA usage) or not (four quadrant multiplier usage)."
+      "description": "Whether to clamp the common input to 0V (typical VCA usage) or not (four quadrant multiplier usage).",
+      "type": "toggle",
+      "is_common": true
     },
     {
       "name": "Divider",
       "min": 1,
       "max": 12,
       "default": 8,
-      "scope": "common",
       "description": "Sets the scaling of the input CV that corresponds to 'unity gain'.",
-      "type": "enum",
-      "is_common": true,
-      "unit": "V"
+      "type": "folder",
+      "is_common": true
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 1,
-      "scope": "per-channel",
-      "description": "The standard Add/Replace mode selector as described above."
+      "description": "The standard Add/Replace mode selector as described above.",
+      "type": "toggle",
+      "is_per_channel": true
     },
     {
       "name": "Zero cross",
       "min": 0,
       "max": 1,
       "default": 0,
-      "scope": "per-channel",
-      "description": "Activates zero-cross detection. Changes in the VCA CV are only applied when the channel signal crosses 0V."
+      "description": "Activates zero-cross detection. Changes in the VCA CV are only applied when the channel signal crosses 0V.",
+      "type": "toggle",
+      "is_per_channel": true
     }
   ],
   "input_ports": [
+    {
+      "name": "Common Input",
+      "description": "The common input bus (CV control voltage)"
+    },
+    {
+      "name": "Channel Input",
+      "description": "The channel input bus (audio signal to be multiplied)"
+    },
     {
       "name": "Input",
       "description": "The common input bus."
     }
   ],
   "output_ports": [
+    {
+      "name": "Channel Output",
+      "description": "The output bus (multiplied audio signal)"
+    },
     {
       "name": "Output",
       "description": "The output bus. If set to 'None', the input bus is used as output, and the mode is always 'Replace'."

@@ -4,16 +4,9 @@
   "short_description": "A classic vocoder",
   "description": "This algorithm implements a vocoder. The spectral characteristics of the modulator input are applied to the carrier input. In classic usage, the modulator might be a human voice, and the carrier might be a synth sound, or simply noise.\n\nThis version emulates an analogue vocoder inasmuch as it uses a number of bandpass filters to do the analysis and synthesis. There is also the Spectral Vocoder (above) which uses an FFT method.",
   "categories": [
-    "Effects",
-    "Spectral",
-    "Modulation"
+    "modulation",
+    "effects"
   ],
-  "use_cases": [
-    "Vocal processing",
-    "Speech synthesis",
-    "Spectral modulation"
-  ],
-  "gui_description": "The display shows the current level of the modulator bands.",
   "parameters": [
     {
       "name": "Bands",
@@ -27,84 +20,90 @@
       "min": 50,
       "max": 1000,
       "default": 200,
-      "is_bus": false,
+      "defaultValue": "200",
       "description": "The centre frequency of the lowest band.",
-      "unit": "Hz"
+      "type": "folder"
     },
     {
       "name": "Max frequency",
       "min": 1000,
       "max": 10000,
       "default": 3200,
-      "is_bus": false,
+      "defaultValue": "3200",
       "description": "The centre frequency of the highest band.",
-      "unit": "Hz"
+      "type": "folder"
     },
     {
       "name": "Bandwidth",
       "min": 25,
       "max": 400,
       "default": 100,
-      "is_bus": false,
+      "defaultValue": "100",
       "description": "Applies a scaling to the width of the bandpass filters.",
-      "unit": "%"
+      "type": "folder"
     },
     {
       "name": "Attack",
       "min": 0,
       "max": 1000,
       "default": 303,
-      "is_bus": false,
-      "description": "Sets the attack time of the band envelope trackers. Exponential scaling from 0.5ms to 1000ms."
+      "defaultValue": "303",
+      "description": "Sets the attack time of the band envelope trackers. Exponential scaling from 0.5ms to 1000ms.",
+      "type": "folder"
     },
     {
       "name": "Decay",
       "min": 0,
       "max": 1000,
       "default": 394,
-      "is_bus": false,
-      "description": "Sets the decay time of the band envelope trackers. Exponential scaling from 0.5ms to 1000ms."
+      "defaultValue": "394",
+      "description": "Sets the decay time of the band envelope trackers. Exponential scaling from 0.5ms to 1000ms.",
+      "type": "folder"
     },
     {
       "name": "High pass",
       "min": 10,
       "max": 1000,
       "default": 50,
-      "is_bus": false,
+      "defaultValue": "50",
       "description": "Sets the frequency of a high-pass filter applied to both the modulator and carrier.",
-      "unit": "Hz"
+      "type": "folder"
     },
     {
       "name": "Gain",
       "min": -40,
       "max": 24,
       "default": 0,
-      "is_bus": false
+      "defaultValue": "0",
+      "description": "Applies an overall gain.",
+      "type": "folder"
     },
     {
       "name": "Noise",
       "min": -40,
       "max": 24,
       "default": -40,
-      "is_bus": false,
+      "defaultValue": "-40",
       "description": "Sets the level of noise added to the carrier input, which can improve speech intelligibility. The noise is high-pass filtered at the frequency of the highest vocoder band.",
-      "unit": "dB"
+      "type": "folder"
     },
     {
       "name": "Carrier width",
       "min": 1,
       "max": 8,
       "default": 1,
-      "is_bus": false,
-      "description": "The number of carrier busses to process. For example, for a stereo signal, set this to 2."
+      "defaultValue": "1",
+      "description": "The number of carrier busses to process. For example, for a stereo signal, set this to 2.",
+      "type": "folder"
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
+      "defaultValue": "0",
+      "description": "The standard Add/Replace mode selector as described above.",
+      "type": "folder"
     }
   ],
   "input_ports": [

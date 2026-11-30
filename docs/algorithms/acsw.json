@@ -5,90 +5,80 @@
   "description": "This algorithm recreates a very specific aspect of the Roland TB-303's circuitry. There is a lengthy write-up on it on the Devil Fish page here, but essentially it creates an AD (attack/decay) envelope which will reach a higher maximum level if repeatedly triggered.",
   "categories": [
     "Envelope",
-    "Shaper"
+    "Shaper",
+    "Effect"
   ],
-  "gui_description": "The display shows the input (dark) and output (light) signals.",
   "parameters": [
     {
       "name": "Input mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "enum",
-      "is_bus": false,
-      "description": "Sets how the input is treated: “Direct” feeds the input signal directly into the AD shaper. “Trigger” uses the input to trigger an internal pulse, which is fed into the shaper."
+      "description": "Sets how the input is treated: \"Direct\" feeds the input signal directly into the AD shaper. \"Trigger\" uses the input to trigger an internal pulse, which is fed into the shaper."
     },
     {
       "name": "Trigger length",
       "min": 1,
       "max": 200,
       "default": 100,
-      "is_bus": false,
-      "description": "If the input mode is “Trigger”, the length of the pulse.",
-      "unit": "ms"
+      "type": "enum",
+      "is_bus": true
     },
     {
       "name": "Trigger voltage",
       "min": 0.1,
       "max": 10.0,
       "default": 10.0,
-      "is_bus": false,
-      "description": "If the input mode is “Trigger”, the voltage of the pulse.",
-      "unit": "V"
+      "type": "enum",
+      "is_bus": true
     },
     {
       "name": "Shape",
       "min": 0,
       "max": 100,
       "default": 100,
-      "is_bus": false,
-      "description": "This is the position of the pot (potentiometer), if you studied the Devil Fish write-up. At 0% the output is quite close to the input; at 100% it is heavily affected by the AD shaper.",
-      "unit": "%"
+      "type": "enum",
+      "is_bus": true
     },
     {
       "name": "Gain",
       "min": 0,
       "max": 24,
       "default": 0,
-      "is_bus": false,
-      "description": "Applies a gain to the output shape.",
-      "unit": "dB"
+      "type": "enum",
+      "is_bus": true
     },
     {
       "name": "Charge",
       "min": 1,
       "max": 470,
       "default": 47,
-      "is_bus": false,
-      "description": "The value of the charge resistor.",
-      "unit": "kΩ"
+      "type": "enum",
+      "is_bus": true
     },
     {
       "name": "Discharge",
       "min": 1,
       "max": 470,
       "default": 100,
-      "is_bus": false,
-      "description": "The value of the discharge resistor.",
-      "unit": "kΩ"
+      "type": "enum",
+      "is_bus": true
     },
     {
       "name": "Pot",
       "min": 1,
       "max": 470,
       "default": 100,
-      "is_bus": false,
-      "description": "The value of the potentiometer.",
-      "unit": "kΩ"
+      "type": "enum",
+      "is_bus": true
     },
     {
       "name": "Capacitance",
       "min": 0.1,
       "max": 10.0,
       "default": 1.0,
-      "is_bus": false,
-      "description": "The value of the capacitor.",
-      "unit": "µF"
+      "type": "enum",
+      "is_bus": true
     },
     {
       "name": "Output mode",
@@ -96,20 +86,19 @@
       "max": 1,
       "default": 0,
       "type": "enum",
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
+      "is_bus": true
     }
   ],
   "input_ports": [
     {
       "name": "Input",
-      "description": "The bus to use as input."
+      "description": ""
     }
   ],
   "output_ports": [
     {
       "name": "Output",
-      "description": "The bus to use as output."
+      "description": ""
     }
   ]
 }

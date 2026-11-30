@@ -1,16 +1,11 @@
 {
   "guid": "phas",
-  "name": "Phaser",
+  "name": "Phaser (Analogue)",
   "short_description": "Classic phaser effect",
-  "description": "This algorithm is based on the Phaser algorithm on the disting mk4. It's a classic phaser effect, using a number of all-pass filters to introduce notches into the audio's frequency spectrum. You may like to apply an LFO to the sweep CV input.",
+  "description": "This algorithm is based on the Phaser algorithm on the disting mk4. You may like to view the video on that algorithm, which is here. It's a classic phaser effect, using a number of all-pass filters to introduce notches into the audio's frequency spectrum. You may like to apply an LFO to the sweep CV input.",
   "categories": [
-    "Effect",
-    "Modulation",
-    "Filter"
-  ],
-  "use_cases": [
-    "Classic phaser effect on audio signals",
-    "Sweeping all-pass filters over the audio spectrum"
+    "effect",
+    "phaser"
   ],
   "parameters": [
     {
@@ -32,9 +27,8 @@
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "defaultValue": 0.0,
       "description": "Sets the amount of feedback around the effect. Negative values invert the signal.",
-      "unit": "%"
+      "enum_values": []
     },
     {
       "name": "Warp",
@@ -48,24 +42,28 @@
       "min": -100,
       "max": 100,
       "default": 20,
-      "description": "Sets the scaling of the sweep CV input.",
-      "unit": "%"
+      "description": "Sets the scaling of the sweep CV input."
     },
     {
       "name": "Mix",
       "min": 0,
       "max": 100,
       "default": 50,
-      "description": "The output wet/dry mix.",
-      "unit": "%"
+      "description": "The output wet/dry mix."
     },
     {
       "name": "Level",
       "min": -40,
       "max": 0,
       "default": 0,
-      "description": "The output gain applied to the effected signal.",
-      "unit": "dB"
+      "description": "The output gain applied to the effected signal."
+    },
+    {
+      "name": "Invert",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If set, the wet signal is inverted before being combined with the dry signal, which shifts the position of the notches and gives a different sound."
     },
     {
       "name": "Width",
@@ -76,39 +74,23 @@
     },
     {
       "name": "Output mode",
-      "enum_values": [
-        "Add",
-        "Replace"
-      ],
-      "type": "enum",
-      "isPerChannel": true,
-      "isCommon": false,
-      "is_bus": false
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "The standard Add/Replace mode selector as described above."
     }
   ],
   "input_ports": [
     {
-      "name": "Sweep CV",
-      "description": "CV input that sweeps the all-pass filters over the audio spectrum."
-    },
-    {
-      "name": "Audio Input",
-      "description": "Audio input bus(es) to process."
+      "name": "Input",
+      "description": "The first audio input bus."
     },
     {
       "name": "Sweep input",
       "description": "The bus to use for the sweep CV."
-    },
-    {
-      "name": "Input",
-      "description": "The first audio input bus."
     }
   ],
   "output_ports": [
-    {
-      "name": "Audio Output",
-      "description": "Processed audio output bus(es)."
-    },
     {
       "name": "Output",
       "description": "The first output bus."

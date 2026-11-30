@@ -2,22 +2,20 @@
   "guid": "saho",
   "name": "Sample and Hold",
   "short_description": "Simple sample (or track) and hold",
-  "description": "This algorithm is a simple sample/track and hold utility. A common gate/trigger input controls the sampling/tracking of a number of signal channels.\n\nThere are two modes of operation:\n\n- 'Sample and hold' - the output is a sample of the input, taken when the gate/trigger input goes high.\n\n- 'Track and hold' - the output follows the input while the gate is high, and freezes when the gate goes low.",
+  "description": "This algorithm is a simple sample/track and hold utility. A common gate/trigger input controls the sampling/tracking of a number of signal channels. There are two modes of operation: 'Sample and hold' - the output is a sample of the input, taken when the gate/trigger input goes high. 'Track and hold' - the output follows the input while the gate is high, and freezes when the gate goes low.",
   "categories": [
-    "Utility",
     "Signal Processing",
-    "CV"
+    "Modulation"
   ],
   "parameters": [
     {
       "name": "Gate offset",
       "min": 0.0,
       "max": 10.0,
-      "default": 2.0,
-      "is_common": true,
-      "is_bus": false,
+      "default": 0.2,
+      "defaultValue": 0.2,
       "description": "Offsets (delays) the gate input relative to the signal inputs. This is useful to allow signal CVs to settle before they are sampled on the rising gate, and also to cope with modules which output both a pitch and gate but change their gate first.",
-      "unit": "ms"
+      "type": "bus"
     },
     {
       "name": "Output mode",
@@ -26,8 +24,7 @@
       "default": 1,
       "description": "The standard Add/Replace mode selector as described above.",
       "type": "enum",
-      "is_common": false,
-      "is_bus": false
+      "channelCountRef": "Channels"
     },
     {
       "name": "Mode",
@@ -36,8 +33,7 @@
       "default": 0,
       "description": "Chooses between 'Sample and hold' and 'Track and hold'.",
       "type": "enum",
-      "is_common": false,
-      "is_bus": false
+      "channelCountRef": "Channels"
     }
   ],
   "input_ports": [

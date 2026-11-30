@@ -2,17 +2,10 @@
   "guid": "clkd",
   "name": "Clock Divider",
   "short_description": "Divides clocks",
-  "description": "This algorithm is a simple clock divider, outputting slower clocks from a faster one. The channels can use completely independent clocks, or share clocks.\n\nThere is a shared reset input and a per-channel reset input. If either is active, the channel is reset.",
+  "description": "This algorithm is a simple clock divider, outputting slower clocks from a faster one. The channels can use completely independent clocks, or share clocks. There is a shared reset input and a per-channel reset input. If either is active, the channel is reset.",
   "categories": [
     "Clock",
-    "Utility"
-  ],
-  "specifications": [
-    {
-      "name": "Channels",
-      "value": "1-8",
-      "description": "The number of clock channels to process."
-    }
+    "Timing"
   ],
   "parameters": [
     {
@@ -20,7 +13,7 @@
       "min": 0,
       "max": 2,
       "default": 0,
-      "scope": "channel",
+      "scope": "per-channel",
       "description": "The divisor type. The options are \"Free\", \"Metrical (2)\", and \"Metrical (2,3)\".",
       "enum_values": [
         "Free",
@@ -33,7 +26,7 @@
       "min": 1,
       "max": 32,
       "default": 2,
-      "scope": "channel",
+      "scope": "per-channel",
       "description": "The divisor, if the type is \"Free\". The divisor value is simply the parameter value."
     },
     {
@@ -41,23 +34,44 @@
       "min": 0,
       "max": 5,
       "default": 1,
-      "scope": "channel",
-      "description": "The divisor, if the type is \"Metrical (2)\". Chooses between 1, 2, 4, 8, 16, & 32."
+      "scope": "per-channel",
+      "description": "The divisor, if the type is \"Metrical (2)\". Chooses between 1, 2, 4, 8, 16, & 32.",
+      "enum_values": [],
+      "enumValues": [
+        "1",
+        "2",
+        "4",
+        "8",
+        "16",
+        "32"
+      ]
     },
     {
       "name": "Divisor",
       "min": 0,
       "max": 9,
       "default": 1,
-      "scope": "channel",
-      "description": "The divisor, if the type is \"Metrical (2,3)\". Chooses between 1, 2, 3, 4, 6, 8, 12, 16, 24, & 32."
+      "scope": "per-channel",
+      "description": "The divisor, if the type is \"Metrical (2,3)\". Chooses between 1, 2, 3, 4, 6, 8, 12, 16, 24, & 32.",
+      "enumValues": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "6",
+        "8",
+        "12",
+        "16",
+        "24",
+        "32"
+      ]
     },
     {
       "name": "Enable",
       "min": 0,
       "max": 1,
       "default": 0,
-      "scope": "channel",
+      "scope": "per-channel",
       "description": "Enables the channel. A disabled channel outputs nothing."
     },
     {
@@ -65,35 +79,30 @@
       "min": 0,
       "max": 1,
       "default": 1,
-      "scope": "channel",
-      "description": "The standard Add/Replace mode selector as described above."
+      "scope": "per-channel",
+      "description": "The standard Add/Replace mode selector as described above.",
+      "enumValues": [
+        "Add",
+        "Replace"
+      ]
     },
     {
       "name": "ES-5 Expander",
       "min": 0,
       "max": 6,
       "default": 0,
-      "scope": "channel",
-      "description": "If set, the ES-5 expander header to use for output instead of the bus specified by the Output parameter. \"1\" means the ES-5 itself.",
-      "enum_values": [
-        "None",
-        "ES-5",
-        "Expander 1",
-        "Expander 2",
-        "Expander 3",
-        "Expander 4",
-        "Expander 5"
-      ]
+      "scope": "per-channel",
+      "description": "If set, the ES-5 expander header to use for output instead of the bus specified by the Output parameter. \"1\" means the ES-5 itself."
     }
   ],
   "input_ports": [
     {
-      "name": "Reset input",
-      "description": "The shared reset input bus."
-    },
-    {
       "name": "Input",
       "description": "The clock input bus to divide."
+    },
+    {
+      "name": "Reset input",
+      "description": "The shared reset input bus."
     }
   ],
   "output_ports": [

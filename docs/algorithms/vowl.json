@@ -4,44 +4,24 @@
   "short_description": "Simulates vowel sounds",
   "description": "This algorithm is based on the Dual Vowel Filter algorithm on the disting mk4. A set of three bandpass filters (BPFs) is used to mimic the response of the human vocal tract, resulting in vowel-like sounds when provided suitable source material. The available vowels are: /ow/ (bought), /oo/ (boot), /a/ (hot), /uh/ (but), /er/ (bird), /ae/ (bat), /e/ (bet), /i/ (bit), /iy/ (beet).",
   "categories": [
-    "Filter",
-    "Formant"
+    "filter",
+    "vocal",
+    "effect"
   ],
-  "use_cases": [
-    "Simulating vowel sounds from arbitrary audio sources",
-    "Formant filtering to create vocal-like timbres",
-    "Creative sound design using bandpass filter combinations"
-  ],
-  "gui_description": "Displays vowel selection and BPF gain controls. Mode can be set to Switched (discrete vowel selection) or Blended (continuous vowel interpolation).",
   "parameters": [
     {
       "name": "Mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "One of 'Switched' or 'Blended'.",
-      "enum_values": [
-        "Switched",
-        "Blended"
-      ]
+      "description": "One of 'Switched' or 'Blended'."
     },
     {
       "name": "Vowel",
       "min": 0,
       "max": 8,
       "default": 0,
-      "description": "The chosen vowel, if the mode is Switched.",
-      "enum_values": [
-        "/ow/ (bought)",
-        "/oo/ (boot)",
-        "/a/ (hot)",
-        "/uh/ (but)",
-        "/er/ (bird)",
-        "/ae/ (bat)",
-        "/e/ (bet)",
-        "/i/ (bit)",
-        "/iy/ (beet)"
-      ]
+      "description": "The chosen vowel, if the mode is Switched."
     },
     {
       "name": "Vowel",
@@ -75,28 +55,24 @@
       "name": "Output mode",
       "min": 0,
       "max": 1,
-      "default": 0,
-      "description": "The standard Add/Replace mode selector as described above.",
-      "enum_values": [
-        "Add",
-        "Replace"
-      ]
+      "default": 1,
+      "description": "The standard Add/Replace mode selector as described above."
     }
   ],
   "input_ports": [
     {
       "name": "Audio input",
-      "description": "The audio signal to process through the vowel filter."
+      "description": "The first input bus to process."
     },
     {
       "name": "Vowel input",
-      "description": "CV input to control the vowel selection. Scaled such that 0-5V covers the full range of vowels."
+      "description": "The bus to use to control the vowel. Scaled such that 0-5V covers the full range of vowels."
     }
   ],
   "output_ports": [
     {
       "name": "Output",
-      "description": "The filtered audio output."
+      "description": "The first output bus."
     }
   ]
 }

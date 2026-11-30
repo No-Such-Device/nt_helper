@@ -5,22 +5,8 @@
   "description": "This algorithm offers a number of flexible low frequency oscillators. The global 'Quality' parameter offers two options: 'Stepped' quality is extremely low CPU usage, and is appropriate for automating parameters of other algorithms (via mapping). 'Linear' quality should be selected if you plan to use the LFOs to output CVs to other modules. The LFOs can run freely, or be synced to external clocks or to MIDI clock. Various trigger modes allow free-running, triggered, or gated operation. When there is more than one LFO channel, channels 2-4 can be locked to the phase of LFO 1. This allows you to, for example, create a quadrature LFO. Use the 'Phase' parameter of LFOs 2-4 to set the phase relationship in degrees to LFO 1. Note that in this case, the 'Speed' and 'Multiplier' parameters of the phase-locked LFO have no effect.",
   "categories": [
     "modulation",
-    "oscillator",
-    "cv"
-  ],
-  "use_cases": [
-    "Automating parameters of other algorithms via mapping",
-    "Outputting CVs to other modules",
-    "Creating quadrature LFOs",
-    "Free-running, triggered, or gated modulation"
-  ],
-  "gui_description": "The display shows the shape of the current channel's output, or if the 'Globals' page is active, the shape of all the channels.",
-  "specifications": [
-    {
-      "name": "Channels",
-      "value": "1-4",
-      "description": "The number of LFO outputs."
-    }
+    "lfo",
+    "signal generation"
   ],
   "parameters": [
     {
@@ -28,199 +14,165 @@
       "min": 0,
       "max": 1,
       "default": 1,
-      "scope": "global",
-      "description": "Sets the LFO output quality. The options are \"Stepped\" and \"Linear\".",
-      "enum_values": [
-        "Stepped",
-        "Linear"
-      ]
+      "type": "enum",
+      "busIdRef": "Col5",
+      "is_bus": false
     },
     {
       "name": "Enable",
       "min": 0,
       "max": 1,
       "default": 0,
-      "scope": "channel",
-      "description": "Enables the channel."
+      "type": "toggle",
+      "is_bus": false
     },
     {
       "name": "Trigger mode",
       "min": 0,
       "max": 3,
       "default": 0,
-      "scope": "channel",
-      "description": "The trigger mode for the channel.",
-      "enum_values": [
-        "Free running",
-        "Retriggerable",
-        "Not retriggerable",
-        "Gated"
-      ]
+      "type": "enum",
+      "is_bus": false
     },
     {
       "name": "Speed",
       "min": 0,
       "max": 16383,
       "default": 8605,
-      "scope": "channel",
-      "description": "Sets the LFO speed, from 0.05Hz to 15Hz with an exponential scaling."
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Multiplier",
       "min": 0,
       "max": 3,
       "default": 1,
-      "scope": "channel",
-      "description": "Sets a multiplier for the LFO speed. The options are \"x0.1\", \"x1\", \"x10\", & \"x100\".",
-      "enum_values": [
-        "x0.1",
-        "x1",
-        "x10",
-        "x100"
-      ]
+      "type": "enum",
+      "is_bus": false
     },
     {
       "name": "Sine",
       "min": -10.0,
       "max": 10.0,
       "default": 0.0,
-      "scope": "channel",
-      "description": "Sets the amplitude of a sine wave to add into the LFO output.",
-      "unit": "V"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Triangle",
       "min": -10.0,
       "max": 10.0,
       "default": 0.0,
-      "scope": "channel",
-      "description": "Sets the amplitude of a triangle wave to add into the LFO output.",
-      "unit": "V"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Saw",
       "min": -10.0,
       "max": 10.0,
       "default": 0.0,
-      "scope": "channel",
-      "description": "Sets the amplitude of a saw wave to add into the LFO output.",
-      "unit": "V"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Square",
       "min": -10.0,
       "max": 10.0,
       "default": 0.0,
-      "scope": "channel",
-      "description": "Sets the amplitude of a square/pulse wave to add into the LFO output.",
-      "unit": "V"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Pulse width",
       "min": 0.0,
       "max": 100.0,
       "default": 50.0,
-      "scope": "channel",
-      "description": "Sets the pulse width of the square/pulse wave.",
-      "unit": "%"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Offset",
       "min": -10.0,
       "max": 10.0,
       "default": 0.0,
-      "scope": "channel",
-      "description": "Adds a constant voltage to the LFO output.",
-      "unit": "V"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Asymmetry",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "scope": "channel",
-      "description": "Sets the asymmetry. This is somewhat like applying a pulse width variation to a square wave, but applies equally to all the waveforms.",
-      "unit": "%"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Random",
       "min": -10.0,
       "max": 10.0,
       "default": 0.0,
-      "scope": "channel",
-      "description": "Adds a stepwise random voltage to the LFO output.",
-      "unit": "V"
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Phase",
       "min": 0,
       "max": 360,
       "default": 0,
-      "scope": "channel",
-      "description": "Phase-locks LFOs. See above."
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "scope": "channel",
-      "description": "The standard Add/Replace mode selector.",
-      "enum_values": [
-        "Add",
-        "Replace"
-      ]
+      "type": "enum",
+      "is_bus": false
     },
     {
       "name": "Sync",
       "min": 0,
       "max": 4,
       "default": 0,
-      "scope": "channel",
-      "description": "Selects how the LFO will sync to external clocks or MIDI.",
-      "enum_values": [
-        "Clock",
-        "Clock is also reset",
-        "MIDI tempo",
-        "MIDI transport",
-        "Clock and reset"
-      ]
+      "type": "enum",
+      "is_bus": false
     },
     {
       "name": "Clock multiplier",
       "min": 0,
       "max": 23,
       "default": 15,
-      "scope": "channel",
-      "description": "Sets the clock multiplier, if syncing to external clocks."
+      "type": "folder",
+      "is_bus": false
     },
     {
       "name": "MIDI divisor",
       "min": 0,
       "max": 19,
       "default": 9,
-      "scope": "channel",
-      "description": "Sets the MIDI clock divisor, if syncing to MIDI clock."
+      "type": "folder",
+      "is_bus": false
     }
   ],
   "input_ports": [
     {
       "name": "Clock input",
-      "description": "The bus to use as the clock input."
+      "description": ""
     },
     {
       "name": "Reset input",
-      "description": "The bus to use as the reset input."
+      "description": ""
     },
     {
       "name": "Trigger input",
-      "description": "The trigger input bus."
+      "description": ""
     }
   ],
   "output_ports": [
     {
       "name": "Output",
-      "description": "The LFO output bus."
+      "description": ""
     }
   ]
 }

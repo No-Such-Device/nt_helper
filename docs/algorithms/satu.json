@@ -4,9 +4,8 @@
   "short_description": "Soft-clipping saturation",
   "description": "This algorithm implements a simple soft-saturation effect. It can be used simply for creative toneshaping, but it is particularly useful for avoiding harsh digital clipping when signals get loud. (It is the same processing that is built into many of the disting EX algorithms as a final \"output bus\" limiter.)",
   "categories": [
-    "Distortion",
-    "Saturation",
-    "Dynamics"
+    "distortion",
+    "dynamics"
   ],
   "parameters": [
     {
@@ -14,34 +13,36 @@
       "min": -40,
       "max": 24,
       "default": 0,
-      "is_bus": false,
-      "description": "A gain to apply before the saturation.",
-      "unit": "dB"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Post gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "is_bus": false,
-      "description": "A gain to apply after the saturation.",
-      "unit": "dB"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Enable",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_bus": false,
-      "description": "Enables saturation on this channel."
+      "type": "folder",
+      "is_per_channel": true,
+      "is_bus": false
     },
     {
       "name": "Width",
       "min": 1,
       "max": 12,
       "default": 1,
-      "is_bus": false,
-      "description": "The number of busses to process, starting from the Input. For example, for a stereo signal, set this to 2."
+      "type": "folder",
+      "is_per_channel": true,
+      "is_bus": false
     }
   ],
   "input_ports": [
@@ -52,7 +53,7 @@
   ],
   "output_ports": [
     {
-      "name": "Input",
+      "name": "Output",
       "description": "The input (and output) bus."
     }
   ]

@@ -5,8 +5,13 @@
   "description": "This algorithm is a simple delay effect. The delay time can be set manually, via a clock pulse, or via MIDI clock. It can also be modulated via its 'V/oct input', which halves the delay time for every 1V rise in CV (conversely, doubles it for every 1V fall in CV). The 'Fractional' parameter allows for delay times that are not integer multiples of the sample rate. This slightly increases CPU load but will sound significantly better if the delay time is being modulated, for example for chorus or flange type sounds. Conversely, turning it off makes for an extremely clean digital delay, with no colouration in the repeats.",
   "categories": [
     "Delay",
-    "Effect",
-    "Time-based"
+    "Effect"
+  ],
+  "use_cases": [
+    "Digital delay",
+    "Chorus",
+    "Flange",
+    "Echo effects"
   ],
   "parameters": [
     {
@@ -14,66 +19,71 @@
       "min": 0,
       "max": 100,
       "default": 100,
-      "is_bus": false,
-      "description": "The wet/dry mix.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Level",
       "min": -40,
       "max": 0,
       "default": 0,
-      "is_bus": false,
-      "description": "The gain applied to the delay/wet signal.",
-      "unit": "dB"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Time",
       "min": 1,
       "max": 32767,
       "default": 250,
-      "is_bus": false,
-      "description": "The delay time.",
-      "unit": "ms"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Feedback",
       "min": 0,
       "max": 100,
       "default": 50,
-      "is_bus": false,
-      "description": "The delay feedback.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Delay multiplier",
       "min": 0,
       "max": 23,
       "default": 15,
-      "is_bus": false,
-      "description": "Sets a multiplier to apply to the delay time. Affects both the ‘Time’ parameter and the delay time set by the clock."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Time change",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_bus": false,
-      "description": "Sets how changes of delay time will be handled. The options are ‘Slew’ (the delay time is smoothly interpolated, sounding a bit like a tape being played slower or faster) and ‘Crossfade’ (the effect rapidly crossfades from one time setting to the other)."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Fractional",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_bus": false,
-      "description": "Enables fractional delay times. See above."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Block DC",
       "min": 0,
       "max": 1,
       "default": 1,
+      "type": "folder",
+      "is_per_channel": false,
       "is_bus": false
     },
     {
@@ -81,32 +91,36 @@
       "min": 0,
       "max": 2,
       "default": 1,
-      "is_bus": false,
-      "description": "Chooses the clock source: ‘None’, ‘Clock input’, or ‘MIDI clock’."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "MIDI divisor",
       "min": 0,
       "max": 19,
       "default": 9,
-      "is_bus": false,
-      "description": "The MIDI divisor, if the clock source is ‘MIDI clock’."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "MIDI numerator",
       "min": 1,
       "max": 16,
       "default": 1,
-      "is_bus": false,
-      "description": "The MIDI numerator, if the clock source is ‘MIDI clock’."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     }
   ],
   "input_ports": [

@@ -4,15 +4,8 @@
   "short_description": "Second order LP/BP/HP filter",
   "description": "This algorithm is a voltage controlled filter using the common 'State Variable' topology, which yields simultaneous low-, band-, and highpass filter responses.\n\nAll three filter outputs are available individually, plus an output which can be blended from lowpass, through bandpass, to highpass.\n\nThe input and the various outputs use a contiguous range of busses, starting with the one set via the parameters, and with the channel count set by the 'Width' parameter. For example, to filter stereo signals, set the Width to 2.",
   "categories": [
-    "Filter"
+    "filter"
   ],
-  "use_cases": [
-    "Voltage controlled filtering",
-    "Simultaneous LP/BP/HP filtering",
-    "Blended filter output"
-  ],
-  "gui_description": "The display simply shows the filter centre frequency, in Hz and as a MIDI note number.",
-  "specifications": [],
   "parameters": [
     {
       "name": "Blend",
@@ -26,10 +19,9 @@
       "min": -36.0,
       "max": 84.0,
       "default": 0.0,
-      "description": "A manual frequency sweep control; offsets the frequency CV.",
       "type": "scaled",
       "is_common": true,
-      "unit": "ST"
+      "is_bus": false
     },
     {
       "name": "Resonance",
@@ -50,90 +42,99 @@
       "min": -40,
       "max": 6,
       "default": 0,
-      "description": "Level control for the blended output.",
       "type": "scaled",
       "is_common": true,
-      "unit": "dB"
+      "is_bus": false
     },
     {
       "name": "Lowpass gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "description": "Level control for the lowpass output.",
       "type": "scaled",
       "is_common": true,
-      "unit": "dB"
+      "is_bus": false
     },
     {
       "name": "Bandpass gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "description": "Level control for the bandpass output.",
       "type": "scaled",
       "is_common": true,
-      "unit": "dB"
+      "is_bus": false
     },
     {
       "name": "Highpass gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "description": "Level control for the highpass output.",
       "type": "scaled",
       "is_common": true,
-      "unit": "dB"
+      "is_bus": false
     },
     {
       "name": "Width",
       "min": 1,
       "max": 8,
       "default": 1,
-      "description": "The number of busses to process."
+      "type": "scaled",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Blended mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Add/replace mode for the blended signal."
+      "type": "scaled",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Lowpass mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Add/replace mode for the lowpass signal."
+      "type": "scaled",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Bandpass mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Add/replace mode for the bandpass signal."
+      "type": "scaled",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Highpass mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Add/replace mode for the highpass signal."
+      "type": "scaled",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "MIDI channel",
       "min": 0,
       "max": 16,
       "default": 0,
-      "description": "Sets the MIDI channel on which to respond to note on events."
+      "type": "scaled",
+      "is_common": true,
+      "is_bus": false
     },
     {
       "name": "Keyboard track",
       "min": 0,
       "max": 100,
       "default": 100,
-      "description": "Sets the amount by which the pitch of received MIDI notes affects the filter cutoff.",
-      "unit": "%"
+      "type": "scaled",
+      "is_common": true,
+      "is_bus": false
     }
   ],
   "input_ports": [

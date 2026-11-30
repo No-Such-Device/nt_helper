@@ -2,9 +2,9 @@
   "guid": "note",
   "name": "Notes",
   "short_description": "A place to store some text",
-  "description": "This algorithm is simply a place to enter some text, perhaps an explanation of how the preset works, or your set list, or a reminder to buy milk.\n\nIt has absolutely no effect on the busses and consumes no CPU.",
+  "description": "This algorithm is simply a place to enter some text, perhaps an explanation of how the preset works, or your set list, or a reminder to buy milk. It has absolutely no effect on the busses and consumes no CPU.",
   "categories": [
-    "Utility"
+    "utility"
   ],
   "parameters": [],
   "input_ports": [],

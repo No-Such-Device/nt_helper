@@ -4,15 +4,15 @@
   "short_description": "A polyphonic MIDI/CV converter",
   "description": "This algorithm takes the polysynth control logic from the other polysynths and uses it not to produce sound, but to output CVs and gates. This makes it most obviously useful as a MIDI/CV converter, but it can also be used as a chord/arpeggio engine controlled by CV/gate inputs. In fact, the algorithm can also generate MIDI as well as or instead of CV/gates, and so works as a MIDI-to-MIDI chord engine.",
   "categories": [
-    "MIDI",
-    "CV",
+    "MIDI/CV",
     "Converter",
     "Chord",
-    "Arpeggiator"
+    "Arpeggio",
+    "Polyphonic"
   ],
   "use_cases": [
-    "MIDI to CV/gate conversion",
-    "Chord and arpeggio engine controlled by CV/gate inputs",
+    "MIDI/CV converter",
+    "Chord/arpeggio engine controlled by CV/gate inputs",
     "MIDI-to-MIDI chord engine"
   ],
   "gui_description": "The display shows the notes being played by the various voices. When adjusting the microtuning parameters, more information about the chosen tuning is displayed.",
@@ -66,9 +66,7 @@
       "default": 0,
       "type": "string",
       "is_common": true,
-      "is_bus": false,
-      "description": "Coarse tuning control.",
-      "unit": "ST"
+      "is_bus": true
     },
     {
       "name": "Fine tune",
@@ -77,18 +75,13 @@
       "default": 0,
       "type": "string",
       "is_common": true,
-      "is_bus": false,
-      "description": "Fine tuning control.",
-      "unit": "cents"
+      "is_bus": true
     },
     {
       "name": "Bend range",
       "min": 0,
       "max": 48,
       "default": 2,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The MIDI pitch bend range."
     },
     {
@@ -98,28 +91,20 @@
       "default": 1.0,
       "type": "string",
       "is_common": true,
-      "is_bus": false,
-      "description": "Sets the minimum gate voltage, if the gates are set to be scaled by velocity. Velocity gates range from this voltage (for MIDI velocity 0) up to 5V (for MIDI velocity 127).",
-      "unit": "V"
+      "is_bus": true
     },
     {
       "name": "Voice allocation",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
-      "description": "Sets the voice allocation scheme for polyphonic converters – one of ‘Round robin’ or ‘Lowest voice’."
+      "description": "Sets the voice allocation scheme for polyphonic converters – one of 'Round robin' or 'Lowest voice'."
     },
     {
       "name": "Voices",
       "min": 1,
       "max": 14,
       "default": 1,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The number of voices to use (up to the maximum set by the specification)."
     },
     {
@@ -127,19 +112,13 @@
       "min": 0,
       "max": 2,
       "default": 1,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
-      "description": "Whether to include gate outputs. If set to ‘Velocity’, the gate outputs are scaled by the note velocity."
+      "description": "Whether to include gate outputs. If set to 'Velocity', the gate outputs are scaled by the note velocity."
     },
     {
       "name": "Pitch outputs",
       "min": 0,
       "max": 1,
       "default": 1,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "Whether to include pitch CV outputs."
     },
     {
@@ -147,9 +126,6 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "Whether to include velocity outputs."
     },
     {
@@ -157,9 +133,6 @@
       "min": 0,
       "max": 1,
       "default": 1,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The standard Add/Replace mode selector as described above for gate outputs."
     },
     {
@@ -167,9 +140,6 @@
       "min": 0,
       "max": 1,
       "default": 1,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The standard Add/Replace mode selector as described above for pitch CV outputs."
     },
     {
@@ -177,9 +147,6 @@
       "min": 0,
       "max": 1,
       "default": 1,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The standard Add/Replace mode selector as described above for velocity outputs."
     },
     {
@@ -187,19 +154,13 @@
       "min": 0,
       "max": 6,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
-      "description": "If set, the ES-5 expander header to use for the gate output instead of allocating a gate from the regular busses. “1” means the ES-5 itself."
+      "description": "If set, the ES-5 expander header to use for the gate output instead of allocating a gate from the regular busses. '1' means the ES-5 itself."
     },
     {
       "name": "Paraphonic gate",
       "min": 0,
       "max": 64,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The output bus for a paraphonic gate (which is high while any voice gate output is high)."
     },
     {
@@ -207,9 +168,6 @@
       "min": 0,
       "max": 1,
       "default": 1,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "The standard Add/Replace mode selector as described above for the paraphonic gate output."
     },
     {
@@ -217,9 +175,6 @@
       "min": 0,
       "max": 1,
       "default": 1,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "If enabled, apply the global tuning setting to the output pitch CVs. Disable this when using the pitch CVs internally to the NT to control another algorithm, since the controlled algorithm will be using the global tuning setting to adjust its pitch."
     },
     {
@@ -227,18 +182,13 @@
       "min": 0,
       "max": 16,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false
+      "description": "The output MIDI channel."
     },
     {
       "name": "Output to breakout",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "Enables MIDI output to the breakout."
     },
     {
@@ -246,9 +196,6 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "Enables MIDI output to the Select Bus."
     },
     {
@@ -256,9 +203,6 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "Enables MIDI output to USB."
     },
     {
@@ -266,14 +210,32 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "string",
-      "is_common": true,
-      "is_bus": false,
       "description": "Enables internal MIDI output – that is, MIDI is sent to the other algorithms."
     }
   ],
-  "input_ports": [],
+  "input_ports": [
+    {
+      "name": "CV/gate",
+      "description": "CV/gate inputs for chord/arpeggio engine mode"
+    }
+  ],
   "output_ports": [
+    {
+      "name": "Gate",
+      "description": "Gate CV output per voice"
+    },
+    {
+      "name": "Pitch CV",
+      "description": "Pitch CV output per voice"
+    },
+    {
+      "name": "Velocity",
+      "description": "Velocity CV output per voice"
+    },
+    {
+      "name": "MIDI",
+      "description": "MIDI output (to breakout, Select Bus, USB, or internal)"
+    },
     {
       "name": "First output",
       "description": "The first output bus to use."

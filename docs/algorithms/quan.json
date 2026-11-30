@@ -6,21 +6,22 @@
   "categories": [
     "Quantization",
     "CV",
-    "MIDI"
+    "MIDI",
+    "Microtuning"
   ],
   "use_cases": [
     "Quantizing CV inputs to musical scales",
     "Generating MIDI output from CV signals",
-    "Creating even note patterns from LFOs using Warped mode",
-    "Microtonal quantization with Scala files",
+    "Microtuning quantization with Scala files",
+    "Creating regular note patterns from LFOs using Warped mode",
     "Constraining quantized notes to specific scales and modes"
   ],
-  "gui_description": "The display has different screens depending on the current parameter and tuning. When key, scale, mode, or mask parameters are selected and 12-degree logic applies, a graphical view of one octave in piano key arrangement is shown, with bright notes indicating selected notes and darker ones deselected. Otherwise, the display shows detailed channel information: input voltage and MIDI note, sampled voltage, lookup and output quantized note numbers, and output voltage with note name/cents. If a Scala file is in use, the tuning is shown in cents or as a ratio.",
+  "gui_description": "The display has a couple of different screens depending on the current parameter and selected tuning. If the current parameter is key, scale, mode, or a mask parameter, and 12 degree logic is applied, a graphical view of one octave is shown in a piano key arrangement where bright coloured notes are chosen for quantization and darker ones are deselected. Otherwise, the display shows detailed information about the current quantizer channel including input voltage, sampled voltage, quantized note numbers (lookup and output), and output as voltage and note number/name/cents.",
   "specifications": [
     {
       "name": "Channels",
-      "min": 1,
-      "max": 12
+      "value": "1-12",
+      "description": "The number of bus channels to process"
     }
   ],
   "parameters": [
@@ -41,112 +42,81 @@
       "min": -48,
       "max": 48,
       "default": 0,
-      "description": "Sets the input transposition, in 12-TET semitones.",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false,
-      "unit": "ST"
+      "type": "string",
+      "is_bus": false
     },
     {
       "name": "Shift",
       "min": -48,
       "max": 48,
       "default": 0,
-      "description": "Sets the in-scale shift.",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false
+      "description": "Sets the in-scale shift."
     },
     {
       "name": "Key",
       "min": -12,
       "max": 12,
       "default": 0,
-      "description": "Sets the key (C, D, E, etc.).",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false
+      "description": "Sets the key (C, D, D♭, etc.)."
     },
     {
       "name": "Scale",
       "min": 0,
       "max": 10,
       "default": 2,
-      "description": "The scale to quantize into. Defaults to Chromatic.",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false
+      "description": "The scale to quantize into. Defaults to Chromatic."
     },
     {
       "name": "Mode",
       "min": 1,
       "max": 12,
       "default": 1,
-      "description": "Sets the mode, that is, the rotation of the notes within the scale. If the selected scale is 'Major', the mode is displayed by one of the familiar names Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian, or Locrian.",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false
+      "description": "Sets the mode, that is, the rotation of the notes within the scale. If the selected scale is 'Major', the mode is displayed by one of the familiar names Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian, or Locrian."
     },
     {
       "name": "Output transpose",
       "min": -48,
       "max": 48,
       "default": 0,
-      "description": "Sets the output transposition, in 12-TET semitones.",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false,
-      "unit": "ST"
+      "type": "string",
+      "is_bus": false
     },
     {
       "name": "Output gate mode",
       "min": 0,
       "max": 2,
       "default": 0,
-      "description": "Sets the behaviour of the gate/trigger outputs. The options are: 'Triggers', 'Inv Triggers' (inverted triggers, always high except for a low pulse when the trigger is fired, useful for driving an envelope generator which is generally in sustain but which needs to be retriggered when the chord changes), and 'Gates' (in which case the output is gated by the corresponding gate input). Note that this also applies to any MIDI output.",
-      "type": "scaled",
-      "is_common": true,
+      "type": "string",
       "is_bus": false
     },
     {
       "name": "Gate offset",
       "min": 0.0,
       "max": 10.0,
-      "default": 2.0,
-      "description": "Offsets (delays) the gate inputs relative to the pitch inputs. This is useful to allow pitch CVs to settle before they are sampled on the rising gate, and also to cope with modules which output both a pitch and gate but change their gate first.",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false,
-      "unit": "ms"
+      "default": 0.2,
+      "type": "string",
+      "is_bus": false
     },
     {
       "name": "MIDI channel (in)",
       "min": 0,
       "max": 16,
       "default": 1,
-      "description": "The MIDI channel to receive on.",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false
+      "description": "The MIDI channel to receive on."
     },
     {
       "name": "MIDI channel (out)",
       "min": 0,
       "max": 16,
       "default": 0,
-      "description": "The MIDI channel to output notes on.",
-      "type": "scaled",
-      "is_common": false,
-      "is_bus": false
+      "description": "The MIDI channel to output notes on."
     },
     {
       "name": "Output to breakout",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Enables MIDI output to the breakout.",
-      "type": "scaled",
-      "is_common": true,
+      "type": "string",
       "is_bus": false
     },
     {
@@ -154,51 +124,36 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Enables MIDI output to the Select Bus.",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false
+      "description": "Enables MIDI output to the Select Bus."
     },
     {
       "name": "Output to USB",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Enables MIDI output to USB.",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false
+      "description": "Enables MIDI output to USB."
     },
     {
       "name": "Output to internal",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Enables internal MIDI output – that is, MIDI is sent to the other algorithms.",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false
+      "description": "Enables internal MIDI output – that is, MIDI is sent to the other algorithms."
     },
     {
       "name": "Send pitch bend",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "If enabled, a pitch bend message is sent with each note on message to adjust the note tuning according to the selected microtuning.",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false
+      "description": "If enabled, a pitch bend message is sent with each note on message to adjust the note tuning according to the selected microtuning."
     },
     {
       "name": "Pitch bend range",
       "min": 1,
       "max": 48,
       "default": 2,
-      "description": "Sets the pitch bend range, in semitones. For the 'Send pitch bend' function to work properly, this should match the pitch bend range of the receiving synth.",
-      "type": "scaled",
-      "is_common": true,
-      "is_bus": false,
-      "unit": "ST"
+      "type": "string",
+      "is_bus": false
     }
   ],
   "input_ports": [

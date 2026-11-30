@@ -4,14 +4,9 @@
   "short_description": "Displays the frequency spectrum of a signal",
   "description": "This algorithm implements a simple but useful spectrum analyser.",
   "categories": [
-    "Analysis",
-    "Visualization"
+    "analysis",
+    "display"
   ],
-  "use_cases": [
-    "Spectrum analysis",
-    "Audio visualization"
-  ],
-  "gui_description": "The display shows the frequency spectrum of the input signal, according to the display mode.",
   "parameters": [
     {
       "name": "Draw mode",
@@ -19,8 +14,11 @@
       "max": 2,
       "default": 0,
       "description": "Sets the draw mode – Lines (continuous), Lines (vertical), or Points.",
-      "type": "enum",
-      "is_common": true
+      "enum_values": [
+        "Lines (continuous)",
+        "Lines (vertical)",
+        "Points"
+      ]
     },
     {
       "name": "X axis",
@@ -28,8 +26,10 @@
       "max": 1,
       "default": 1,
       "description": "Sets whether the X axis is linear or logarithmic.",
-      "type": "enum",
-      "is_common": true
+      "enum_values": [
+        "Linear",
+        "Logarithmic"
+      ]
     },
     {
       "name": "Min dB",
@@ -37,8 +37,7 @@
       "max": 0,
       "default": -140,
       "description": "Sets the lower bound of the Y axis.",
-      "is_common": true,
-      "unit": "dB"
+      "type": "folder"
     },
     {
       "name": "Max dB",
@@ -46,8 +45,13 @@
       "max": 0,
       "default": -12,
       "description": "Sets the upper bound of the Y axis.",
-      "is_common": true,
-      "unit": "dB"
+      "type": "folder"
+    },
+    {
+      "name": "FFT size",
+      "min": 8,
+      "max": 12,
+      "description": "The size of the analysis FFT."
     }
   ],
   "input_ports": [
@@ -62,8 +66,8 @@
   ],
   "output_ports": [
     {
-      "name": "Output",
-      "description": "The processed audio output."
+      "name": "Spectrum",
+      "description": "Displays the frequency spectrum of the input signal"
     }
   ]
 }

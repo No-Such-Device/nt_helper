@@ -4,10 +4,10 @@
   "short_description": "Modulation Effect",
   "description": "This algorithm is a modulation effect of the chorus/flange/stereo-widening sort. It originates in the VST version of the Minky Starshine instrument, which is also present as a disting NT algorithm (above). The signal is fed into a number of delays in parallel. The 'Voices' parameter sets the number of delays - a higher number of voices tends to give a lusher sound. The delay time of the delays is each modulated by an LFO.",
   "categories": [
-    "Modulation",
-    "Chorus",
-    "Flange",
-    "Stereo"
+    "modulation",
+    "chorus",
+    "flange",
+    "stereo"
   ],
   "parameters": [
     {
@@ -15,76 +15,80 @@
       "min": 0,
       "max": 100,
       "default": 100,
-      "is_bus": false,
-      "description": "The wet/dry mix.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Level",
       "min": -40,
       "max": 0,
       "default": 0,
-      "is_bus": false,
-      "description": "The gain applied to the effect/wet signal.",
-      "unit": "dB"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Delay",
       "min": 0.0,
       "max": 500.0,
       "default": 10.0,
-      "is_bus": false,
-      "description": "Sets the minimum delay time.",
-      "unit": "ms"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Sweep",
       "min": 0.0,
       "max": 50.0,
       "default": 1.0,
-      "is_bus": false,
-      "description": "Sets the amount of modulation of the delay time by the LFO (added to the minimum).",
-      "unit": "ms"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Rate",
       "min": 0,
       "max": 1000,
       "default": 500,
-      "is_bus": false,
-      "description": "Sets the LFO speed. Exponential scale from 0.05Hz to 20Hz."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Feedback",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "is_bus": false,
-      "description": "Introduces feedback into the delay lines, for sustained echos or deeper flanging effects.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Spread",
       "min": 0.0,
       "max": 100.0,
       "default": 50.0,
-      "is_bus": false,
-      "description": "Controls the amount of phase variance between the LFOs of the voices. E.g. two voices with a spread of 50% gives the classic quadrature phase stereo chorus effect.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Voices",
       "min": 1,
       "max": 4,
       "default": 2,
-      "is_bus": false,
-      "description": "The number of voices (delay lines)."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     },
     {
       "name": "Shape",
       "min": 0.0,
       "max": 100.0,
       "default": 0.0,
+      "type": "folder",
+      "is_per_channel": false,
       "is_bus": false
     },
     {
@@ -92,8 +96,9 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "is_bus": false,
-      "description": "The standard Add/Replace mode selector as described above."
+      "type": "folder",
+      "is_per_channel": false,
+      "is_bus": false
     }
   ],
   "input_ports": [

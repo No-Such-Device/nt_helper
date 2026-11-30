@@ -2,22 +2,10 @@
   "guid": "mix1",
   "name": "Mixer Mono",
   "short_description": "A mono mixer",
-  "description": "This algorithm is a mono mixer - it mixes mono inputs to a mono output. Up to four aux send busses are available, which can be switched to pre- or post-fade.",
+  "description": "This algorithm is a mono mixer – it mixes mono inputs to a mono output. Up to six aux send busses are available, which can be switched to pre- or post-fade.",
   "categories": [
-    "Mixing",
-    "Routing"
-  ],
-  "specifications": [
-    {
-      "name": "Channels",
-      "min": 1,
-      "max": 12
-    },
-    {
-      "name": "Sends",
-      "min": 0,
-      "max": 4
-    }
+    "mixing",
+    "routing"
   ],
   "parameters": [
     {
@@ -25,80 +13,74 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "The standard Add/Replace mode selector as described above.",
-      "type": "enum"
+      "description": "The standard Add/Replace mode selector as described above."
     },
     {
       "name": "Output gain",
       "min": -70.0,
       "max": 6.0,
       "default": 0.0,
-      "description": "The mixer output gain.",
-      "type": "bus",
-      "unit": "dB"
+      "description": "The mixer output gain."
     },
     {
       "name": "Destination",
       "min": 1,
       "max": 64,
       "default": 13,
-      "description": "The output bus for the send.",
-      "type": "bus"
+      "description": "The output bus for the send."
     },
     {
       "name": "Pre/post",
       "min": 0,
       "max": 1,
       "default": 1,
-      "description": "Whether the send is Pre-fade or Post-fade.",
-      "type": "enum"
+      "description": "Whether the send is Pre-fade or Post-fade."
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "The standard Add/Replace mode selector as described above.",
-      "type": "enum"
+      "description": "The standard Add/Replace mode selector as described above."
     },
     {
       "name": "Gain",
       "min": -70.0,
       "max": 6.0,
       "default": -70.0,
-      "description": "The channel gain.",
-      "type": "bus",
-      "unit": "dB"
+      "description": "The channel gain."
     },
     {
       "name": "Mute",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Mutes the channel.",
-      "type": "enum"
+      "description": "Mutes the channel."
     },
     {
       "name": "Solo",
       "min": 0,
       "max": 1,
       "default": 0,
-      "description": "Solos the channel.",
-      "type": "enum"
+      "description": "Solos the channel."
     },
     {
       "name": "Name",
-      "description": "A text name for the channel for identification.",
-      "type": "bus"
+      "description": "A text name for the channel for identification."
+    },
+    {
+      "name": "Apply gain inline",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "If set, the channel gain is applied to the signal and output on the same bus (whereas normally the input signal would carry on down the bus unchanged). Useful if you want to mix in the module, but track the individual signals post-fader."
     },
     {
       "name": "Send gain",
       "min": -70.0,
       "max": 6.0,
       "default": -70.0,
-      "description": "The send gain.",
-      "type": "bus",
-      "unit": "dB"
+      "description": "The send gain."
     }
   ],
   "input_ports": [

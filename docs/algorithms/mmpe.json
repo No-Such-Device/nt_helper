@@ -1,0 +1,88 @@
+{
+  "guid": "mmpe",
+  "name": "MIDI/MPE",
+  "short_description": "Converts MIDI to MPE",
+  "description": "This algorithm receives polyphonic MIDI (or I2C) and converts it into MPE. This really comes into its own when used with microtuning, where the MPE allows each note to have an independent pitch bend.",
+  "categories": [
+    "MIDI",
+    "MPE",
+    "Conversion"
+  ],
+  "parameters": [
+    {
+      "name": "MIDI channel",
+      "min": 0,
+      "max": 16,
+      "default": 0,
+      "description": "The MIDI channel to receive on, or 'Off'."
+    },
+    {
+      "name": "I2C channel",
+      "min": 0,
+      "max": 255,
+      "default": 0,
+      "description": "The I2C channel to receive on, or 'Off'."
+    },
+    {
+      "name": "Base channel",
+      "min": 1,
+      "max": 16,
+      "default": 1,
+      "description": "The MPE global channel for the output."
+    },
+    {
+      "name": "MPE channels",
+      "min": 1,
+      "max": 16,
+      "default": 16,
+      "description": "The last MIDI channel to use for notes."
+    },
+    {
+      "name": "Bend range",
+      "min": 1,
+      "max": 48,
+      "default": 2,
+      "description": "The pitch bend range of the receiving synth's note channels, in semitones."
+    },
+    {
+      "name": "Output to breakout",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "Enables MIDI output to the breakout."
+    },
+    {
+      "name": "Output to Select Bus",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "Enables MIDI output to the Select Bus."
+    },
+    {
+      "name": "Output to USB",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "Enables MIDI output to USB."
+    },
+    {
+      "name": "Output to internal",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "description": "Enables internal MIDI output – that is, MIDI is sent to the other algorithms."
+    }
+  ],
+  "input_ports": [
+    {
+      "name": "MIDI",
+      "description": "Polyphonic MIDI (or I2C) input"
+    }
+  ],
+  "output_ports": [
+    {
+      "name": "MPE",
+      "description": "MPE MIDI output"
+    }
+  ]
+}

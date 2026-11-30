@@ -27,15 +27,14 @@
       "min": 0,
       "max": 1,
       "default": 1,
-      "description": "Enables the EQ band.",
-      "type": "toggle"
+      "description": "Enables the EQ band."
     },
     {
       "name": "Type",
       "min": 0,
       "max": 6,
       "default": 6,
-      "description": "Chooses the type of the EQ band.",
+      "description": "Chooses the type of the EQ band. The options are \"Low pass (1st)\", \"High pass (1st)\", \"Low pass (2nd)\", \"High pass (2nd)\", \"Low shelf\", \"High shelf\", and \"Peak\".",
       "enum_values": [
         "Low pass (1st)",
         "High pass (1st)",
@@ -66,7 +65,7 @@
       "max": 12.0,
       "default": 0.0,
       "description": "Sets the EQ band gain. Note that some EQ types do not use this parameter.",
-      "unit": "dB"
+      "type": "folder"
     }
   ],
   "input_ports": [

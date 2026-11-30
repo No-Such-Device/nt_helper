@@ -2,11 +2,11 @@
   "guid": "pres",
   "name": "Preset Loader",
   "short_description": "Mappable triggers for loading presets",
-  "description": "This algorithm provides parameters that can trigger loading of presets in various ways. Because the parameters are, like all parameters, mappable to MIDI, I2C etc. you can use this algorithm to set up a system for triggering preset changes from a MIDI controller or similar. (Another way is of course to simply use MIDI Program Change messages – see above.)\n\nYou may like to consider putting the algorithm in an End Of Chain preset, so it persists when the new preset loads.\n\nThe algorithm uses the same rules to determine the correspondence between a preset number and the preset filenames as does the handling of MIDI Program Change messages – see above.",
+  "description": "This algorithm provides parameters that can trigger loading of presets in various ways. Because the parameters are, like all parameters, mappable to MIDI, I2C etc. you can use this algorithm to set up a system for triggering preset changes from a MIDI controller or similar. (Another way is of course to simply use MIDI Program Change messages – see above.) You may like to consider putting the algorithm in an End Of Chain preset, so it persists when the new preset loads. The algorithm uses the same rules to determine the correspondence between a preset number and the preset filenames as does the handling of MIDI Program Change messages – see above.",
   "categories": [
     "Preset Management",
     "Triggering",
-    "Utility"
+    "MIDI"
   ],
   "parameters": [
     {
@@ -50,6 +50,13 @@
       "max": 1,
       "default": 0,
       "description": "When this parameter changes from 0 to 1, the current preset is reloaded."
+    },
+    {
+      "name": "Load parameters",
+      "min": 1,
+      "max": 128,
+      "default": 1,
+      "description": "When this parameter changes, a new parameter set is loaded according to the parameter value. Analogous to Load preset but loads parameters instead."
     }
   ],
   "input_ports": [],

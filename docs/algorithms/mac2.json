@@ -4,17 +4,9 @@
   "short_description": "It's Plaits!",
   "description": "This algorithm is an implementation of the open source Plaits module by Émilie Gillet. This implementation should behave and sound identical to the original. Any demos or tutorials you may find online should apply just as well to this version. The user manual for the original module is available online. The documentation below assumes some familiarity with this. This version of the disting NT firmware is based on v1.2 of the Plaits code. The original Plaits module made extensive use of detecting which inputs had jacks plugged in and adjusting its behaviour accordingly. The disting NT has no way of knowing whether its sockets are connected or not, so this algorithm relies on the various 'input' settings being enabled or not. As on the original Plaits, there are two outputs, 'Main' and 'Aux'. If you select the same bus for both outputs they are mixed.",
   "categories": [
-    "Oscillator",
-    "Synthesis",
-    "Wavetable"
+    "synthesis",
+    "oscillator"
   ],
-  "use_cases": [
-    "Wavetable synthesis",
-    "FM synthesis",
-    "Additive synthesis",
-    "Granular synthesis"
-  ],
-  "specifications": [],
   "parameters": [
     {
       "name": "Model",
@@ -28,22 +20,16 @@
       "min": -60,
       "max": 60,
       "default": 0,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
       "description": "Coarse tuning control.",
-      "unit": "ST"
+      "type": "toggle"
     },
     {
       "name": "Fine tune",
       "min": -100,
       "max": 100,
       "default": 0,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
       "description": "Fine tuning control.",
-      "unit": "cents"
+      "type": "toggle"
     },
     {
       "name": "Harmonics",
@@ -57,9 +43,6 @@
       "min": 0,
       "max": 127,
       "default": 64,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
       "description": "Sets the timbre control."
     },
     {
@@ -74,33 +57,21 @@
       "min": -100,
       "max": 100,
       "default": 0,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
-      "description": "Sets the FM depth.",
-      "unit": "%"
+      "description": "Sets the FM depth."
     },
     {
       "name": "Timbre mod",
       "min": -100,
       "max": 100,
       "default": 0,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
-      "description": "Sets the timbre modulation depth.",
-      "unit": "%"
+      "description": "Sets the timbre modulation depth."
     },
     {
       "name": "Morph mod",
       "min": -100,
       "max": 100,
       "default": 0,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
-      "description": "Sets the morph modulation depth.",
-      "unit": "%"
+      "description": "Sets the morph modulation depth."
     },
     {
       "name": "Low-pass gate",
@@ -121,9 +92,6 @@
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
       "description": "The standard Add/Replace mode selector as described above."
     },
     {
@@ -131,51 +99,34 @@
       "min": -40,
       "max": 6,
       "default": 0,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
-      "description": "The level of the ‘Main’ output signal.",
-      "unit": "dB"
+      "description": "The level of the 'Main' output signal."
     },
     {
       "name": "Aux gain",
       "min": -40,
       "max": 6,
       "default": 0,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
-      "description": "The level of the ‘Aux’ output signal.",
-      "unit": "dB"
+      "description": "The level of the 'Aux' output signal."
     },
     {
       "name": "MIDI mode",
       "min": 0,
       "max": 3,
       "default": 0,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
-      "description": "Controls the algorithm's response to MIDI. See below."
+      "description": "Controls the algorithm's response to MIDI. Options: Off, Pitch, Trigger, Pitch & trigger."
     },
     {
       "name": "I2C mode",
       "min": 0,
       "max": 3,
       "default": 0,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
-      "description": "Controls the algorithm's response to I2C. See below."
+      "description": "Controls the algorithm's response to I2C. Options: Off, Pitch, Trigger, Pitch & trigger."
     },
     {
       "name": "MIDI channel",
       "min": 0,
       "max": 16,
       "default": 1,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
       "description": "The MIDI channel to receive on."
     },
     {
@@ -183,13 +134,38 @@
       "min": 0,
       "max": 255,
       "default": 1,
-      "type": "bus",
-      "isCommon": true,
-      "is_bus": true,
       "description": "The I2C channel to receive on."
     }
   ],
   "input_ports": [
+    {
+      "name": "Trigger",
+      "description": "Trigger input for the oscillator"
+    },
+    {
+      "name": "Level",
+      "description": "Level input for amplitude control"
+    },
+    {
+      "name": "CV",
+      "description": "Pitch CV input"
+    },
+    {
+      "name": "FM",
+      "description": "FM modulation input"
+    },
+    {
+      "name": "Harmonics",
+      "description": "Harmonics modulation input"
+    },
+    {
+      "name": "Timbre",
+      "description": "Timbre modulation input"
+    },
+    {
+      "name": "Morph",
+      "description": "Morph modulation input"
+    },
     {
       "name": "Trigger input",
       "description": "Selects which bus is used as the trigger input."
@@ -221,12 +197,20 @@
   ],
   "output_ports": [
     {
+      "name": "Main",
+      "description": "Main audio output"
+    },
+    {
+      "name": "Aux",
+      "description": "Auxiliary audio output"
+    },
+    {
       "name": "Main output",
-      "description": "The bus for the ‘Main’ output."
+      "description": "The bus for the 'Main' output."
     },
     {
       "name": "Aux output",
-      "description": "The bus for the ‘Aux’ output."
+      "description": "The bus for the 'Aux' output."
     }
   ]
 }

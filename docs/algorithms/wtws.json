@@ -2,35 +2,34 @@
   "guid": "wtws",
   "name": "Wavetable Waveshaper",
   "short_description": "Waveshaper that uses a wavetable",
-  "description": "This algorithm is based on the Wavetable Waveshaper algorithm on the disting mk4. Applied to audio, this algorithm is a wavetable-based waveshaper effect. More generally, considering the input as a CV lookup, this algorithm provides a wavetable-based transfer function. As such it offers a great way to roll your own phase distortion synthesis. Please see the section above on how wavetables are formatted and arranged on the MicroSD card.",
+  "description": "This algorithm is based on the Wavetable Waveshaper algorithm on the disting mk4. Applied to audio, this algorithm is a wavetable-based waveshaper effect. More generally, considering the input as a CV lookup, this algorithm provides a wavetable-based transfer function. As such it offers a great way to roll your own phase distortion synthesis.",
   "categories": [
-    "Waveshaping",
-    "Wavetable",
-    "Distortion"
+    "distortion",
+    "waveshaping",
+    "transfer function"
   ],
-  "gui_description": "The display shows the current wavetable.",
   "parameters": [
     {
       "name": "Wavetable",
       "min": 0,
-      "description": "Chooses the wavetable.",
-      "type": "enum"
+      "default": 0,
+      "description": "Chooses the wavetable."
     },
     {
       "name": "Wave offset",
       "min": -100.0,
       "max": 100.0,
       "default": 0.0,
-      "is_bus": false,
-      "description": "Sets the position within the wavetable.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Input gain",
       "min": -32.0,
       "max": 32.0,
       "default": 1.0,
-      "is_bus": false,
       "description": "The input gain. Negative values invert the signal."
     },
     {
@@ -38,36 +37,40 @@
       "min": 0,
       "max": 100,
       "default": 100,
-      "is_bus": false,
-      "description": "The output wet/dry mix.",
-      "unit": "%"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Level",
       "min": -40,
       "max": 0,
       "default": 0,
-      "is_bus": false,
-      "description": "The output gain applied to the shaped signal.",
-      "unit": "dB"
+      "type": "folder",
+      "is_per_channel": true,
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Width",
       "min": 1,
       "max": 8,
       "default": 1,
-      "type": "bus",
-      "is_bus": true,
-      "description": "The number of busses to process, starting from the Input. For example, for a stereo signal, set this to 2."
+      "type": "folder",
+      "is_per_channel": true,
+      "is_common": true,
+      "is_bus": true
     },
     {
       "name": "Output mode",
       "min": 0,
       "max": 1,
       "default": 0,
-      "type": "bus",
-      "is_bus": true,
-      "description": "The standard Add/Replace mode selector as described above."
+      "type": "folder",
+      "is_per_channel": true,
+      "is_common": true,
+      "is_bus": true
     }
   ],
   "input_ports": [
@@ -77,11 +80,11 @@
     },
     {
       "name": "Gain input",
-      "description": "The bus to use to control the input gain. Scaled such that a 5V CV gives 32x gain."
+      "description": ""
     },
     {
       "name": "Wave input",
-      "description": "Sets an input bus to modulate the wave offset."
+      "description": ""
     }
   ],
   "output_ports": [

@@ -4,30 +4,20 @@
   "short_description": "Plays sliced samples",
   "description": "This algorithm allows you to place a number of marker points on a sample, and conveniently trigger playback from the various marker points. It's your go-to algorithm for breakbeat slicing. Once the markers have been placed, the slices can be triggered either by MIDI notes or CV/gate. A trigger signal on the 'Advance input' will advance the 'Slice' parameter by one, looping back to 1 when it hits the value set by the 'Slices' parameter. If you give the algorithm a clock source and enable 'Auto trigger', it will automatically trigger the sample in a loop, triggering each slice at the appropriate time to match the sample length to the tempo.",
   "categories": [
-    "Sample",
-    "Playback",
-    "Slicing"
+    "sampling",
+    "playback",
+    "slicing"
   ],
   "use_cases": [
-    "Breakbeat slicing",
-    "Sliced sample playback",
-    "Step-sequenced sample playback"
+    "breakbeat slicing"
   ],
   "gui_description": "The display shows the sample waveform with the slices indicated as check marks above. The last triggered slice is shown as the large number bottom right. Above this is the sample length (in seconds), the sample length in bars at the current tempo, and the calculated number of bars that the sample will loop over, if a clock is supplied and 'Auto trigger' is enabled.",
-  "specifications": [
-    {
-      "name": "Record time",
-      "min": 0,
-      "max": 60.0
-    }
-  ],
   "parameters": [
     {
       "name": "Slice",
       "min": 1,
       "max": 24,
       "default": 1,
-      "scope": "sample rate",
       "description": "Offsets the choice of which slice to play. Provided as a convenience when triggering playback with the 'Play' parameter."
     },
     {
@@ -35,7 +25,6 @@
       "min": 1,
       "max": 24,
       "default": 24,
-      "scope": "sample rate",
       "description": "Sets the number of slices in use."
     },
     {
@@ -43,163 +32,179 @@
       "min": -200.0,
       "max": 200.0,
       "default": 100.0,
-      "scope": "sample rate",
-      "is_bus": true
-    },
-    {
-      "name": "Speed",
-      "min": -200.0,
-      "max": 200.0,
-      "default": 100.0,
-      "scope": "sample rate",
-      "is_bus": true
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Transpose",
       "min": -60,
       "max": 60,
       "default": 0,
-      "scope": "sample rate",
-      "is_bus": true,
-      "description": "Transposes the playback speed in semitones (across all slices).",
-      "unit": "ST"
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Fine tune",
       "min": -100,
       "max": 100,
       "default": 0,
-      "scope": "sample rate",
-      "is_bus": true,
-      "description": "Adjusts the playback speed in cents (across all slices).",
-      "unit": "cents"
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Stop at slice end",
       "min": 0,
       "max": 1,
       "default": 0,
-      "scope": "setup",
-      "is_bus": true,
-      "description": "If enabled, playback will stop when it reaches the next slice. Otherwise, playback continues to the end of the sample."
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Detect transients",
       "min": 0,
       "max": 1,
       "default": 0,
-      "scope": "setup",
-      "is_bus": true,
-      "description": "When this parameter changes from 0 to 1, it invokes the ‘Detect transients’ function exactly as if the user had selected it from the menu."
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Clock source",
       "min": 0,
       "max": 2,
       "default": 0,
-      "scope": "MIDI",
-      "is_bus": true,
-      "description": "Sets the clock source: ‘Off’, ‘External’, or ‘MIDI’."
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Auto trigger",
       "min": 0,
       "max": 2,
       "default": 0,
-      "scope": "MIDI",
-      "is_bus": true,
-      "description": "Sets whether the sample will automatically be triggered by the clock. This can be at a fixed interval, or set automatically by the length of the loop."
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Auto divisor",
       "min": 0,
       "max": 19,
       "default": 15,
-      "scope": "MIDI",
-      "is_bus": true,
-      "description": "Sets how often the sample will be triggered, if ‘Auto trigger’ is ‘Fixed’."
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Time sig num",
       "min": 1,
       "max": 99,
       "default": 4,
-      "scope": "MIDI",
-      "is_bus": true,
-      "description": "The time signature numerator."
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Time sig denom",
       "min": 0,
       "max": 4,
       "default": 2,
-      "scope": "MIDI",
-      "is_bus": true,
-      "description": "The time signature denominator: one of 1, 2, 4, 8, or 16."
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Coarse",
       "min": 0.0,
       "max": 100.0,
       "default": 0.0,
-      "scope": "sample rate",
-      "is_bus": true,
-      "description": "The coarse slice position, as a percentage of the sample length.",
-      "unit": "%"
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "Fine",
       "min": -500,
       "max": 500,
       "default": 0,
-      "scope": "sample rate",
-      "is_bus": true,
-      "description": "The fine slice position, in sample frames."
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
-      "name": "Speed",
+      "name": "Speed (slice)",
       "min": -200.0,
       "max": 200.0,
       "default": 100.0,
-      "scope": "sample rate",
-      "is_bus": true
+      "type": "folder",
+      "busIdRef": ">100.0",
+      "channelCountRef": ">100.0",
+      "isCommon": false,
+      "is_bus": false
     },
     {
       "name": "MIDI base note",
-      "scope": "MIDI",
-      "is_bus": true
-    },
-    {
-      "name": "Always include start",
-      "scope": "setup",
-      "is_bus": true
+      "description": "Sets the MIDI note number for slice 1. Subsequent slices are triggered by the following MIDI notes."
     }
   ],
   "input_ports": [
     {
       "name": "Slice input",
-      "description": "Pitch CV input (V/oct, scaled at one semitone per slice) for selecting which slice to play."
+      "description": "CV input for slice selection (V/oct, scaled at one semitone per slice)"
     },
     {
       "name": "Trigger input",
-      "description": "Trigger or gate signal to trigger slice playback."
-    },
-    {
-      "name": "Clock input",
-      "description": "Clock input (24 ppqn) for automatic loop playback."
-    },
-    {
-      "name": "Run/stop input",
-      "description": "Run/stop input to control playback."
+      "description": "Trigger or gate input for triggering slice playback"
     },
     {
       "name": "Advance input",
-      "description": "Trigger input to step through the slices (advances the Slice parameter by one)."
+      "description": "Trigger input to advance to the next slice"
     },
     {
       "name": "Reset input",
-      "description": "Trigger input to reset to slice 1."
+      "description": "Trigger input to reset to slice 1"
+    },
+    {
+      "name": "Clock input",
+      "description": "Clock input (24 ppqn) for automatic loop playback"
+    },
+    {
+      "name": "Run/stop input",
+      "description": "Run/stop input for controlling playback"
     }
   ],
-  "output_ports": []
+  "output_ports": [
+    {
+      "name": "Audio output",
+      "description": "Audio output of the sliced sample playback"
+    }
+  ]
 }

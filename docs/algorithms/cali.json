@@ -2,19 +2,13 @@
   "guid": "cali",
   "name": "Auto-calibrator",
   "short_description": "Calibrates pitch CV outputs",
-  "description": "This algorithm offers oscillator calibration, similar to that in our Silent Way Voice Controller VST plug-in, in the FH-2 module, and in various algorithms on the disting EX. Pass the pitch CV from another algorithm (for example, the Quantizer) or another module through this algorithm, and connect the algorithm output to your VCO's CV input. To perform the calibration, you will also need to connect an output from the VCO to an input on this algorithm. This is only required during calibration, and can be disconnected afterwards (unless you're using continuous mode). To start the calibration, set the 'Start' parameter to 'On'. The module will output a series of voltages, ranging from -4 Volts up to +6 Volts, and analyse the pitch of the resulting signal from the VCO. As it does so, it will draw a graph of the results, which will ideally look like a nice straight line. Once the calibration is complete, the algorithm will continuously modify the pitch CV it receives to achieve the expected frequency from the VCO. To successfully calibrate, the algorithm needs a fairly clean waveform from the VCO – for example a nice sine or triangle wave. If your VCO is unable to provide this, consider using the default calibration and continuous mode. When discussing this process we may say \"calibrate an output\" or \"calibrate a VCO\" but what is really being calibrated is the combination of the disting NT output and the VCO. Both may in fact be perfectly well calibrated, in terms of tracking, but the absolute pitch of a VCO is usually determined by a physical tuning knob (not to mention temperature and other factors) and so is hard to know precisely. This process saves you having to tune by hand.",
+  "description": "This algorithm offers oscillator calibration, similar to that in our Silent Way Voice Controller VST plug-in, in the FH-2 module, and in various algorithms on the disting EX. Pass the pitch CV from another algorithm (for example, the Quantizer) or another module through this algorithm, and connect the algorithm output to your VCO's CV input. To perform the calibration, you will also need to connect an output from the VCO to an input on this algorithm. This is only required during calibration, and can be disconnected afterwards (unless you're using continuous mode, as described below). To start the calibration, set the 'Start' parameter to 'On'. The module will output a series of voltages, ranging from -4 Volts up to +6 Volts, and analyse the pitch of the resulting signal from the VCO. As it does so, it will draw a graph of the results, which will ideally look like a nice straight line. Once the calibration is complete, the algorithm will continuously modify the pitch CV it receives to achieve the expected frequency from the VCO. To successfully calibrate, the algorithm needs a fairly clean waveform from the VCO – for example a nice sine or triangle wave. If your VCO is unable to provide this, consider using the default calibration and continuous mode, as described below. When discussing this process we may say \"calibrate an output\" or \"calibrate a VCO\" but what is really being calibrated is the combination of the disting NT output and the VCO. Both may in fact be perfectly well calibrated, in terms of tracking, but the absolute pitch of a VCO is usually determined by a physical tuning knob (not to mention temperature and other factors) and so is hard to know precisely. This process saves you having to tune by hand.",
   "categories": [
     "Calibration",
-    "CV Processing",
-    "Oscillator"
+    "Utility",
+    "Pitch"
   ],
   "parameters": [
-    {
-      "name": "Channels",
-      "min": 1,
-      "max": 8,
-      "description": "The number of bus channels to process."
-    },
     {
       "name": "Enable",
       "min": 0,
@@ -41,26 +35,24 @@
       "min": 0,
       "max": 1000,
       "default": 50,
-      "description": "The maximum voltage error that continuous calibration mode will attempt to correct – beyond this, it assumes it has just failed to track the pitch correctly.",
-      "unit": "mV"
+      "description": "The maximum voltage error that continuous calibration mode will attempt to correct – beyond this, it assumes it has just failed to track the pitch correctly."
     },
     {
       "name": "Time",
       "min": 0.1,
       "max": 10.0,
       "default": 1.0,
-      "description": "The time constant for continuous mode correction. Use a high value if you just want to correct for long-term oscillator drift; use a low value for rapid, autotune-like pitch correction.",
-      "unit": "s"
+      "description": "The time constant for continuous mode correction. Use a high value if you just want to correct for long-term oscillator drift; use a low value for rapid, autotune-like pitch correction."
     }
   ],
   "input_ports": [
     {
       "name": "Pitch CV",
-      "description": "The pitch CV input from another algorithm or module."
+      "description": "The pitch CV from another algorithm (e.g. Quantizer) or module to be calibrated"
     },
     {
-      "name": "Audio",
-      "description": "The VCO output audio signal used during calibration."
+      "name": "VCO Audio Output",
+      "description": "The audio output from the VCO, connected during calibration to analyse pitch"
     },
     {
       "name": "CV input",
@@ -74,7 +66,7 @@
   "output_ports": [
     {
       "name": "Pitch CV",
-      "description": "The calibrated pitch CV output to connect to the VCO's CV input."
+      "description": "The calibrated pitch CV to connect to the VCO's CV input"
     },
     {
       "name": "CV output",
