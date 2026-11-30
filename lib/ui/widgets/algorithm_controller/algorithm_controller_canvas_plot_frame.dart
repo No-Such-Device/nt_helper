@@ -129,6 +129,7 @@ final class ResolvedAxisTickLayout {
     required this.gridCoordinate,
     required this.labelRect,
     required this.labelVisible,
+    this.tickVisible = true,
   });
 
   final AlgorithmControllerCanvasAxisTick tick;
@@ -141,6 +142,9 @@ final class ResolvedAxisTickLayout {
 
   /// Whether this label fits without colliding with higher-priority labels.
   final bool labelVisible;
+
+  /// Whether this tick's gridline and frame notch are drawn.
+  final bool tickVisible;
 }
 
 /// Complete measured geometry for an opt-in framed scientific plot.
@@ -285,8 +289,9 @@ ResolvedPlotFrameLayout resolvePlotFrameLayout({
 
   final plotRect = Rect.fromLTWH(leftGutterWidth, 0, plotWidth, plotHeight);
 
-  // Place and collision-cull X labels in ascending priority order (endpoints
-  // first, then interior), leaving all underlying gridlines fixed.
+  final centeredGroupedX =
+      plotFrame.xTickMode ==
+      AlgorithmControllerCanvasAxisTickMode.centeredGrouped;
   final xCandidateRects = <Rect>[];
   final xGridCoords = <double>[];
   for (var i = 0; i < plotFrame.xTicks.length; i++) {
@@ -296,18 +301,22 @@ ResolvedPlotFrameLayout resolvePlotFrameLayout({
     xGridCoords.add(gridX);
 
     double left;
-    if (plotFrame.xTicks.length > 1 && i == 0) {
-      left = gridX;
-    } else if (plotFrame.xTicks.length > 1 &&
-        i == plotFrame.xTicks.length - 1) {
-      left = gridX - size.width;
-    } else {
+    if (centeredGroupedX) {
       left = gridX - size.width / 2;
-    }
-    if (left < plotRect.left) {
-      left = plotRect.left;
-    } else if (left + size.width > plotRect.right) {
-      left = math.max(plotRect.left, plotRect.right - size.width);
+    } else {
+      if (plotFrame.xTicks.length > 1 && i == 0) {
+        left = gridX;
+      } else if (plotFrame.xTicks.length > 1 &&
+          i == plotFrame.xTicks.length - 1) {
+        left = gridX - size.width;
+      } else {
+        left = gridX - size.width / 2;
+      }
+      if (left < plotRect.left) {
+        left = plotRect.left;
+      } else if (left + size.width > plotRect.right) {
+        left = math.max(plotRect.left, plotRect.right - size.width);
+      }
     }
     xCandidateRects.add(
       Rect.fromLTWH(
@@ -319,30 +328,76 @@ ResolvedPlotFrameLayout resolvePlotFrameLayout({
     );
   }
 
-  final xOrder = [for (var i = 0; i < plotFrame.xTicks.length; i++) i]
-    ..sort((a, b) {
-      final prio = plotFrame.xTicks[a].priority.compareTo(
-        plotFrame.xTicks[b].priority,
-      );
-      if (prio != 0) return prio;
-      return a.compareTo(b);
-    });
   final xVisible = List<bool>.filled(plotFrame.xTicks.length, false);
+  final xTickVisible = List<bool>.filled(
+    plotFrame.xTicks.length,
+    !centeredGroupedX,
+  );
   final keptXRects = <Rect>[];
-  for (final index in xOrder) {
-    final rect = xCandidateRects[index];
-    final insidePlotWidth =
-        rect.left >= plotRect.left - 0.5 && rect.right <= plotRect.right + 0.5;
-    final fits =
-        insidePlotWidth &&
-        keptXRects.every(
+  if (centeredGroupedX) {
+    final priorityGroups = <int, List<int>>{};
+    for (var i = 0; i < plotFrame.xTicks.length; i++) {
+      priorityGroups.putIfAbsent(plotFrame.xTicks[i].priority, () => []).add(i);
+    }
+    final sortedPriorities = priorityGroups.keys.toList()..sort();
+    for (final priority in sortedPriorities) {
+      final group = priorityGroups[priority]!;
+      var groupFits = true;
+      final groupRects = <Rect>[];
+      for (final index in group) {
+        final rect = xCandidateRects[index];
+        final insidePlotWidth =
+            rect.left >= plotRect.left - 0.5 &&
+            rect.right <= plotRect.right + 0.5;
+        final clearsKept = keptXRects.every(
           (kept) =>
               rect.right + _kMinHorizontalLabelGap <= kept.left ||
               rect.left >= kept.right + _kMinHorizontalLabelGap,
         );
-    if (fits) {
-      xVisible[index] = true;
-      keptXRects.add(rect);
+        final clearsGroup = groupRects.every(
+          (other) =>
+              rect.right + _kMinHorizontalLabelGap <= other.left ||
+              rect.left >= other.right + _kMinHorizontalLabelGap,
+        );
+        if (!insidePlotWidth || !clearsKept || !clearsGroup) {
+          groupFits = false;
+          break;
+        }
+        groupRects.add(rect);
+      }
+      if (groupFits) {
+        for (final index in group) {
+          xVisible[index] = true;
+          xTickVisible[index] = true;
+        }
+        keptXRects.addAll(groupRects);
+      }
+    }
+  } else {
+    final xOrder = [for (var i = 0; i < plotFrame.xTicks.length; i++) i]
+      ..sort((a, b) {
+        final prio = plotFrame.xTicks[a].priority.compareTo(
+          plotFrame.xTicks[b].priority,
+        );
+        if (prio != 0) return prio;
+        return a.compareTo(b);
+      });
+    for (final index in xOrder) {
+      final rect = xCandidateRects[index];
+      final insidePlotWidth =
+          rect.left >= plotRect.left - 0.5 &&
+          rect.right <= plotRect.right + 0.5;
+      final fits =
+          insidePlotWidth &&
+          keptXRects.every(
+            (kept) =>
+                rect.right + _kMinHorizontalLabelGap <= kept.left ||
+                rect.left >= kept.right + _kMinHorizontalLabelGap,
+          );
+      if (fits) {
+        xVisible[index] = true;
+        keptXRects.add(rect);
+      }
     }
   }
 
@@ -353,6 +408,7 @@ ResolvedPlotFrameLayout resolvePlotFrameLayout({
         gridCoordinate: xGridCoords[i],
         labelRect: xCandidateRects[i],
         labelVisible: xVisible[i],
+        tickVisible: xTickVisible[i],
       ),
   ]);
 
@@ -544,6 +600,7 @@ final class _ScientificPlotBackdropPainter extends CustomPainter {
       ..strokeWidth = 1.0;
 
     for (final xTick in layout.xTicks) {
+      if (!xTick.tickVisible) continue;
       final x = xTick.gridCoordinate;
       canvas.drawLine(
         Offset(x, plotRect.top),
@@ -607,6 +664,7 @@ final class _ScientificPlotBackdropPainter extends CustomPainter {
     }
 
     for (final xTick in layout.xTicks) {
+      if (!xTick.tickVisible) continue;
       final x = xTick.gridCoordinate;
       canvas.drawLine(
         Offset(x, plotRect.bottom),
@@ -667,7 +725,8 @@ final class _ScientificPlotBackdropPainter extends CustomPainter {
       if (a[i].tick != b[i].tick ||
           a[i].gridCoordinate != b[i].gridCoordinate ||
           a[i].labelRect != b[i].labelRect ||
-          a[i].labelVisible != b[i].labelVisible) {
+          a[i].labelVisible != b[i].labelVisible ||
+          a[i].tickVisible != b[i].tickVisible) {
         return false;
       }
     }

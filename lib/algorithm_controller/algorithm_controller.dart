@@ -509,6 +509,8 @@ final class AlgorithmControllerCanvasChoiceRail {
 
 enum AlgorithmControllerCanvasPlotStyle { scientific }
 
+enum AlgorithmControllerCanvasAxisTickMode { independent, centeredGrouped }
+
 final class AlgorithmControllerCanvasAxisTick {
   const AlgorithmControllerCanvasAxisTick({
     required this.position,
@@ -539,11 +541,13 @@ final class AlgorithmControllerCanvasPlotFrame {
     required this.style,
     this.xTicks = const [],
     this.yTicks = const [],
+    this.xTickMode = AlgorithmControllerCanvasAxisTickMode.independent,
   });
 
   final AlgorithmControllerCanvasPlotStyle style;
   final List<AlgorithmControllerCanvasAxisTick> xTicks;
   final List<AlgorithmControllerCanvasAxisTick> yTicks;
+  final AlgorithmControllerCanvasAxisTickMode xTickMode;
 }
 
 enum AlgorithmControllerCanvasInteractionEventType {

@@ -923,10 +923,21 @@ final class _AlgorithmControllerDocumentParser {
     final yTicks = rawYTicks == null
         ? const <AlgorithmControllerCanvasAxisTick>[]
         : _canvasAxisTicks(rawYTicks, '$path.y_ticks');
+    final rawXTickMode = frame['x_tick_mode'];
+    final xTickMode = switch (rawXTickMode) {
+      null ||
+      'independent' => AlgorithmControllerCanvasAxisTickMode.independent,
+      'centered_grouped' =>
+        AlgorithmControllerCanvasAxisTickMode.centeredGrouped,
+      _ => throw LuaAlgorithmControllerException(
+        '$path.x_tick_mode must be "independent" or "centered_grouped"',
+      ),
+    };
     return AlgorithmControllerCanvasPlotFrame(
       style: style,
       xTicks: xTicks,
       yTicks: yTicks,
+      xTickMode: xTickMode,
     );
   }
 
