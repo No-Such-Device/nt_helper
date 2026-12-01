@@ -32,6 +32,7 @@ import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_c
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_plot_frame.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_section_controller.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/lua_algorithm_controller_view.dart';
+import 'package:nt_helper/ui/widgets/algorithm_controller/parametric_eq_q_readout.dart';
 import 'package:nt_helper/ui/widgets/slot_detail_view.dart';
 import 'package:nt_helper/ui/widgets/slot_editor_action_bar.dart';
 import 'package:nt_helper/ui/widgets/slot_editor_mode.dart';
@@ -318,32 +319,23 @@ void main() {
     final readout = find.byKey(
       const ValueKey('algorithm-controller-canvas-readout'),
     );
-    final qRow = find.byKey(
-      const ValueKey('algorithm-controller-canvas-selection-slider'),
+    expect(
+      find.byKey(
+        const ValueKey('algorithm-controller-canvas-selection-slider'),
+      ),
+      findsNothing,
     );
-    final slider = find.descendant(of: qRow, matching: find.byType(Slider));
     final rect = tester.getRect(surface);
-    final qRect = tester.getRect(qRow);
     final q = _paramNum(slot, '1:1:Q');
     final peak = _bandPoint(rect, 2800 / 16383, 0);
     final readouts = <String>[];
-    final labels = <String>[];
     void sample() {
       final summary = find.descendant(
         of: readout,
         matching: find.textContaining('Channel 1 · Band 1 · Peak'),
       );
       readouts.add(tester.widget<Text>(summary).data!);
-      final value = find.descendant(
-        of: qRow,
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Text && widget.data != 'Q' && widget.data != 'Band 1',
-        ),
-      );
-      labels.add(tester.widget<Text>(value).data!);
       expect(tester.getRect(surface), rect);
-      expect(tester.getRect(qRow), qRect);
     }
 
     await _mouseClick(tester, peak);
@@ -356,19 +348,15 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(tester.widget<Slider>(slider).value, 114);
     sample();
 
-    final sliderRect = tester.getRect(slider);
-    final drag = await tester.startGesture(
-      sliderRect.center,
-      kind: PointerDeviceKind.mouse,
-    );
-    await drag.moveTo(Offset(sliderRect.right - 1, sliderRect.center.dy));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    final drag = await tester.startGesture(peak, kind: PointerDeviceKind.mouse);
+    await drag.moveTo(Offset(peak.dx, rect.top));
     await tester.pump();
-    expect(tester.widget<Slider>(slider).value, 127);
     sample();
     await drag.up();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     sample();
 
@@ -384,10 +372,13 @@ void main() {
     sample();
 
     await _mouseClick(tester, _bandPoint(rect, 12000 / 16383, 0));
-    expect(
-      find.descendant(of: qRow, matching: find.text('N/A')),
-      findsOneWidget,
+    final band2Summary = tester.widget<Text>(
+      find.descendant(
+        of: readout,
+        matching: find.textContaining('Channel 1 · Band 2 · Low shelf'),
+      ),
     );
+    expect(band2Summary.data, isNot(contains('Q ')));
 
     expect(writes, [
       (algorithmIndex: 4, parameterNumber: q, value: 114, changing: false),
@@ -395,7 +386,6 @@ void main() {
       (algorithmIndex: 4, parameterNumber: q, value: 127, changing: false),
     ]);
     const values = ['10.2', '10.6', '18.0', '18.0', '18.0', '10.6', '—'];
-    expect(labels, values);
     expect(
       readouts.map((summary) => summary.split(' · ').last),
       values.map((value) => 'Q $value'),
@@ -781,7 +771,6 @@ void main() {
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     sections.controllerFor('root/0').expand();
-    sections.controllerFor('root/0/2').expand();
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     sections.controllerFor('root/1').expand();
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
@@ -828,7 +817,8 @@ void main() {
       writes.clear();
     }
 
-    final toggle = find.widgetWithText(SwitchListTile, 'Enabled');
+    expect(find.text('Band 1'), findsNothing);
+    expect(find.widgetWithText(SwitchListTile, 'Enabled'), findsNothing);
     expect(digit, findsOneWidget);
     expect(neighbor, findsOneWidget);
     expect(writes, isEmpty);
@@ -839,14 +829,13 @@ void main() {
     expect(digitSemantics(digit).hasAction(ui.SemanticsAction.tap), isTrue);
     expect(on(digit), isFalse);
     expect(on(neighbor), isTrue);
-    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
     expect(targets(1), hasLength(3));
     expect(targets(2), hasLength(4));
 
     await tester.tap(digit);
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expectEnableWrite(1);
-    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    expect(on(digit), isTrue);
     final enabledCurve = curve(1);
     expect(enabledCurve, isNot(equals(offCurve)));
     expect(targets(1), hasLength(4));
@@ -864,7 +853,6 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expectEnableWrite(0);
     expect(on(digit), isFalse);
-    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
     expect(
       targets(1).map((target) => target.id),
       isNot(contains('eq-ch1-band1')),
@@ -919,7 +907,7 @@ void main() {
     expect(state.slots[slotIndex].values, originalValues);
 
     acceptWrite = false;
-    await tester.tap(toggle);
+    await tester.tap(digit);
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expectEnableWrite(1);
     expect(on(digit), isFalse);
@@ -927,12 +915,11 @@ void main() {
     updateReadback({enableNumber: 1});
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expect(on(digit), isTrue);
-    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
     expect(find.textContaining('Channel 1 · Band 1 · Peak'), findsOneWidget);
     expect(curve(1), equals(enabledCurve));
 
     acceptWrite = true;
-    await tester.tap(toggle);
+    await tester.tap(digit);
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     expectEnableWrite(0);
     expect(on(digit), isFalse);
@@ -940,8 +927,6 @@ void main() {
     expect(curve(2), equals(otherCurve));
     expect(state.slots[slotIndex].values, originalValues);
     expect(sections.controllerFor('root/0').isExpanded, isTrue);
-    expect(sections.controllerFor('root/0/2').isExpanded, isTrue);
-    expect(sections.controllerFor('root/0/3').isExpanded, isFalse);
     expect(sections.controllerFor('root/1').isExpanded, isTrue);
 
     updateReadback({
@@ -961,8 +946,6 @@ void main() {
     expectEnableWrite(1);
     expect(on(digit), isTrue);
 
-    sections.controllerFor('root/0/2').collapse();
-    await tester.pumpAndSettle(const Duration(milliseconds: 500));
     await tester.ensureVisible(neighbor);
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     await tester.tap(neighbor, kind: PointerDeviceKind.mouse);
@@ -1027,7 +1010,6 @@ void main() {
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     sections.controllerFor('root/0').expand();
-    sections.controllerFor('root/0/3').expand();
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     Finder digit(int band) =>
         find.bySemanticsLabel('Channel 1 · Band $band Enable');
@@ -1105,14 +1087,7 @@ void main() {
     expect(band2Data.flagsCollection.isEnabled, ui.Tristate.isFalse);
     expect(band2Data.hasAction(ui.SemanticsAction.tap), isFalse);
     await tester.tap(digit(2));
-    expect(
-      tester
-          .widget<SwitchListTile>(
-            find.widgetWithText(SwitchListTile, 'Enabled'),
-          )
-          .onChanged,
-      isNull,
-    );
+    expect(find.widgetWithText(SwitchListTile, 'Enabled'), findsNothing);
     Focus.of(tester.element(caption(1))).requestFocus();
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -2150,16 +2125,25 @@ void main() {
         );
         await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
-        expect(find.text('Band 1'), findsOneWidget);
-        expect(find.text('Band 2'), findsOneWidget);
+        expect(find.text('Band 1'), findsNothing);
+        expect(find.text('Band 2'), findsNothing);
         expect(find.text('Bus width'), findsOneWidget);
 
-        // Tap existing Type choice chip ("Low shelf") in Band 1 -> writes ONLY 1:1:Type = 4!
+        // Select Band 1 on plot and tap Type rail ("Low shelf") -> writes ONLY 1:1:Type = 4!
+        final fallbackSurface = find.byKey(
+          const ValueKey('algorithm-controller-canvas-surface'),
+        );
+        await _mouseClick(
+          tester,
+          _bandPoint(tester.getRect(fallbackSurface), 6000 / 16383, 4.5),
+        );
         writes.clear();
-        final lowShelfChip = find.widgetWithText(ChoiceChip, 'Low shelf').first;
-        await tester.ensureVisible(lowShelfChip);
+        final lowShelfRailBtn = find.byKey(
+          const ValueKey('algorithm-controller-canvas-choice-option:ls'),
+        );
+        await tester.ensureVisible(lowShelfRailBtn);
         await tester.pumpAndSettle(const Duration(milliseconds: 500));
-        await tester.tap(lowShelfChip);
+        await tester.tap(lowShelfRailBtn);
         await tester.pump();
 
         expect(writes, hasLength(1));
@@ -2555,6 +2539,7 @@ void main() {
         // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
         env.realCubit.emit(syncState.copyWith(slots: externalQSlots));
         await tester.pump();
+        await tester.pump();
         expect(
           (env.realCubit.state as DistingStateSynchronized)
               .slots[4]
@@ -2690,6 +2675,7 @@ void main() {
         // Change Type back to Peak (6) in same session -> Frequency and Q stay modeled.
         emitSlotTransform((s) => _withParamValues(s, {typeParam: 6}));
         await tester.pump();
+        await tester.pump();
         expect(statusBadgeText(tester), '<none>');
         final backToPeak = readoutSemanticValue(tester);
         expect(
@@ -2781,6 +2767,7 @@ void main() {
         // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
         env.realCubit.emit(stBeforePreset.copyWith(presetName: 'New Preset'));
         await tester.pump();
+        await tester.pump();
         expect(statusBadgeText(tester), '<none>');
         expect(
           readoutSemanticValue(tester),
@@ -2812,6 +2799,7 @@ void main() {
         env.realCubit.emit(
           stBeforeReconnect.copyWith(disting: _MockMidiManager()),
         );
+        await tester.pump();
         await tester.pump();
         expect(statusBadgeText(tester), '<none>');
         expect(
@@ -3446,27 +3434,27 @@ void main() {
           );
           expect(
             updated.ch1RailToQSlider,
-            closeTo(10.0, 1.0),
+            isNull,
             reason:
-                '${cfg.label}: Channel 1 Q slider sits 10px below choice rail',
+                '${cfg.label}: Channel 1 omits standalone Q selection slider',
           );
           expect(
             updated.ch2RailToQSlider,
-            closeTo(10.0, 1.0),
+            isNull,
             reason:
-                '${cfg.label}: Channel 2 Q slider sits 10px below choice rail',
+                '${cfg.label}: Channel 2 omits standalone Q selection slider',
           );
           expect(
             updated.ch1QSliderToBusWidth,
             closeTo(10.0, 1.0),
             reason:
-                '${cfg.label}: Channel 1 has only standard 10px gap between Q slider and Bus width (no disclaimer space)',
+                '${cfg.label}: Channel 1 has only standard 10px gap between choice rail and Bus width (no Q slider or disclaimer space)',
           );
           expect(
             updated.ch2QSliderToBusWidth,
             closeTo(10.0, 1.0),
             reason:
-                '${cfg.label}: Channel 2 has only standard 10px gap between Q slider and Bus width (no disclaimer space)',
+                '${cfg.label}: Channel 2 has only standard 10px gap between choice rail and Bus width (no Q slider or disclaimer space)',
           );
           expect(
             find.textContaining('not measured audio'),
@@ -3478,7 +3466,7 @@ void main() {
             findsNothing,
           );
           expect(find.text('Bus width'), findsNWidgets(2));
-          expect(find.text('Band 1'), findsNWidgets(2));
+          expect(find.text('Band 1'), findsNothing);
           expect(tester.takeException(), isNull);
         }
 
@@ -3835,36 +3823,28 @@ void main() {
             Rect readout,
             Rect chart,
             Rect rail,
-            Rect qSlider,
             double busWidthTop,
-            double band1Top,
             Map<String, Rect> buttons,
           })
           measureAll() {
-            final qSliderFinder = find.byKey(
-              const ValueKey('algorithm-controller-canvas-selection-slider'),
+            expect(
+              find.byKey(
+                const ValueKey('algorithm-controller-canvas-selection-slider'),
+              ),
+              findsNothing,
             );
+            expect(find.text('Band 1'), findsNothing);
             final busWidthRow = find
                 .ancestor(
                   of: find.text('Bus width').first,
                   matching: find.byType(Row),
                 )
                 .first;
-            final band1Tile = find
-                .ancestor(
-                  of: find.byKey(
-                    const ValueKey('algorithm-controller-section:root/0/2'),
-                  ),
-                  matching: find.byType(Card),
-                )
-                .first;
             return (
               readout: tester.getRect(readoutFinder),
               chart: tester.getRect(surfaceFinder),
               rail: tester.getRect(railFinder),
-              qSlider: tester.getRect(qSliderFinder),
               busWidthTop: tester.getTopLeft(busWidthRow).dy,
-              band1Top: tester.getTopLeft(band1Tile).dy,
               buttons: {
                 for (final id in orderedOptionIds)
                   id: tester.getRect(
@@ -3881,9 +3861,7 @@ void main() {
               Rect readout,
               Rect chart,
               Rect rail,
-              Rect qSlider,
               double busWidthTop,
-              double band1Top,
               Map<String, Rect> buttons,
             })
             baseline,
@@ -3916,16 +3894,10 @@ void main() {
             assertRect(now.readout, baseline.readout, 'readout');
             assertRect(now.chart, baseline.chart, 'chart');
             assertRect(now.rail, baseline.rail, 'rail');
-            assertRect(now.qSlider, baseline.qSlider, 'qSlider');
             expect(
               (now.busWidthTop - baseline.busWidthTop).abs(),
               lessThanOrEqualTo(0.5),
               reason: '${cfg.label} $phase busWidth top drift',
-            );
-            expect(
-              (now.band1Top - baseline.band1Top).abs(),
-              lessThanOrEqualTo(0.5),
-              reason: '${cfg.label} $phase band1 top drift',
             );
             for (final id in orderedOptionIds) {
               assertRect(now.buttons[id]!, baseline.buttons[id]!, 'btn:$id');
@@ -4388,11 +4360,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle(const Duration(milliseconds: 500));
-        // Expand Channel 1, Band 1 (for named ChoiceChip sync), and Channel 2.
+        // Expand Channel 1 and Channel 2 (no collapsible Band sections exist).
         sections.controllerFor('root/0').expand();
-        sections.controllerFor('root/0/2').expand();
         sections.controllerFor('root/1').expand();
         await tester.pumpAndSettle(const Duration(milliseconds: 500));
+        expect(find.text('Band 1'), findsNothing);
 
         final ch1Canvas = find.byKey(
           const ValueKey('algorithm-controller-canvas:root/0/0'),
@@ -4443,22 +4415,17 @@ void main() {
         expect(writes.single.value, 4);
         expect(writes.single.changing, isFalse);
 
-        // Named fallback syncing: Band 1's ChoiceChip 'Low shelf' changes Type ->
-        // Channel 1 rail immediately reflects Low shelf selected.
+        // External/generic-view Type update sync: updating 1:1:Type -> Low shelf (4)
+        // causes Channel 1 rail to immediately reflect Low shelf selected.
         writes.clear();
-        final ch1Section = find.byKey(
-          const ValueKey('algorithm-controller-section:root/0'),
-        );
-        final b1ChoiceChip = find.descendant(
-          of: ch1Section,
-          matching: find.widgetWithText(ChoiceChip, 'Low shelf'),
-        );
-        await tester.ensureVisible(b1ChoiceChip.first);
-        await tester.tap(b1ChoiceChip.first);
-        await tester.pumpAndSettle(const Duration(milliseconds: 500));
-        expect(writes, hasLength(1));
-        expect(writes.single.parameterNumber, ch1B1Type);
-        expect(writes.single.value, 4);
+        {
+          final idx = slot.algorithm.algorithmIndex;
+          final slots = List<Slot>.from(currentState.slots);
+          slots[idx] = _withParamValues(slots[idx], {ch1B1Type: 4});
+          currentState = currentState.copyWith(slots: slots);
+          stateStream.add(currentState);
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
+        }
         final ch1LsBtn = find.descendant(
           of: ch1Canvas,
           matching: find.byKey(
@@ -4478,7 +4445,7 @@ void main() {
               .properties
               .selected,
           isTrue,
-          reason: 'rail must stay synced with named ChoiceChip fallback',
+          reason: 'rail must stay synced with external Type updates',
         );
 
         // Stale callback / fencing checks on Channel 1 Band 1 (currently Low shelf = 4).
@@ -5175,7 +5142,9 @@ void main() {
         final b2Q = _paramNum(slot, '1:2:Q');
         final b1Type = _paramNum(slot, '1:1:Type');
 
-        await tester.binding.setSurfaceSize(const Size(760, 720));
+        // Use a compact height so the 1-channel EQ overflows vertically and
+        // gutter wheel scroll exercises real parent scrollable movement.
+        await tester.binding.setSurfaceSize(const Size(760, 420));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         await tester.pumpWidget(
@@ -5312,11 +5281,12 @@ void main() {
         // 4) Type rail stays bound for selected Band 1 -> writes exact Low shelf enum.
         writes.clear();
         await _mouseClick(tester, b1Center);
-        await tester.tap(
-          find.byKey(
-            const ValueKey('algorithm-controller-canvas-choice-option:ls'),
-          ),
+        final lsBtn = find.byKey(
+          const ValueKey('algorithm-controller-canvas-choice-option:ls'),
         );
+        await tester.ensureVisible(lsBtn);
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
+        await tester.tap(lsBtn);
         await tester.pumpAndSettle(const Duration(milliseconds: 500));
         expect(writes, hasLength(1));
         expect(writes.single.parameterNumber, b1Type);
@@ -5428,9 +5398,9 @@ void main() {
     );
   });
 
-  group('EQ Q slider above Bus width', () {
+  group('Opt-in canvas selection_slider consumer above Bus width', () {
     testWidgets(
-      'places one native Q slider immediately above each channel Bus width, isolates per-channel selection, enforces Q-only writes/keyboard/bounds/sync/same-value suppression, and fences stale mid-drag releases',
+      'custom EQ omits standalone Q slider while opt-in selection_slider consumers keep per-channel isolation, Q-only writes/keyboard/bounds/sync/same-value suppression, and stale mid-drag fencing',
       (tester) async {
         final baseSlot = await _eqpaSlot(
           resolver,
@@ -5534,8 +5504,35 @@ void main() {
         );
         addTearDown(sections.dispose);
 
+        // Build an opt-in selection_slider consumer script (non-EQ) to prove
+        // shared selection_slider host behavior remains intact even though
+        // bundled parametric_eq.lua omits it.
+        final consumerSource = eqSource
+            .replaceFirst(
+              'table.insert(targets, target)',
+              '''if supports_q(filter_type) and band.q.io_flags == 0 then
+        target.selection_slider = {
+          parameter = band.q.number,
+          step = 1,
+          enabled = is_writable(band.q)
+        }
+      end
+      table.insert(targets, target)''',
+            )
+            .replaceFirst(
+              'choice_rail = FILTER_TYPE_RAIL,',
+              '''choice_rail = FILTER_TYPE_RAIL,
+        selection_slider = {
+          label = "Q",
+          idle_hint = "Select band",
+          unavailable_label = "N/A"
+        },''',
+            );
+
+        // First verify the actual bundled parametric_eq.lua omits the Q slider.
         await tester.pumpWidget(
           _LiveEqHarness(
+            key: const ValueKey('bundled-eq-no-q-slider'),
             cubit: cubit,
             slotIndex: slot.algorithm.algorithmIndex,
             source: eqSource,
@@ -5544,11 +5541,26 @@ void main() {
           ),
         );
         await tester.pumpAndSettle(const Duration(milliseconds: 500));
+        expect(
+          find.byKey(
+            const ValueKey('algorithm-controller-canvas-selection-slider'),
+          ),
+          findsNothing,
+        );
+
+        await tester.pumpWidget(
+          _LiveEqHarness(
+            key: const ValueKey('opt-in-selection-slider-consumer'),
+            cubit: cubit,
+            slotIndex: slot.algorithm.algorithmIndex,
+            source: consumerSource,
+            units: metadataUnits,
+            sectionController: sections,
+          ),
+        );
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
         sections.controllerFor('root/0').expand();
-        sections
-            .controllerFor('root/0/2')
-            .expand(); // Channel 1 Band 1 fallback
         sections.controllerFor('root/1').expand();
         await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
@@ -5643,7 +5655,7 @@ void main() {
         );
         expect(ch2QRect.width, closeTo(ch2BusWidthRect.width, 0.5));
 
-        // No duplicate Q slider in readout or on plot surface; named Band 1 Q fallback preserved.
+        // No duplicate Q slider in readout or on plot surface.
         expect(
           find.descendant(
             of: find.byKey(
@@ -5661,13 +5673,6 @@ void main() {
             matching: find.byType(Slider),
           ),
           findsNothing,
-        );
-        final ch1Band1Section = find.byKey(
-          const ValueKey('algorithm-controller-section:root/0/2'),
-        );
-        expect(
-          find.descendant(of: ch1Band1Section, matching: find.text('Q')),
-          findsOneWidget,
         );
 
         // Idle state: both channels reserved and inactive; never defaults to Band 1; zero writes on render or tap.
@@ -5755,22 +5760,6 @@ void main() {
         expect(find.text('Synced'), findsNothing);
         expect(find.text('Unconfirmed'), findsNothing);
 
-        // Named Band 1 Q fallback slider is also synced to 49.
-        final namedQSliderFinder = find.descendant(
-          of: find
-              .ancestor(
-                of: find.descendant(
-                  of: ch1Band1Section,
-                  matching: find.text('Q'),
-                ),
-                matching: find.byType(Row),
-              )
-              .first,
-          matching: find.byType(Slider),
-        );
-        expect(tester.widget<Slider>(namedQSliderFinder).value, 49.0);
-        expect(tester.widget<Slider>(namedQSliderFinder).label, '0.742');
-
         // Drag Q slider: writes ONLY 1:1:Q (changing: true then false), never Bus width or other params.
         writes.clear();
         final ch1SliderWidget = tester.widget<Slider>(ch1QInput);
@@ -5795,7 +5784,6 @@ void main() {
         expect(writes.last.changing, isFalse);
         expect(writes.where((w) => w.parameterNumber == ch1Width), isEmpty);
         expect(tester.widget<Slider>(ch1QInput).value, 80.0);
-        expect(tester.widget<Slider>(namedQSliderFinder).value, 80.0);
 
         // Same-value tap/end with zero movement emits zero writes.
         writes.clear();
@@ -5819,12 +5807,17 @@ void main() {
         expect(writes.single.parameterNumber, ch1B1Q);
         expect(writes.single.value, 81);
         expect(tester.widget<Slider>(ch1QInput).value, 81.0);
-        expect(tester.widget<Slider>(namedQSliderFinder).value, 81.0);
 
-        // Sync from named Band 1 Q slider -> top Q slider updates to 95.
+        // Sync from external Cubit update -> top Q slider updates to 95.
         writes.clear();
-        tester.widget<Slider>(namedQSliderFinder).onChangeEnd!(95.0);
-        await tester.pumpAndSettle(const Duration(milliseconds: 500));
+        {
+          final idx = slot.algorithm.algorithmIndex;
+          final slots = List<Slot>.from(currentState.slots);
+          slots[idx] = _withParamValues(slots[idx], {ch1B1Q: 95});
+          currentState = currentState.copyWith(slots: slots);
+          stateStream.add(currentState);
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
+        }
         expect(tester.widget<Slider>(ch1QInput).value, 95.0);
 
         // Channel 2 Band 1 custom descriptor bounds (10..90) respected independently of Channel 1.
@@ -6053,7 +6046,9 @@ void main() {
           stateStream.add(currentState);
         });
 
-        await tester.binding.setSurfaceSize(const Size(760, 720));
+        // Use a compact height so the 1-channel EQ overflows vertically and
+        // gutter wheel scroll exercises real parent scrollable movement.
+        await tester.binding.setSurfaceSize(const Size(760, 420));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         final sections = AlgorithmControllerSectionController(
@@ -6311,7 +6306,9 @@ void main() {
           stateStream.add(currentState);
         });
 
-        await tester.binding.setSurfaceSize(const Size(760, 720));
+        // Use a compact height so the 1-channel EQ overflows vertically and
+        // gutter wheel scroll exercises real parent scrollable movement.
+        await tester.binding.setSurfaceSize(const Size(760, 420));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         final sections = AlgorithmControllerSectionController(
@@ -6739,17 +6736,27 @@ void main() {
         // 14) Mid-gesture reconnect drops captured PanZoom stream with zero further writes.
         scrollable.position.jumpTo(120.0);
         await tester.pumpAndSettle(const Duration(milliseconds: 500));
-        // Select Band 3 (2nd-order HP, Q=51) and verify selection Q slider stays synced with PanZoom!
+        // Select Band 3 (2nd-order HP, Q=51) and verify live Q readout stays synced with PanZoom
+        // while standalone Q selection slider remains absent!
         await _mouseClick(tester, b3Hp2Pos);
         await tester.pumpAndSettle(const Duration(milliseconds: 500));
-        final ch1QInput = find
-            .byKey(
-              const ValueKey(
-                'algorithm-controller-canvas-selection-slider-input',
-              ),
-            )
+        expect(
+          find.byKey(
+            const ValueKey(
+              'algorithm-controller-canvas-selection-slider-input',
+            ),
+          ),
+          findsNothing,
+        );
+        final ch1Readout = find
+            .byKey(const ValueKey('algorithm-controller-canvas-readout'))
             .first;
-        expect(tester.widget<Slider>(ch1QInput).value, 51.0);
+        expect(
+          tester.widget<Semantics>(ch1Readout).properties.value,
+          contains(
+            'Q ${formatParametricEqQReadout(51, minimum: 0, maximum: 127)}',
+          ),
+        );
 
         writes.clear();
         await dispatchPanZoom(
@@ -6757,7 +6764,12 @@ void main() {
           const [Offset(0, 6), Offset(0, 6)], // +12 -> Q 52
         );
         expect(writes.map((w) => (w.parameterNumber, w.value)), [(ch1B3Q, 52)]);
-        expect(tester.widget<Slider>(ch1QInput).value, 52.0);
+        expect(
+          tester.widget<Semantics>(ch1Readout).properties.value,
+          contains(
+            'Q ${formatParametricEqQReadout(52, minimum: 0, maximum: 127)}',
+          ),
+        );
         expect(scrollable.position.pixels, closeTo(120.0, 0.001));
 
         writes.clear();
@@ -6873,7 +6885,9 @@ void main() {
           await midi.closeControllers();
         });
 
-        await tester.binding.setSurfaceSize(const Size(760, 720));
+        // Use a compact height so the 1-channel EQ overflows vertically and
+        // gutter wheel scroll exercises real parent scrollable movement.
+        await tester.binding.setSurfaceSize(const Size(760, 420));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         final sections = AlgorithmControllerSectionController(
@@ -7465,8 +7479,15 @@ void main() {
               find.byKey(
                 const ValueKey('algorithm-controller-canvas-selection-slider'),
               ),
+              findsNothing,
+              reason: '$label: custom EQ omits standalone Q slider',
+            );
+            expect(
+              find.byKey(
+                const ValueKey('algorithm-controller-canvas-choice-rail'),
+              ),
               findsOneWidget,
-              reason: '$label: first channel Q slider visible immediately',
+              reason: '$label: first channel Type rail visible immediately',
             );
             expect(
               find.byKey(const ValueKey('algorithm-controller-canvas-readout')),
@@ -7479,19 +7500,15 @@ void main() {
               reason: '$label: Channel 1 idle readout visible immediately',
             );
             expect(
-              sections.controllerFor('root/0/2').isExpanded,
-              !initiallyCollapsed,
-              reason:
-                  '$label: nested Band 1 must keep its current baseline default',
+              find.text('Band 1'),
+              findsNothing,
+              reason: '$label: custom EQ omits collapsible Band sections',
             );
-            if (initiallyCollapsed) {
-              expect(
-                find.text('Enabled'),
-                findsNothing,
-                reason:
-                    '$label: nested Band controls remain collapsed when startPagesCollapsed=true',
-              );
-            }
+            expect(
+              find.text('Enabled'),
+              findsNothing,
+              reason: '$label: no nested Band Enabled switch tile exists',
+            );
             if (channelCount > 1) {
               expect(
                 sections.controllerFor('root/1').isExpanded,
@@ -7578,7 +7595,7 @@ void main() {
         expect(find.text('Channel 2'), findsOneWidget);
         expect(find.text('Channel 3'), findsOneWidget);
         expect(sections.controllerFor('root/0').isExpanded, isTrue);
-        expect(sections.controllerFor('root/0/2').isExpanded, isFalse);
+        expect(find.text('Band 1'), findsNothing);
         expect(sections.controllerFor('root/1').isExpanded, isFalse);
         expect(
           find.textContaining('Channel 2 · Select or drag a numbered band'),
@@ -8213,15 +8230,17 @@ void main() {
         final railFinder = find.byKey(
           const ValueKey('algorithm-controller-canvas-choice-rail'),
         );
-        final qFinder = find.byKey(
-          const ValueKey('algorithm-controller-canvas-selection-slider'),
+        expect(
+          find.byKey(
+            const ValueKey('algorithm-controller-canvas-selection-slider'),
+          ),
+          findsNothing,
         );
 
         final surfaceRectBefore = tester.getRect(surfaceFinder);
         final frameRectBefore = tester.getRect(frameFinder);
         final readoutRectBefore = tester.getRect(readoutFinder);
         final railRectBefore = tester.getRect(railFinder);
-        final qRectBefore = tester.getRect(qFinder);
         final b1Center = _bandPoint(surfaceRectBefore, 3400 / 16383.0, 6.0);
         final b2Center = _bandPoint(surfaceRectBefore, 12400 / 16383.0, 4.0);
         final radiusPx =
@@ -8486,7 +8505,6 @@ void main() {
         expect(tester.getRect(surfaceFinder), surfaceRectBefore);
         expect(tester.getRect(readoutFinder), readoutRectBefore);
         expect(tester.getRect(railFinder), railRectBefore);
-        expect(tester.getRect(qFinder), qRectBefore);
         expect(sections.controllerFor('root/0').isExpanded, isTrue);
         expect(sections.controllerFor('root/1').isExpanded, isFalse);
         expect(

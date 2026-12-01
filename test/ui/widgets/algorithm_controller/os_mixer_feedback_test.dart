@@ -12,11 +12,14 @@ import 'package:nt_helper/domain/disting_nt_sysex.dart';
 import 'package:nt_helper/domain/i_disting_midi_manager.dart';
 import 'package:nt_helper/models/device_io_profile.dart';
 import 'package:nt_helper/models/firmware_version.dart';
+import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_canvas_input.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/algorithm_controller_section_controller.dart';
 import 'package:nt_helper/ui/widgets/algorithm_controller/lua_algorithm_controller_view.dart';
+import 'package:nt_helper/ui/widgets/algorithm_controller/mixer_top_strip_view.dart';
 import 'package:nt_helper/ui/widgets/routing/bus_picker_dialog.dart';
 import 'package:nt_helper/ui/widgets/routing/bus_selection_field.dart';
 import 'package:nt_helper/ui/widgets/routing/bus_selection_model.dart';
+import 'package:nt_helper/util/ui_helpers.dart';
 
 class _MockDistingCubit extends Mock implements DistingCubit {}
 
@@ -173,7 +176,7 @@ Slot _buildMixerSlot({
       min: -700,
       max: 60,
       defaultValue: 0,
-      unit: 13,
+      unit: 3,
       powerOfTen: -1,
     ),
   );
@@ -289,7 +292,7 @@ Slot _buildMixerSlot({
         min: -700,
         max: 60,
         defaultValue: -700,
-        unit: 13,
+        unit: 3,
         powerOfTen: -1,
       ),
     );
@@ -300,7 +303,7 @@ Slot _buildMixerSlot({
           min: -100,
           max: 100,
           defaultValue: 0,
-          unit: 2,
+          unit: 4,
           powerOfTen: 0,
         ),
       );
@@ -333,7 +336,7 @@ Slot _buildMixerSlot({
         min: 0,
         max: 0,
         defaultValue: 0,
-        unit: 26,
+        unit: 18,
         powerOfTen: 0,
         stringValue: nameOverrides['$ch:Name'] ?? '',
       ),
@@ -345,7 +348,7 @@ Slot _buildMixerSlot({
           min: -700,
           max: 60,
           defaultValue: -700,
-          unit: 13,
+          unit: 3,
           powerOfTen: -1,
         ),
       );
@@ -400,22 +403,15 @@ void main() {
       File('assets/metadata/full_metadata.json').readAsStringSync(),
     ) as Map<String, dynamic>;
     final tables = metadataJson['tables'] as Map<String, dynamic>;
-    _canonicalUnits = [
-      '',
-      '',
-      '%',
-      'Hz',
-      'ms',
-      's',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      'dB',
-    ];
+    final metadataCache = tables['metadataCache'] as List<dynamic>? ?? const [];
+    final unitCacheEntry = metadataCache
+        .cast<Map<String, dynamic>>()
+        .firstWhere(
+          (entry) => entry['cacheKey'] == 'unit_strings_ordered_list',
+        );
+    _canonicalUnits = (jsonDecode(
+      unitCacheEntry['cacheValue'] as String,
+    ) as List<dynamic>).cast<String>();
     _metadataByGuid = {
       for (final algo in (tables['algorithms'] as List<dynamic>))
         (algo as Map<String, dynamic>)['guid'] as String: algo,
@@ -571,12 +567,19 @@ void main() {
         expect(writes.single.value, -700);
         expect(writes.single.changing, isFalse);
 
-        // Repeated double-click while already at declared default -> zero writes.
+        // Dec 1 Item 6: Double-click while at true -70 dB floor (-700) writes 0 dB ONCE!
         writes.clear();
         await _mouseDoubleClick(tester, ch1GainRect.center);
-        expect(writes, isEmpty);
+        expect(writes, hasLength(1));
+        expect(
+          writes.single.parameterNumber,
+          _paramNumber(stereoSlot, '1:Gain'),
+        );
+        expect(writes.single.value, 0);
+        expect(writes.single.changing, isFalse);
 
         // Double-click Channel 1 Pan -> declared default (0 = Center).
+        writes.clear();
         final panRect = tester.getRect(
           find.byKey(const ValueKey('mixer-top-strip:channel:1:pan:control')),
         );
@@ -589,7 +592,8 @@ void main() {
         expect(writes.single.value, 0);
         expect(writes.single.changing, isFalse);
 
-        // Double-click Channel 1 Send 1 -> declared default (-700).
+        // Double-click Channel 1 Send 1 (at -60) -> declared default (-700),
+        // then double-click at true floor (-700) -> 0 dB ONCE!
         writes.clear();
         final sendRect = tester.getRect(
           find.byKey(
@@ -605,7 +609,17 @@ void main() {
         expect(writes.single.value, -700);
         expect(writes.single.changing, isFalse);
 
-        // Double-click Main Gain -> declared default (0 = 0.0 dB).
+        writes.clear();
+        await _mouseDoubleClick(tester, sendRect.center);
+        expect(writes, hasLength(1));
+        expect(
+          writes.single.parameterNumber,
+          _paramNumber(stereoSlot, '1:1:Send gain'),
+        );
+        expect(writes.single.value, 0);
+        expect(writes.single.changing, isFalse);
+
+        // Double-click Main Gain -> declared default (0 = 0.0 dB), repeat at 0 -> no-op.
         writes.clear();
         final mainGainRect = tester.getRect(
           find.byKey(const ValueKey('mixer-top-strip:main:gain:control')),
@@ -618,6 +632,10 @@ void main() {
         );
         expect(writes.single.value, 0);
         expect(writes.single.changing, isFalse);
+
+        writes.clear();
+        await _mouseDoubleClick(tester, mainGainRect.center);
+        expect(writes, isEmpty);
 
         // Mono Mixer (mix1) positive reset across Channel Gain, Send level, and
         // Main Gain using non-unity declared defaults (repeat at default = no-op).
@@ -822,9 +840,9 @@ void main() {
     );
   });
 
-  group('Ticket 7446ae06: Main peer fader, routing placement, compact Sends', () {
+  group('Dec 1 Os feedback: Main rightmost, -∞ floor display, floor->0 dB double-click, no collapsible channel sections', () {
     testWidgets(
-      'Main vertical peer fader is leftmost and visible before horizontal scroll in Mono & Stereo across compact (overflowing) and wide viewports; channel order, alignment, Stereo-only pan, and routing placement preserved',
+      'Main vertical peer fader sits at the right/end of Mono & Stereo banks across compact (overflowing) and wide viewports; channel order, alignment, Stereo-only pan, routing placement, and horizontal scroll reachability to final Main and back are preserved',
       (tester) async {
         for (final guid in const ['mix1', 'mix2']) {
           for (final size in const [Size(360, 820), Size(1100, 900)]) {
@@ -858,44 +876,35 @@ void main() {
               0.0,
               reason: '$guid $size: starts at initial horizontal scroll 0.0',
             );
-            if (size.width <= 400) {
-              expect(
-                scrollView.controller!.position.maxScrollExtent,
-                greaterThan(0.0),
-                reason:
-                    '$guid $size: compact 4-channel bank overflows horizontally',
-              );
-            }
 
-            final mainStripRect = tester.getRect(
-              find.byKey(const ValueKey('mixer-top-strip:main')),
-            );
             final ch1StripRect = tester.getRect(
               find.byKey(const ValueKey('mixer-top-strip:channel:1')),
             );
             final ch2StripRect = tester.getRect(
               find.byKey(const ValueKey('mixer-top-strip:channel:2')),
             );
-            // Main is leftmost and completely visible BEFORE horizontal scrolling.
+            final ch4StripRect = tester.getRect(
+              find.byKey(const ValueKey('mixer-top-strip:channel:4')),
+            );
+            final mainStripRectInitial = tester.getRect(
+              find.byKey(const ValueKey('mixer-top-strip:main')),
+            );
+            // Channel order 1 -> 2 -> ... -> 4 -> Main (rightmost/end).
             expect(
-              mainStripRect.left,
+              ch1StripRect.left,
               greaterThanOrEqualTo(viewportRect.left - 0.5),
-              reason: '$guid $size: Main left edge visible before scrolling',
-            );
-            expect(
-              mainStripRect.right,
-              lessThanOrEqualTo(viewportRect.right + 0.5),
-              reason: '$guid $size: Main right edge visible before scrolling',
-            );
-            expect(
-              mainStripRect.right,
-              lessThanOrEqualTo(ch1StripRect.left + 0.5),
-              reason: '$guid $size: Main is leftmost ahead of Channel 1',
+              reason: '$guid $size: Channel 1 starts at left edge',
             );
             expect(
               ch1StripRect.right,
               lessThanOrEqualTo(ch2StripRect.left + 0.5),
               reason: '$guid $size: Channel order 1 -> 2 preserved',
+            );
+            expect(
+              ch4StripRect.right,
+              lessThanOrEqualTo(mainStripRectInitial.left + 0.5),
+              reason:
+                  '$guid $size: Main sits at the right/end after final Channel 4',
             );
 
             final ch1Rail = tester.getRect(
@@ -917,10 +926,53 @@ void main() {
                   '$guid $size: Main fader height must match channel faders',
             );
             expect(
-              mainRail.right,
-              lessThan(ch1Rail.left),
-              reason: '$guid $size: Main fader sits to the left of Channel 1',
+              mainRail.left,
+              greaterThan(ch4StripRect.left),
+              reason: '$guid $size: Main fader sits to the right of Channel 4',
             );
+
+            if (size.width <= 400) {
+              expect(
+                scrollView.controller!.position.maxScrollExtent,
+                greaterThan(0.0),
+                reason:
+                    '$guid $size: compact 4-channel bank overflows horizontally',
+              );
+              // Scroll horizontally to the end -> rightmost Main strip becomes fully visible.
+              scrollView.controller!.jumpTo(
+                scrollView.controller!.position.maxScrollExtent,
+              );
+              await tester.pumpAndSettle();
+              final scrolledMainRect = tester.getRect(
+                find.byKey(const ValueKey('mixer-top-strip:main')),
+              );
+              expect(
+                scrolledMainRect.left,
+                greaterThanOrEqualTo(viewportRect.left - 0.5),
+                reason: '$guid $size: Main reachable on compact scroll to end',
+              );
+              expect(
+                scrolledMainRect.right,
+                lessThanOrEqualTo(viewportRect.right + 0.5),
+                reason: '$guid $size: Main fits inside viewport at end scroll',
+              );
+              // Scroll back to 0 -> Channel 1 controls remain reachable.
+              scrollView.controller!.jumpTo(0.0);
+              await tester.pumpAndSettle();
+              final ch1Returned = tester.getRect(
+                find.byKey(const ValueKey('mixer-top-strip:channel:1')),
+              );
+              expect(
+                ch1Returned.left,
+                greaterThanOrEqualTo(viewportRect.left - 0.5),
+              );
+            } else {
+              // Wide viewport shows all channels AND rightmost Main without clipping.
+              expect(
+                mainStripRectInitial.right,
+                lessThanOrEqualTo(viewportRect.right + 0.5),
+              );
+            }
 
             // Channel routing sits directly below editable name and above sends/pan/gain.
             final nameRect = tester.getRect(
@@ -966,6 +1018,591 @@ void main() {
           }
         }
         await tester.binding.setSurfaceSize(null);
+      },
+    );
+
+    testWidgets(
+      'Custom Mixer renders true -70 dB floor (-700 at p10 -1 dB) as −∞ for channel, main, and send levels without mutating state; keeps near-floor (-69.9 dB), -70 raw (-7.0 dB), non-dB, inline finite edit (-70.0), generic formatters, and accessible semantics',
+      (tester) async {
+        final semanticsHandle = tester.ensureSemantics();
+        await tester.binding.setSurfaceSize(const Size(1100, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        try {
+          for (final guid in const ['mix1', 'mix2']) {
+            final slot = _buildMixerSlot(
+              guid: guid,
+              channels: 3,
+              sends: 2,
+              valueOverrides: const {
+                '1:Gain': -700, // true -70 dB floor -> −∞
+                '2:Gain': -699, // near floor -> -69.9 dB
+                '3:Gain': -70, // -7.0 dB (NOT -70 dB floor!)
+                'Output gain': -700, // main at true floor -> −∞
+                '1:1:Send gain': -700, // send at true floor -> −∞
+                '1:2:Send gain': -699, // send near floor -> -69.9 dB
+                '2:1:Send gain': -70, // send at -7.0 dB
+              },
+            );
+            final (cubit, writes) = buildCubit(slot: slot);
+            final sections = AlgorithmControllerSectionController(
+              initiallyCollapsed: false,
+            );
+
+            await tester.pumpWidget(
+              buildApp(cubit: cubit, slot: slot, sections: sections),
+            );
+            await tester.pumpAndSettle();
+
+            // Presentation only — zero writes synthesized from formatting.
+            expect(writes, isEmpty);
+
+            // Channel 1 Gain (-700), Main Gain (-700), Send 1 (-700) render −∞.
+            expect(
+              find.descendant(
+                of: find.byKey(
+                  const ValueKey('mixer-top-strip:channel:1:gain:value'),
+                ),
+                matching: find.text('−∞'),
+              ),
+              findsOneWidget,
+              reason: '$guid: Ch 1 Gain at -700 must display −∞',
+            );
+            expect(
+              find.descendant(
+                of: find.byKey(
+                  const ValueKey('mixer-top-strip:main:gain:value'),
+                ),
+                matching: find.text('−∞'),
+              ),
+              findsOneWidget,
+              reason: '$guid: Main Gain at -700 must display −∞',
+            );
+            expect(
+              tester
+                  .widget<Text>(
+                    find.byKey(
+                      const ValueKey(
+                        'mixer-top-strip:channel:1:send:1:readout',
+                      ),
+                    ),
+                  )
+                  .data,
+              '−∞',
+              reason: '$guid: Ch 1 Send 1 at -700 must display −∞',
+            );
+            // Scale bottom tick at -700 renders −∞.
+            expect(
+              tester
+                  .widget<Text>(
+                    find.byKey(
+                      const ValueKey(
+                        'mixer-top-strip:channel:1:gain:tick:-700',
+                      ),
+                    ),
+                  )
+                  .data,
+              '−∞',
+            );
+            expect(
+              tester
+                  .widget<Text>(
+                    find.byKey(
+                      const ValueKey('mixer-top-strip:main:gain:tick:-700'),
+                    ),
+                  )
+                  .data,
+              '−∞',
+            );
+
+            // Near-floor (-699) and -70 raw (-7.0 dB) remain finite!
+            expect(
+              find.descendant(
+                of: find.byKey(
+                  const ValueKey('mixer-top-strip:channel:2:gain:value'),
+                ),
+                matching: find.text('-69.9 dB'),
+              ),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(
+                of: find.byKey(
+                  const ValueKey('mixer-top-strip:channel:3:gain:value'),
+                ),
+                matching: find.text('-7.0 dB'),
+              ),
+              findsOneWidget,
+            );
+            expect(
+              tester
+                  .widget<Text>(
+                    find.byKey(
+                      const ValueKey(
+                        'mixer-top-strip:channel:1:send:2:readout',
+                      ),
+                    ),
+                  )
+                  .data,
+              '-69.9 dB',
+            );
+            expect(
+              tester
+                  .widget<Text>(
+                    find.byKey(
+                      const ValueKey(
+                        'mixer-top-strip:channel:2:send:1:readout',
+                      ),
+                    ),
+                  )
+                  .data,
+              '-7.0 dB',
+            );
+
+            // Accessible semantics use meaningful spoken representation.
+            expect(
+              tester
+                  .getSemantics(
+                    find.bySemanticsLabel('Edit Channel 1 Gain value'),
+                  )
+                  .value,
+              'minus infinity dB',
+            );
+            expect(
+              tester
+                  .getSemantics(find.bySemanticsLabel('Edit Main Gain value'))
+                  .value,
+              'minus infinity dB',
+            );
+            expect(
+              tester
+                  .getSemantics(
+                    find.byKey(
+                      const ValueKey(
+                        'algorithm-controller-canvas-target:mixer-ch-1-gain',
+                      ),
+                    ),
+                  )
+                  .value,
+              contains('minus infinity dB'),
+            );
+            expect(
+              tester
+                  .getSemantics(
+                    find.byKey(
+                      const ValueKey(
+                        'algorithm-controller-canvas-target:mixer-main-gain',
+                      ),
+                    ),
+                  )
+                  .value,
+              contains('minus infinity dB'),
+            );
+            expect(
+              tester
+                  .getSemantics(
+                    find.byKey(
+                      const ValueKey(
+                        'algorithm-controller-canvas-target:mixer-ch-1-send-1',
+                      ),
+                    ),
+                  )
+                  .value,
+              contains('minus infinity dB'),
+            );
+
+            // Inline numeric edit opens with finite '-70.0', not '−∞'.
+            await tester.tap(
+              find.byKey(
+                const ValueKey('mixer-top-strip:channel:1:gain:value'),
+              ),
+            );
+            await tester.pump(const Duration(milliseconds: 40));
+            await tester.tap(
+              find.byKey(
+                const ValueKey('mixer-top-strip:channel:1:gain:value'),
+              ),
+            );
+            await tester.pumpAndSettle();
+            final editable = tester.widget<EditableText>(
+              find.byType(EditableText),
+            );
+            expect(editable.controller.text, '-70.0');
+            expect(writes, isEmpty);
+
+            // Generic/non-Mixer formatters stay untouched finite '-70.0 dB'.
+            final ch1GainParam = _paramNumber(slot, '1:Gain');
+            expect(
+              formatCanvasParameterValue(
+                slot: slot,
+                parameterNumber: ch1GainParam,
+                value: -700,
+                units: _canonicalUnits,
+              ),
+              '-70.0 dB',
+            );
+            expect(
+              formatWithUnit(
+                -700,
+                min: -700,
+                max: 60,
+                name: '1:Gain',
+                unit: 'dB',
+                powerOfTen: -1,
+              ),
+              '-70.0 dB',
+            );
+
+            // Non-dB parameter with min=-700 must NOT render −∞.
+            final nonDbInfo = ParameterInfo(
+              algorithmIndex: 0,
+              parameterNumber: 99,
+              min: -700,
+              max: 60,
+              defaultValue: -700,
+              unit: 4, // '%'
+              name: 'NonDb',
+              powerOfTen: -1,
+            );
+            expect(
+              isMixerLevelAtMinusInfinityFloor(
+                info: nonDbInfo,
+                value: -700,
+                units: _canonicalUnits,
+              ),
+              isFalse,
+            );
+            // dB parameter with different floor (-120) must NOT render −∞.
+            final otherFloorInfo = ParameterInfo(
+              algorithmIndex: 0,
+              parameterNumber: 100,
+              min: -120,
+              max: 120,
+              defaultValue: 0,
+              unit: 3, // 'dB'
+              name: 'EqGain',
+              powerOfTen: -1,
+            );
+            expect(
+              isMixerLevelAtMinusInfinityFloor(
+                info: otherFloorInfo,
+                value: -120,
+                units: _canonicalUnits,
+              ),
+              isFalse,
+            );
+
+            sections.dispose();
+          }
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'Double-click at true -70 dB floor writes 0 dB ONCE across Channel, Main, and Send faders in Mono & Stereo (even with non-unity defaults); near-floor (-699) resets to default; Pan, out-of-range 0 dB, missing/disabled/stale, and same-slot renamed duplicate-prefix channels stay fenced',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1100, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        for (final guid in const ['mix1', 'mix2']) {
+          // Non-unity default fixture: at true floor (-700) -> 0 dB; at near-floor (-699) -> declared default!
+          final slot = _buildMixerSlot(
+            guid: guid,
+            channels: 2,
+            sends: 1,
+            defaultOverrides: const {
+              '1:Gain': -120,
+              '2:Gain': -150,
+              '1:1:Send gain': -80,
+              '2:1:Send gain': -90,
+              'Output gain': -40,
+            },
+            valueOverrides: const {
+              '1:Gain': -700, // floor -> double-click writes 0
+              '2:Gain': -699, // near floor -> double-click resets to -150
+              '1:1:Send gain': -700, // floor -> double-click writes 0
+              '2:1:Send gain': -699, // near floor -> double-click resets to -90
+              'Output gain': -700, // floor -> double-click writes 0
+            },
+          );
+          final (cubit, writes) = buildCubit(slot: slot);
+          final sections = AlgorithmControllerSectionController(
+            initiallyCollapsed: false,
+          );
+          await tester.pumpWidget(
+            buildApp(cubit: cubit, slot: slot, sections: sections),
+          );
+          await tester.pumpAndSettle();
+
+          for (final (key, paramName, expectedValue) in const [
+            ('mixer-top-strip:channel:1:gain:control', '1:Gain', 0),
+            ('mixer-top-strip:channel:2:gain:control', '2:Gain', -150),
+            ('mixer-top-strip:channel:1:send:1:control', '1:1:Send gain', 0),
+            ('mixer-top-strip:channel:2:send:1:control', '2:1:Send gain', -90),
+            ('mixer-top-strip:main:gain:control', 'Output gain', 0),
+          ]) {
+            writes.clear();
+            final rect = tester.getRect(find.byKey(ValueKey(key)));
+            await _mouseDoubleClick(tester, rect.center);
+            expect(
+              writes,
+              hasLength(1),
+              reason: '$guid $paramName: must emit exactly one write',
+            );
+            expect(
+              writes.single.parameterNumber,
+              _paramNumber(slot, paramName),
+              reason: '$guid $paramName: must target exact bound parameter ID',
+            );
+            expect(writes.single.value, expectedValue);
+            expect(writes.single.changing, isFalse);
+          }
+
+          // After Ch 1 Gain jumped from -700 -> 0, another double-click uses non-floor default (-120).
+          writes.clear();
+          final ch1GainCenter = tester
+              .getRect(
+                find.byKey(
+                  const ValueKey('mixer-top-strip:channel:1:gain:control'),
+                ),
+              )
+              .center;
+          await _mouseDoubleClick(tester, ch1GainCenter);
+          expect(writes, hasLength(1));
+          expect(writes.single.parameterNumber, _paramNumber(slot, '1:Gain'));
+          expect(writes.single.value, -120);
+
+          sections.dispose();
+        }
+
+        // Same-slot rename descriptor refresh with duplicate 4-char prefix ("Grov:") on Ch 1 & Ch 2:
+        // stable Channel N page + parameter number binding keeps double-click at floor writing
+        // ONLY to the exact channel parameter ID with zero cross-channel aliasing!
+        final baseSlot = _buildMixerSlot(
+          guid: 'mix2',
+          channels: 2,
+          sends: 1,
+          valueOverrides: const {
+            '1:Gain': -700,
+            '2:Gain': -700,
+            '1:1:Send gain': -700,
+            '2:1:Send gain': -700,
+          },
+          nameOverrides: const {'1:Name': 'Grover', '2:Name': 'Groove'},
+        );
+        final renamedParams = [
+          for (final p in baseSlot.parameters)
+            if (p.name.startsWith('1:'))
+              ParameterInfo(
+                algorithmIndex: p.algorithmIndex,
+                parameterNumber: p.parameterNumber,
+                min: p.min,
+                max: p.max,
+                defaultValue: p.defaultValue,
+                unit: p.unit,
+                name: 'Grov:${p.name.substring(2)}',
+                powerOfTen: p.powerOfTen,
+                ioFlags: p.ioFlags,
+              )
+            else if (p.name.startsWith('2:'))
+              ParameterInfo(
+                algorithmIndex: p.algorithmIndex,
+                parameterNumber: p.parameterNumber,
+                min: p.min,
+                max: p.max,
+                defaultValue: p.defaultValue,
+                unit: p.unit,
+                name: 'Grov:${p.name.substring(2)}',
+                powerOfTen: p.powerOfTen,
+                ioFlags: p.ioFlags,
+              )
+            else
+              p,
+        ];
+        final renamedSlot = baseSlot.copyWith(parameters: renamedParams);
+        final ch1GainNum = _paramNumber(baseSlot, '1:Gain');
+        final ch2GainNum = _paramNumber(baseSlot, '2:Gain');
+        final ch1SendNum = _paramNumber(baseSlot, '1:1:Send gain');
+        final ch2SendNum = _paramNumber(baseSlot, '2:1:Send gain');
+        expect(ch1GainNum, isNot(ch2GainNum));
+        expect(ch1SendNum, isNot(ch2SendNum));
+
+        final (renameCubit, renameWrites) = buildCubit(slot: renamedSlot);
+        final renameSections = AlgorithmControllerSectionController(
+          initiallyCollapsed: false,
+        );
+        addTearDown(renameSections.dispose);
+        await tester.pumpWidget(
+          buildApp(
+            cubit: renameCubit,
+            slot: renamedSlot,
+            sections: renameSections,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Double-click Channel 2 Gain -> writes 0 ONLY to ch2GainNum (not ch1GainNum).
+        await _mouseDoubleClick(
+          tester,
+          tester
+              .getRect(
+                find.byKey(
+                  const ValueKey('mixer-top-strip:channel:2:gain:control'),
+                ),
+              )
+              .center,
+        );
+        expect(renameWrites, hasLength(1));
+        expect(renameWrites.single.parameterNumber, ch2GainNum);
+        expect(renameWrites.single.value, 0);
+
+        // Double-click Channel 1 Send 1 -> writes 0 ONLY to ch1SendNum (not ch2SendNum).
+        renameWrites.clear();
+        await _mouseDoubleClick(
+          tester,
+          tester
+              .getRect(
+                find.byKey(
+                  const ValueKey('mixer-top-strip:channel:1:send:1:control'),
+                ),
+              )
+              .center,
+        );
+        expect(renameWrites, hasLength(1));
+        expect(renameWrites.single.parameterNumber, ch1SendNum);
+        expect(renameWrites.single.value, 0);
+
+        // Safe no-op when 0 dB is outside parameter range (min=-700, max=-100, default=-700).
+        final cappedSlot = baseSlot.copyWith(
+          parameters: [
+            for (final p in baseSlot.parameters)
+              p.parameterNumber == ch1GainNum
+                  ? ParameterInfo(
+                      algorithmIndex: p.algorithmIndex,
+                      parameterNumber: p.parameterNumber,
+                      min: -700,
+                      max: -100,
+                      defaultValue: -700,
+                      unit: p.unit,
+                      name: p.name,
+                      powerOfTen: p.powerOfTen,
+                      ioFlags: p.ioFlags,
+                    )
+                  : p,
+          ],
+        );
+        final (cappedCubit, cappedWrites) = buildCubit(slot: cappedSlot);
+        final cappedSections = AlgorithmControllerSectionController(
+          initiallyCollapsed: false,
+        );
+        addTearDown(cappedSections.dispose);
+        await tester.pumpWidget(
+          buildApp(
+            cubit: cappedCubit,
+            slot: cappedSlot,
+            sections: cappedSections,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _mouseDoubleClick(
+          tester,
+          tester
+              .getRect(
+                find.byKey(
+                  const ValueKey('mixer-top-strip:channel:1:gain:control'),
+                ),
+              )
+              .center,
+        );
+        expect(cappedWrites, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'Custom Mixer removes collapsible per-channel sections in Mono & Stereo while preserving Sends section (zero & multiple sends), compact controls, routing, Name/Mute/Solo/Pan/faders, with zero duplicate or phantom channel sections',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1100, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        for (final guid in const ['mix1', 'mix2']) {
+          for (final sendCount in const [0, 2]) {
+            final slot = _buildMixerSlot(
+              guid: guid,
+              channels: 3,
+              sends: sendCount,
+              nameOverrides: const {'1:Name': 'Kick', '2:Name': 'Bass'},
+            );
+            final (cubit, _) = buildCubit(slot: slot);
+            final sections = AlgorithmControllerSectionController(
+              initiallyCollapsed: false,
+            );
+            await tester.pumpWidget(
+              buildApp(cubit: cubit, slot: slot, sections: sections),
+            );
+            await tester.pumpAndSettle();
+
+            // Exactly ONE ExpansionTile: Sends (ZERO collapsible per-channel sections!).
+            expect(
+              find.byType(ExpansionTile),
+              findsOneWidget,
+              reason:
+                  '$guid (sends=$sendCount): only Sends section should be collapsible',
+            );
+            expect(
+              find.descendant(
+                of: find.byType(ExpansionTile),
+                matching: find.text('Sends'),
+              ),
+              findsOneWidget,
+            );
+            for (var ch = 1; ch <= 3; ch++) {
+              expect(
+                find.descendant(
+                  of: find.byType(ExpansionTile),
+                  matching: find.textContaining('Channel $ch'),
+                ),
+                findsNothing,
+                reason:
+                    '$guid (sends=$sendCount): no collapsible Channel $ch section',
+              );
+              // Top strip retains Name, Routing, Gain, Mute, Solo, and Stereo-only Pan.
+              expect(
+                find.byKey(ValueKey('mixer-top-strip:channel:$ch:name')),
+                findsOneWidget,
+              );
+              expect(
+                find.byKey(ValueKey('mixer-top-strip:channel:$ch:routing')),
+                findsOneWidget,
+              );
+              expect(
+                find.byKey(
+                  ValueKey('mixer-top-strip:channel:$ch:gain:control'),
+                ),
+                findsOneWidget,
+              );
+              expect(
+                find.byKey(ValueKey('mixer-top-strip:channel:$ch:mute')),
+                findsOneWidget,
+              );
+              expect(
+                find.byKey(ValueKey('mixer-top-strip:channel:$ch:solo')),
+                findsOneWidget,
+              );
+            }
+            if (sendCount == 0) {
+              expect(
+                find.text('No sends are configured for this slot.'),
+                findsOneWidget,
+              );
+            } else {
+              expect(find.text('Position'), findsNWidgets(sendCount));
+            }
+
+            sections.dispose();
+          }
+        }
       },
     );
 

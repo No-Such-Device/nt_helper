@@ -411,6 +411,7 @@ end
           if (target.xAxis case final axis?) axis.parameterNumber,
           if (target.yAxis case final axis?) axis.parameterNumber,
           if (target.shiftYAxis case final axis?) axis.parameterNumber,
+          if (target.altYAxis case final axis?) axis.parameterNumber,
           if (target.wheel case final wheel?) wheel.parameterNumber,
           if (target.selectionSlider case final slider?) slider.parameterNumber,
           ?target.choiceParameterNumber,
@@ -1146,6 +1147,12 @@ final class _AlgorithmControllerDocumentParser {
             '$path.enable_shift_y_drag',
           ) ??
           false,
+      enableAltYDrag:
+          _optionalBoolean(
+            node['enable_alt_y_drag'],
+            '$path.enable_alt_y_drag',
+          ) ??
+          false,
       showReadout:
           _optionalBoolean(node['show_readout'], '$path.show_readout') ?? false,
       readoutTopSpacing: readoutTopSpacing,
@@ -1490,6 +1497,13 @@ final class _AlgorithmControllerDocumentParser {
           : _canvasAxisBinding(
               target['shift_y_axis'],
               '$path.shift_y_axis',
+              defaultInvert: true,
+            ),
+      altYAxis: target['alt_y_axis'] == null
+          ? null
+          : _canvasAxisBinding(
+              target['alt_y_axis'],
+              '$path.alt_y_axis',
               defaultInvert: true,
             ),
       wheel: target['wheel'] == null

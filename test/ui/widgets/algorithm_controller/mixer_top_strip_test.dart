@@ -1983,7 +1983,7 @@ void main() {
 
         await pumpDetail();
 
-        // Controller mode shows top strip (with Main peer fader) + compact Sends (Position & Width) + lower Channel strips.
+        // Controller mode shows top strip (with Main peer fader) + compact Sends (Position & Width), without redundant collapsible channel sections.
         expect(find.byType(MixerTopStripView), findsOneWidget);
         expect(
           find.byKey(const ValueKey('mixer-top-strip:main:gain:control')),
@@ -1998,7 +1998,7 @@ void main() {
             of: find.byType(ExpansionTile),
             matching: find.text('Channel 1'),
           ),
-          findsOneWidget,
+          findsNothing,
         );
 
         // Switch to Standard fallback and back -> zero writes, Standard view works, mapping preserved.
@@ -2200,7 +2200,7 @@ void main() {
             (label: '−12', raw: -120),
             (label: '−28', raw: -280),
             (label: '−44', raw: -440),
-            (label: '−70', raw: -700),
+            (label: '−∞', raw: -700),
           ];
 
           final labelRects = <Rect>[];
@@ -2632,7 +2632,7 @@ void main() {
               ('−12', -120),
               ('−28', -280),
               ('−44', -440),
-              ('−70', -700),
+              ('−∞', -700),
             ]) {
               final tf = find.descendant(
                 of: railFinder,
@@ -2891,33 +2891,9 @@ void main() {
         final unfocusedImage = await grabRgba(tester, repaintKey);
         final focusReceipt = <String, Object?>{};
 
-        // 0. Tab through leftmost Main strip stops first before reaching Ch 1.
-        final mainKeys = const [
-          'mixer-top-strip:main:routing:output',
-          'mixer-top-strip:main:routing:output-secondary',
-          'mixer-top-strip:main:gain:control',
-          'mixer-top-strip:main:output-mode',
-        ];
-        final mainRects = {
-          for (final k in mainKeys) k: tester.getRect(find.byKey(ValueKey(k))),
-        };
-        for (final expectedKey in mainKeys) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 250));
-          expect(writes, isEmpty, reason: 'Focus alone must never write');
-          final focusedNode = FocusManager.instance.primaryFocus;
-          expect(focusedNode, isNotNull);
-          expect(
-            mainRects[expectedKey]!.contains(focusedNode!.rect.center),
-            isTrue,
-            reason:
-                'Expected Main Tab stop $expectedKey, got ${focusedNode.rect}',
-          );
-        }
-
-        // 1. Tab through Ch 1 (all stops) and verify rendered focus confined
-        // strictly to the focused control with ZERO value writes.
+        // 1. Tab through Ch 1 (all stops) first (Main sits at the right/end),
+        // and verify rendered focus confined strictly to the focused control
+        // with ZERO value writes.
         final observedTabOrder = <String>[];
         for (final expectedKey in ch1Keys) {
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -2980,11 +2956,12 @@ void main() {
         }
         expect(observedTabOrder, ch1Keys);
 
-        // 2. Continue tabbing into Ch 2 (endpoint Pan=+100, Gain=-700) and
-        // Ch 3 (disabled Pan must be skipped -> Send2 goes directly to Gain).
+        // 2. Continue tabbing into Ch 2 (endpoint Pan=+100, Gain=-700),
+        // Ch 3 (disabled Pan must be skipped -> Send2 goes directly to Gain),
+        // and Ch 4 before reaching rightmost Main.
         final nextStops = <String>[];
         final lookupKeys = [
-          for (var ch = 2; ch <= 3; ch++) ...[
+          for (var ch = 2; ch <= 4; ch++) ...[
             'mixer-top-strip:channel:$ch:name',
             'mixer-top-strip:channel:$ch:routing:input-left',
             'mixer-top-strip:channel:$ch:routing:input-right',
@@ -3027,6 +3004,31 @@ void main() {
           isFalse,
           reason: 'Disabled Stereo Pan must have zero focus stop',
         );
+
+        // 2b. Continue tabbing into rightmost Main strip stops at the end of the bank.
+        final mainKeys = const [
+          'mixer-top-strip:main:routing:output',
+          'mixer-top-strip:main:routing:output-secondary',
+          'mixer-top-strip:main:gain:control',
+          'mixer-top-strip:main:output-mode',
+        ];
+        final mainRects = {
+          for (final k in mainKeys) k: tester.getRect(find.byKey(ValueKey(k))),
+        };
+        for (final expectedKey in mainKeys) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 250));
+          expect(writes, isEmpty, reason: 'Focus alone must never write');
+          final focusedNode = FocusManager.instance.primaryFocus;
+          expect(focusedNode, isNotNull);
+          expect(
+            mainRects[expectedKey]!.contains(focusedNode!.rect.center),
+            isTrue,
+            reason:
+                'Expected Main Tab stop $expectedKey, got ${focusedNode.rect}',
+          );
+        }
         expect(writes, isEmpty);
 
         // 3. Arrow key isolated writes on focused Send 1, Pan, and Gain.
@@ -6668,7 +6670,11 @@ void main() {
           const ValueKey('mixer-top-strip:name-editor:error'),
         );
 
-        expect(find.text('Channel 1 · Kick'), findsOneWidget);
+        expect(
+          find.descendant(of: ch1NameFinder, matching: find.text('Kick')),
+          findsOneWidget,
+        );
+        expect(find.text('Channel 1 · Kick'), findsNothing);
 
         // Hold setParameterString in flight so we can verify honest non-optimistic UI.
         inFlightGate = Completer<void>();
@@ -6713,15 +6719,15 @@ void main() {
         inFlightGate = null;
         await tester.pumpAndSettle(const Duration(milliseconds: 500));
 
-        // Both top channel strip and lower Channel 1 section reflect readback "Snare".
+        // Top channel strip reflects readback "Snare" with no lower Channel 1 section.
         expect(
           find.descendant(of: ch1NameFinder, matching: find.text('Snare')),
           findsOneWidget,
         );
-        expect(find.text('Channel 1 · Snare'), findsOneWidget);
+        expect(find.text('Channel 1 · Snare'), findsNothing);
         verifyNever(() => mockMidi.setParameterValue(any(), any(), any()));
 
-        // Clear back to blank ("") -> reverts both top strip and lower section to "Channel 1".
+        // Clear back to blank ("") -> reverts top strip to "Channel 1".
         setStringCalls.clear();
         await desktopDoubleClick(tester, tester.getCenter(ch1NameFinder));
         expect(
@@ -6738,7 +6744,7 @@ void main() {
           find.descendant(of: ch1NameFinder, matching: find.text('Channel 1')),
           findsOneWidget,
         );
-        expect(find.text('Channel 1'), findsWidgets);
+        expect(find.text('Channel 1'), findsOneWidget);
 
         // Simulated transport failure restores draft and displays meaningful error.
         setStringCalls.clear();
@@ -7614,8 +7620,8 @@ void main() {
             ),
             findsOneWidget,
           );
-          expect(find.text('Channel 1 · Grover'), findsOneWidget);
-          expect(find.text('Channel 2 · Groove'), findsOneWidget);
+          expect(find.text('Channel 1 · Grover'), findsNothing);
+          expect(find.text('Channel 2 · Groove'), findsNothing);
           expect(
             tester.getRect(ch1NameFinder).left,
             lessThan(tester.getRect(ch2NameFinder).left),
@@ -7779,7 +7785,7 @@ void main() {
             find.descendant(of: ch2NameFinder, matching: find.text('Groove')),
             findsOneWidget,
           );
-          expect(find.text('Channel 1 · Lead 1'), findsOneWidget);
+          expect(find.text('Channel 1 · Lead 1'), findsNothing);
           expect(announcements, contains('CH 01 renamed to Lead 1'));
           expect(
             maxRectDrift(initialGeometry, captureStripGeometry(tester, 3)),

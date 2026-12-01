@@ -57,6 +57,39 @@ local function trim(text)
   return string.sub(text, start_idx, end_idx)
 end
 
+local function is_minus_infinity_level(parameter)
+  if parameter == nil then return false end
+  if parameter.io_flags ~= nil and parameter.io_flags ~= 0 then return false end
+  if type(parameter.unit) ~= "string" then return false end
+  if string.lower(trim(parameter.unit)) ~= "db" then return false end
+  if type(parameter.minimum) ~= "number" or type(parameter.maximum) ~= "number" then
+    return false
+  end
+  if parameter.maximum <= parameter.minimum then return false end
+  local p10 = parameter.power_of_ten or 0
+  if p10 > 0 or p10 < -6 then return false end
+  local scale = 1
+  for _ = 1, -p10 do
+    scale = scale * 10
+  end
+  local floor = -70 * scale
+  return parameter.minimum == floor and parameter.value == floor
+end
+
+local function level_display_value(parameter)
+  if is_minus_infinity_level(parameter) then
+    return "−∞"
+  end
+  return display_value(parameter)
+end
+
+local function level_accessible_value(parameter)
+  if is_minus_infinity_level(parameter) then
+    return "minus infinity dB"
+  end
+  return display_value(parameter)
+end
+
 local function parse_positive_int(digits, max_value)
   if type(digits) ~= "string" then return nil end
   local len = string.len(digits)
@@ -406,7 +439,7 @@ local function mixer_semantics()
     local solo = roles.solo
     local parts = {}
     if gain ~= nil then
-      table.insert(parts, "gain " .. display_value(gain))
+      table.insert(parts, "gain " .. level_accessible_value(gain))
     end
     if mute ~= nil and mute.value ~= 0 then
       table.insert(parts, "muted")
@@ -421,7 +454,7 @@ local function mixer_semantics()
     )
   end
   if output_gain ~= nil then
-    table.insert(descriptions, "main gain " .. display_value(output_gain))
+    table.insert(descriptions, "main gain " .. level_accessible_value(output_gain))
   end
   return "Configured mono mixer controls: " ..
     table.concat(descriptions, "; ") ..
@@ -445,7 +478,7 @@ if #channels > 0 then
 elseif output_gain ~= nil then
   table.insert(root_children, ui.section {
     title = "Main mix",
-    subtitle = "0 channels · " .. #sends .. " sends · " .. display_value(output_gain),
+    subtitle = "0 channels · " .. #sends .. " sends · " .. level_display_value(output_gain),
     children = {
       ui.slider {
         label = "Output gain",
@@ -479,65 +512,6 @@ table.insert(root_children, ui.section {
     }
   }
 })
-
-for _, channel in ipairs(channels) do
-  local roles = channel_roles[channel]
-  local gain = roles.gain
-  local mute = roles.mute
-  local solo = roles.solo
-  local name = roles.name
-  local children = {}
-  if gain ~= nil then
-    table.insert(children, ui.slider {
-      label = "Gain",
-      parameter = gain.number
-    })
-  end
-  if mute ~= nil then
-    table.insert(children, ui.toggle {
-      label = "Mute",
-      parameter = mute.number
-    })
-  end
-  if solo ~= nil then
-    table.insert(children, ui.toggle {
-      label = "Solo",
-      parameter = solo.number
-    })
-  end
-
-  for _, send in ipairs(strip_sends) do
-    local send_gain = roles.sends[send]
-    if send_gain ~= nil then
-      table.insert(children, ui.slider {
-        label = "Send " .. send,
-        parameter = send_gain.number
-      })
-    end
-  end
-
-  local title = "Channel " .. channel
-  if name ~= nil and name.display_value ~= nil and name.display_value ~= "" then
-    title = title .. " · " .. name.display_value
-  end
-  local subtitle_parts = {}
-  if gain ~= nil then
-    table.insert(subtitle_parts, display_value(gain))
-  end
-  if mute ~= nil and mute.value ~= 0 then
-    table.insert(subtitle_parts, "muted")
-  end
-  if solo ~= nil and solo.value ~= 0 then
-    table.insert(subtitle_parts, "soloed")
-  end
-  if #children > 0 then
-    table.insert(root_children, ui.section {
-      title = title,
-      subtitle = #subtitle_parts > 0 and table.concat(subtitle_parts, " · ") or nil,
-      children = children
-    })
-  end
-end
 
 if #channels == 0 then
   table.insert(root_children, ui.text {
