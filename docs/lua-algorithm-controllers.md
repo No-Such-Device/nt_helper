@@ -267,6 +267,13 @@ Optional canvas-level fields:
   displacement from that grab point without jumping to the pointer offset or
   re-anchoring after optimistic rebuilds or readback. Unchanged axes are not
   written. When `false`, drag continues to map absolute pointer coordinates.
+- `enable_alt_y_drag` — when `true` (defaults to `false`), holding Option on
+  macOS (Alt on Windows/Linux; `HardwareKeyboard.instance.isAltPressed`) at
+  pointer-down on a target with an eligible `alt_y_axis` binding drags ONLY
+  that `alt_y_axis` parameter vertically (never writing `x_axis` or `y_axis`
+  or adjacent targets). Used by `parametric_eq.lua` for Q-only handle drag.
+  Legacy `enable_shift_y_drag` / `shift_y_axis` remains supported for
+  non-opted canvases.
 - `show_readout` — when `true` (defaults to `false`), renders a layout-stable
   active-target readout bar above the plot showing the active target's label,
   live formatted `detail_parameter` (if set), bound axis/wheel values, and

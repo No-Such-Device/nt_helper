@@ -376,7 +376,8 @@ void main() {
         final sections = nodes.whereType<AlgorithmControllerSection>().toList();
         expect(
           sections.map((s) => s.title),
-          containsAllInOrder(['Channel 1 · Grover', 'Channel 2']),
+          ['Sends'],
+          reason: 'Custom Mixer retains only the Sends section and omits redundant per-channel collapsible sections',
         );
       }
     });

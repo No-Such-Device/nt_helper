@@ -263,13 +263,58 @@ String formatMixerPanValue({
       '$value';
 }
 
-/// Formats a Mixer Gain or Send gain value using current descriptor formatting.
+/// Returns the exact raw integer floor representing -70 dB for a custom Mixer
+/// level descriptor, or `null` when the descriptor is not a -70 dB floor dB
+/// level parameter.
+///
+/// Validates descriptor metadata strictly (non-I/O, dB unit, valid range,
+/// exact `powerOfTen` scaling so `-700` at `powerOfTen == -1` is never
+/// confused with `-70` raw or a near-floor rounded value).
+int? mixerLevelMinusInfinityRawFloor(
+  ParameterInfo info, {
+  required List<String> units,
+}) {
+  if (info.ioFlags != 0 || info.max <= info.min) return null;
+  final rawUnit = info.getUnitString(units)?.trim().toLowerCase();
+  if (rawUnit != 'db') return null;
+  if (info.powerOfTen > 0 || info.powerOfTen < -6) return null;
+  var scale = 1;
+  for (var i = 0; i < -info.powerOfTen; i++) {
+    scale *= 10;
+  }
+  final expectedFloor = -70 * scale;
+  if (info.min != expectedFloor) return null;
+  return expectedFloor;
+}
+
+/// Whether [value] sits at the true -70 dB floor of a custom Mixer level
+/// descriptor.
+bool isMixerLevelAtMinusInfinityFloor({
+  required ParameterInfo info,
+  required int value,
+  List<String> units = const [],
+}) {
+  final floor = mixerLevelMinusInfinityRawFloor(info, units: units);
+  return floor != null && value == floor;
+}
+
+/// Formats a Mixer Gain or Send gain value for visual display, rendering the
+/// true -70 dB floor as `−∞` without mutating numeric/MIDI state.
 String formatMixerLevelValue({
   required Slot slot,
   required int parameterNumber,
   required int value,
   List<String> units = const [],
 }) {
+  final info = slot.parameters.byParameterNumber(parameterNumber);
+  if (info != null &&
+      isMixerLevelAtMinusInfinityFloor(
+        info: info,
+        value: value,
+        units: units,
+      )) {
+    return '−∞';
+  }
   return formatCanvasParameterValue(
         slot: slot,
         parameterNumber: parameterNumber,
@@ -277,6 +322,31 @@ String formatMixerLevelValue({
         units: units,
       ) ??
       '$value';
+}
+
+/// Formats a Mixer Gain or Send gain value for assistive announcements and
+/// semantics nodes, speaking the true -70 dB floor as `minus infinity dB`.
+String formatMixerLevelAccessibleValue({
+  required Slot slot,
+  required int parameterNumber,
+  required int value,
+  List<String> units = const [],
+}) {
+  final info = slot.parameters.byParameterNumber(parameterNumber);
+  if (info != null &&
+      isMixerLevelAtMinusInfinityFloor(
+        info: info,
+        value: value,
+        units: units,
+      )) {
+    return 'minus infinity dB';
+  }
+  return formatMixerLevelValue(
+    slot: slot,
+    parameterNumber: parameterNumber,
+    value: value,
+    units: units,
+  );
 }
 
 typedef _PendingWriteEntry = ({int value, ParameterValue? baseline});
@@ -836,6 +906,64 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
     }
   }
 
+  void _handleLevelFaderDoubleClick({
+    required int parameterNumber,
+    required String label,
+  }) {
+    if (!_isSessionLive()) return;
+    final liveSlot = _currentLiveSlot();
+    final info = liveSlot.parameters.byParameterNumber(parameterNumber);
+    if (info == null || info.ioFlags != 0) return;
+    final range = resolveWritableParameterRange(
+      slot: liveSlot,
+      parameterNumber: parameterNumber,
+      minimumOverride: null,
+      maximumOverride: null,
+      step: 1,
+      bindingEnabled: true,
+    );
+    if (range == null) return;
+    final currentVal = _effectiveValue(
+      liveSlot,
+      parameterNumber,
+      range.value,
+    ).clamp(range.minimum, range.maximum).toInt();
+
+    final jumpToUnity =
+        isMixerLevelAtMinusInfinityFloor(
+          info: info,
+          value: currentVal,
+          units: widget.units,
+        ) &&
+        range.minimum <= 0 &&
+        range.maximum >= 0;
+    final targetValue = jumpToUnity ? 0 : info.defaultValue;
+    if (targetValue < range.minimum || targetValue > range.maximum) return;
+    if (targetValue == currentVal) return;
+
+    final baseline = liveSlot.values.byParameterNumber(parameterNumber);
+    setState(() {
+      _pendingValues[parameterNumber] = (
+        value: targetValue,
+        baseline: baseline,
+      );
+    });
+    widget.onWriteParameter(parameterNumber, targetValue, changing: false);
+    if (mounted) {
+      final formatted = formatMixerLevelAccessibleValue(
+        slot: liveSlot,
+        parameterNumber: parameterNumber,
+        value: targetValue,
+        units: widget.units,
+      );
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        jumpToUnity ? '$label set to $formatted' : '$label reset to $formatted',
+        Directionality.of(context),
+      );
+    }
+  }
+
   void _resetParameterToDeclaredDefault({
     required int parameterNumber,
     required String label,
@@ -879,7 +1007,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
               value: targetValue,
               units: widget.units,
             )
-          : formatMixerLevelValue(
+          : formatMixerLevelAccessibleValue(
               slot: liveSlot,
               parameterNumber: parameterNumber,
               value: targetValue,
@@ -979,7 +1107,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
               value: nextVal,
               units: widget.units,
             )
-          : formatMixerLevelValue(
+          : formatMixerLevelAccessibleValue(
               slot: liveSlot,
               parameterNumber: parameterNumber,
               value: nextVal,
@@ -1318,7 +1446,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
       returnFocus.requestFocus();
     }
     if (mounted) {
-      final formatted = formatMixerLevelValue(
+      final formatted = formatMixerLevelAccessibleValue(
         slot: liveSlot,
         parameterNumber: target.parameterNumber,
         value: nextVal,
@@ -2089,30 +2217,6 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            if (hasMainStrip)
-                                              _buildMainStrip(
-                                                context: context,
-                                                liveSlot: liveSlot,
-                                                sendCount: sendSlots.length,
-                                                stripWidth: stripWidth,
-                                                textScale: textScale,
-                                                stripHeaderHeight:
-                                                    stripHeaderHeight,
-                                                hasRoutingBand: hasRoutingBand,
-                                                routingBandHeight:
-                                                    routingBandHeight,
-                                                sendRowHeight: sendRowHeight,
-                                                panBandHeight: panBandHeight,
-                                                gainBandHeight: gainBandHeight,
-                                                gainRailHeight: gainRailHeight,
-                                                gainRailWidth: gainRailWidth,
-                                                gainTicksWidth: gainTicksWidth,
-                                                scaledTickHeight:
-                                                    scaledTickHeight,
-                                                gainReadoutHeight:
-                                                    gainReadoutHeight,
-                                                stateRowHeight: stateRowHeight,
-                                              ),
                                             for (
                                               var index = 0;
                                               index <
@@ -2129,6 +2233,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                                                 stripWidth: stripWidth,
                                                 textScale: textScale,
                                                 showTrailingDivider:
+                                                    !hasMainStrip &&
                                                     index ==
                                                         widget
                                                                 .node
@@ -2161,6 +2266,33 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                                                 stateRowHeight: stateRowHeight,
                                                 switchWidth: switchWidth,
                                                 switchHeight: switchHeight,
+                                              ),
+                                            if (hasMainStrip)
+                                              _buildMainStrip(
+                                                context: context,
+                                                liveSlot: liveSlot,
+                                                sendCount: sendSlots.length,
+                                                stripWidth: stripWidth,
+                                                textScale: textScale,
+                                                showTrailingDivider:
+                                                    totalStripsWidth <
+                                                    innerWidth - 0.5,
+                                                stripHeaderHeight:
+                                                    stripHeaderHeight,
+                                                hasRoutingBand: hasRoutingBand,
+                                                routingBandHeight:
+                                                    routingBandHeight,
+                                                sendRowHeight: sendRowHeight,
+                                                panBandHeight: panBandHeight,
+                                                gainBandHeight: gainBandHeight,
+                                                gainRailHeight: gainRailHeight,
+                                                gainRailWidth: gainRailWidth,
+                                                gainTicksWidth: gainTicksWidth,
+                                                scaledTickHeight:
+                                                    scaledTickHeight,
+                                                gainReadoutHeight:
+                                                    gainReadoutHeight,
+                                                stateRowHeight: stateRowHeight,
                                               ),
                                           ],
                                         ),
@@ -2775,6 +2907,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
     required int sendCount,
     required double stripWidth,
     required double textScale,
+    required bool showTrailingDivider,
     required double stripHeaderHeight,
     required bool hasRoutingBand,
     required double routingBandHeight,
@@ -2800,7 +2933,10 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainer,
         border: Border(
-          right: BorderSide(color: colorScheme.outline, width: 1.5),
+          left: BorderSide(color: colorScheme.outline, width: 1.5),
+          right: showTrailingDivider
+              ? BorderSide(color: colorScheme.outlineVariant)
+              : BorderSide.none,
         ),
       ),
       child: Column(
@@ -3001,14 +3137,23 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
           ),
         ],
       );
+      final atMinusInfFloor =
+          isMixerLevelAtMinusInfinityFloor(
+            info: info,
+            value: currentValue,
+            units: widget.units,
+          ) &&
+          writableRange.minimum <= 0 &&
+          writableRange.maximum >= 0;
       faderControl = Semantics(
         customSemanticsActions: {
-          const CustomSemanticsAction(
-            label: 'Reset Main Gain to default',
-          ): () => _resetParameterToDeclaredDefault(
+          CustomSemanticsAction(
+            label: atMinusInfFloor
+                ? 'Set Main Gain to 0.0 dB'
+                : 'Reset Main Gain to default',
+          ): () => _handleLevelFaderDoubleClick(
             parameterNumber: paramNumber,
             label: controlLabel,
-            isPan: false,
           ),
         },
         child: _MixerInteractiveControlFrame(
@@ -3100,11 +3245,17 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                 units: widget.units,
                 documentGeneration: widget.documentGeneration,
                 painter: painter,
+                formatSemanticsValue: (slot, paramNum, value) =>
+                    formatMixerLevelAccessibleValue(
+                      slot: slot,
+                      parameterNumber: paramNum,
+                      value: value,
+                      units: widget.units,
+                    ),
                 onWriteParameter: widget.onWriteParameter,
-                onTargetDoubleClick: (_) => _resetParameterToDeclaredDefault(
+                onTargetDoubleClick: (_) => _handleLevelFaderDoubleClick(
                   parameterNumber: paramNumber,
                   label: controlLabel,
-                  isPan: false,
                 ),
                 onInteraction: (event) => _handleCanvasInteraction(
                   parameterNumber: paramNumber,
@@ -3119,7 +3270,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
         ),
       );
     } else {
-      final formatted = formatMixerLevelValue(
+      final accessibleValue = formatMixerLevelAccessibleValue(
         slot: liveSlot,
         parameterNumber: paramNumber,
         value: currentValue,
@@ -3138,7 +3289,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
         enabled: false,
         readOnly: true,
         label: controlLabel,
-        value: formatted,
+        value: accessibleValue,
         child: ExcludeSemantics(child: CustomPaint(painter: painter)),
       );
     }
@@ -3234,6 +3385,12 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
       value: currentValue,
       units: widget.units,
     );
+    final accessibleValue = formatMixerLevelAccessibleValue(
+      slot: liveSlot,
+      parameterNumber: paramNumber,
+      value: currentValue,
+      units: widget.units,
+    );
     final pending = _isPending(paramNumber);
     const controlLabel = 'Main Gain';
     final isEditing =
@@ -3281,7 +3438,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
           container: true,
           button: true,
           label: editActionLabel,
-          value: formatted,
+          value: accessibleValue,
           hint: 'Double-click or activate to type dB value',
           onTap: () => _beginInlineEdit(
             channelNumber: _kMainStripChannelNumber,
@@ -3478,6 +3635,12 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
       value: currentValue,
       units: widget.units,
     );
+    final accessibleValue = formatMixerLevelAccessibleValue(
+      slot: liveSlot,
+      parameterNumber: paramNumber,
+      value: currentValue,
+      units: widget.units,
+    );
     final pending = _isPending(paramNumber);
     final fraction = info.max > info.min
         ? ((currentValue - info.min) / (info.max - info.min)).clamp(0.0, 1.0)
@@ -3592,11 +3755,19 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
             child: Semantics(
               customSemanticsActions: {
                 CustomSemanticsAction(
-                  label: 'Reset $controlLabel to default',
-                ): () => _resetParameterToDeclaredDefault(
+                  label:
+                      isMixerLevelAtMinusInfinityFloor(
+                            info: info,
+                            value: currentValue,
+                            units: widget.units,
+                          ) &&
+                          writableRange.minimum <= 0 &&
+                          writableRange.maximum >= 0
+                      ? 'Set $controlLabel to 0.0 dB'
+                      : 'Reset $controlLabel to default',
+                ): () => _handleLevelFaderDoubleClick(
                   parameterNumber: paramNumber,
                   label: controlLabel,
-                  isPan: false,
                 ),
               },
               child: InteractiveAlgorithmControllerCanvas(
@@ -3609,11 +3780,17 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                 units: widget.units,
                 documentGeneration: widget.documentGeneration,
                 painter: sliderPainter,
+                formatSemanticsValue: (slot, paramNum, value) =>
+                    formatMixerLevelAccessibleValue(
+                      slot: slot,
+                      parameterNumber: paramNum,
+                      value: value,
+                      units: widget.units,
+                    ),
                 onWriteParameter: widget.onWriteParameter,
-                onTargetDoubleClick: (_) => _resetParameterToDeclaredDefault(
+                onTargetDoubleClick: (_) => _handleLevelFaderDoubleClick(
                   parameterNumber: paramNumber,
                   label: controlLabel,
-                  isPan: false,
                 ),
                 onInteraction: (event) => _handleCanvasInteraction(
                   parameterNumber: paramNumber,
@@ -3643,7 +3820,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
         enabled: false,
         readOnly: true,
         label: controlLabel,
-        value: formatted,
+        value: accessibleValue,
         child: ExcludeSemantics(child: CustomPaint(painter: sliderPainter)),
       );
     }
@@ -3725,7 +3902,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
           container: true,
           button: true,
           label: editActionLabel,
-          value: formatted,
+          value: accessibleValue,
           hint: 'Double-click or activate to type dB value',
           onTap: () => _beginInlineEdit(
             channelNumber: channel.channelNumber,
@@ -4206,11 +4383,19 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
             child: Semantics(
               customSemanticsActions: {
                 CustomSemanticsAction(
-                  label: 'Reset $controlLabel to default',
-                ): () => _resetParameterToDeclaredDefault(
+                  label:
+                      isMixerLevelAtMinusInfinityFloor(
+                            info: info,
+                            value: currentValue,
+                            units: widget.units,
+                          ) &&
+                          writableRange.minimum <= 0 &&
+                          writableRange.maximum >= 0
+                      ? 'Set $controlLabel to 0.0 dB'
+                      : 'Reset $controlLabel to default',
+                ): () => _handleLevelFaderDoubleClick(
                   parameterNumber: paramNumber,
                   label: controlLabel,
-                  isPan: false,
                 ),
               },
               child: InteractiveAlgorithmControllerCanvas(
@@ -4223,11 +4408,17 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
                 units: widget.units,
                 documentGeneration: widget.documentGeneration,
                 painter: painter,
+                formatSemanticsValue: (slot, paramNum, value) =>
+                    formatMixerLevelAccessibleValue(
+                      slot: slot,
+                      parameterNumber: paramNum,
+                      value: value,
+                      units: widget.units,
+                    ),
                 onWriteParameter: widget.onWriteParameter,
-                onTargetDoubleClick: (_) => _resetParameterToDeclaredDefault(
+                onTargetDoubleClick: (_) => _handleLevelFaderDoubleClick(
                   parameterNumber: paramNumber,
                   label: controlLabel,
-                  isPan: false,
                 ),
                 onInteraction: (event) => _handleCanvasInteraction(
                   parameterNumber: paramNumber,
@@ -4242,7 +4433,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
         },
       );
     } else {
-      final formatted = formatMixerLevelValue(
+      final accessibleValue = formatMixerLevelAccessibleValue(
         slot: liveSlot,
         parameterNumber: paramNumber,
         value: currentValue,
@@ -4263,7 +4454,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
         enabled: false,
         readOnly: true,
         label: controlLabel,
-        value: formatted,
+        value: accessibleValue,
         child: ExcludeSemantics(child: CustomPaint(painter: painter)),
       );
     }
@@ -4363,6 +4554,12 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
       value: currentValue,
       units: widget.units,
     );
+    final accessibleValue = formatMixerLevelAccessibleValue(
+      slot: liveSlot,
+      parameterNumber: paramNumber,
+      value: currentValue,
+      units: widget.units,
+    );
     final pending = _isPending(paramNumber);
     final controlLabel = '${channel.name} Gain';
     final isEditing =
@@ -4412,7 +4609,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
           container: true,
           button: true,
           label: editActionLabel,
-          value: formatted,
+          value: accessibleValue,
           hint: 'Double-click or activate to type dB value',
           onTap: () => _beginInlineEdit(
             channelNumber: channel.channelNumber,
@@ -4538,6 +4735,13 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
   }
 
   String _formatTickValue(int rawValue, ParameterInfo info) {
+    if (isMixerLevelAtMinusInfinityFloor(
+      info: info,
+      value: rawValue,
+      units: widget.units,
+    )) {
+      return '−∞';
+    }
     final scaled = info.powerOfTen < 0
         ? rawValue * math.pow(10, info.powerOfTen).toDouble()
         : rawValue.toDouble();

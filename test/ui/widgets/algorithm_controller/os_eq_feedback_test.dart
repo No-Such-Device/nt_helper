@@ -539,9 +539,9 @@ void main() {
     },
   );
 
-  group('Ticket cc740fa7: Shift-drag for Q, no on-chart hint/tooltip, wheel & pan/zoom regression', () {
+  group('Dec 1 Os feedback: Option/Alt-drag for Q, no Shift-Q, no Q slider, no Band sections, wheel & pan/zoom regression', () {
     testWidgets(
-      'Shift-drag on Peak handle adjusts ONLY Q (zero Freq/Gain/other-band writes), updates live numeric Q readout, clamps limits, preserves unmodified drag, and adds NO on-chart hint or tooltip',
+      'Option (Alt)-drag on Peak handle adjusts ONLY Q (zero Freq/Gain/other-band writes), Shift-drag edits Freq/Gain (no Q), clamps limits, cancels/fences safely, keeps live Q readout & wheel/pan-zoom/scroll, and preserves legacy shift_y_axis on other controllers',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(960, 960));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -567,24 +567,62 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Owner decision 6b41f6e1/b382c169/50a4ee43: ZERO on-chart Shift hint or tooltip.
+        // ZERO on-chart Shift/Alt/Option hint or tooltip.
         expect(find.textContaining('Shift'), findsNothing);
+        expect(find.textContaining('Option'), findsNothing);
         for (final tooltip in tester.widgetList<Tooltip>(
           find.byType(Tooltip),
         )) {
-          expect(tooltip.message ?? '', isNot(contains('Shift')));
+          final msg = tooltip.message ?? '';
+          expect(msg, isNot(contains('Shift')));
+          expect(msg, isNot(contains('Option')));
         }
 
         final qParam = _paramNum(slot, '1:2:Q');
         final freqParam = _paramNum(slot, '1:2:Frequency');
         final gainParam = _paramNum(slot, '1:2:Gain');
+        final band3QParam = _paramNum(slot, '1:3:Q');
         final band2Pos = _targetCenter(tester, 'eq-ch1-band2');
 
-        // Hold Left Shift and drag vertically UP on Band 2 Peak handle.
+        // 1. Shift-drag on eqpa NO LONGER invokes Q — it performs ordinary Freq/Gain drag.
         await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
         addTearDown(() async {
           if (HardwareKeyboard.instance.isShiftPressed) {
             await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          }
+        });
+        final shiftDrag = await tester.startGesture(
+          band2Pos,
+          kind: PointerDeviceKind.mouse,
+        );
+        await shiftDrag.moveTo(band2Pos + const Offset(30, -25));
+        await tester.pump();
+        await shiftDrag.up();
+        await tester.pump();
+        expect(
+          writes.any((w) => w.parameterNumber == freqParam),
+          isTrue,
+          reason: 'Shift-drag on eqpa must behave as ordinary Freq/Gain drag',
+        );
+        expect(
+          writes.any((w) => w.parameterNumber == gainParam),
+          isTrue,
+          reason: 'Shift-drag on eqpa must behave as ordinary Freq/Gain drag',
+        );
+        expect(
+          writes.any((w) => w.parameterNumber == qParam),
+          isFalse,
+          reason: 'Shift-drag on eqpa must NEVER edit Q',
+        );
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
+
+        // 2. Hold Option (Flutter Alt) and drag vertically UP on Band 2 Peak handle.
+        writes.clear();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        addTearDown(() async {
+          if (HardwareKeyboard.instance.isAltPressed) {
+            await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
           }
         });
         final gesture = await tester.startGesture(
@@ -598,14 +636,21 @@ void main() {
         expect(
           writes.every((w) => w.parameterNumber == qParam),
           isTrue,
-          reason:
-              'Shift-drag must write ONLY Band 2 Q (no Freq/Gain/other band)',
+          reason: 'Option/Alt-drag must write ONLY Band 2 Q (no Freq/Gain/other band)',
         );
+        expect(writes.any((w) => w.parameterNumber == band3QParam), isFalse);
         expect(writes.last.value, greaterThan(48));
         expect(writes.last.changing, isTrue);
 
-        // Live readout shows Editing during Shift-drag.
+        // Live readout shows Editing and live Q during Option/Alt-drag.
         expect(find.text('Editing'), findsOneWidget);
+        final readout = find.byKey(
+          const ValueKey('algorithm-controller-canvas-readout'),
+        );
+        expect(
+          (tester.widget(readout) as Semantics).properties.value,
+          contains('Q '),
+        );
 
         // Drag far past top to prove upper Q clamp (127).
         await gesture.moveTo(band2Pos + const Offset(40, -400));
@@ -619,7 +664,7 @@ void main() {
         expect(writes.last.changing, isFalse);
         expect(writes.last.value, 127);
 
-        // Shift-drag on Band 1 (Low shelf, unsupported Q) -> ZERO writes!
+        // Option/Alt-drag on Band 1 (Low shelf, unsupported Q) -> ZERO writes!
         writes.clear();
         final band1Pos = _targetCenter(tester, 'eq-ch1-band1');
         final unsupportedDrag = await tester.startGesture(
@@ -633,10 +678,10 @@ void main() {
         expect(
           writes,
           isEmpty,
-          reason: 'Shift-drag on non-Q filter type must emit zero writes',
+          reason: 'Option/Alt-drag on non-Q filter type must emit zero writes',
         );
 
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
         await tester.pump();
 
         // Unmodified drag on Band 2 adjusts Freq/Gain and emits zero Q writes.
@@ -686,10 +731,10 @@ void main() {
         expect(writes, isNotEmpty);
         expect(writes.every((w) => w.parameterNumber == qParam), isTrue);
 
-        // Shift-drag lower clamp (0), Escape cancel, disabled Q target, and
-        // mid-drag slot replacement -> zero Freq/Gain or stale writes.
+        // Option/Alt-drag lower clamp (0), Escape cancel, and mid-drag slot
+        // replacement -> zero Freq/Gain or stale writes.
         writes.clear();
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
         final downDrag = await tester.startGesture(
           band2Pos,
           kind: PointerDeviceKind.mouse,
@@ -699,7 +744,7 @@ void main() {
         expect(writes, isNotEmpty);
         expect(writes.every((w) => w.parameterNumber == qParam), isTrue);
         expect(writes.last.value, 0);
-        // Escape cancels active Shift-drag cleanly with zero Freq/Gain writes.
+        // Escape cancels active Option/Alt-drag cleanly with zero Freq/Gain writes.
         await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
         await tester.pump();
@@ -708,7 +753,7 @@ void main() {
         expect(writes.every((w) => w.parameterNumber == qParam), isTrue);
         expect(find.text('Editing'), findsNothing);
 
-        // Slot replacement mid-Shift-drag fences all further moves/up -> 0 writes after replacement.
+        // Slot replacement mid-Option/Alt-drag fences all further moves/up -> 0 writes after replacement.
         writes.clear();
         final staleDrag = await tester.startGesture(
           band2Pos,
@@ -737,8 +782,45 @@ void main() {
         await staleDrag.up();
         await tester.pump();
         expect(writes.length, writesBeforeReplace);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
         await tester.pump();
+
+        // Disabled Q parameter under Option/Alt-drag -> ZERO writes (no Freq/Gain fallback).
+        final disabledQSlot = _buildEqSlot(
+          bands: 2,
+          valueOverrides: const {'1:2:Type': 6, '1:2:Q': 48},
+          disabledNames: const {'1:2:Q'},
+        );
+        final (disabledCubit, disabledWrites) = buildCubit(slot: disabledQSlot);
+        final disabledSections = AlgorithmControllerSectionController(
+          initiallyCollapsed: true,
+        );
+        addTearDown(disabledSections.dispose);
+        await tester.pumpWidget(
+          buildApp(
+            cubit: disabledCubit,
+            slot: disabledQSlot,
+            sections: disabledSections,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final disabledBand2Pos = _targetCenter(tester, 'eq-ch1-band2');
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        final disabledDrag = await tester.startGesture(
+          disabledBand2Pos,
+          kind: PointerDeviceKind.mouse,
+        );
+        await disabledDrag.moveTo(disabledBand2Pos + const Offset(30, -40));
+        await tester.pump();
+        await disabledDrag.up();
+        await tester.pump();
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+        await tester.pump();
+        expect(
+          disabledWrites,
+          isEmpty,
+          reason: 'Option/Alt-drag with disabled Q must emit zero writes',
+        );
 
         // Scroll pass-through check: inside a Scrollable, scrolling over empty plot
         // or non-Q Low shelf handle scrolls parent with 0 Q writes, while scrolling
@@ -815,6 +897,240 @@ void main() {
         await tester.pump();
         expect(scrollWrites, isEmpty);
         expect(scrollController.offset, greaterThan(0.0));
+      },
+    );
+
+    testWidgets(
+      'Removes standalone Q selection slider and individual collapsible Band sections ONLY in custom Parametric EQ (3-band & 4-band), keeping plot, Enable gutter, Type rail, routing/width, live Q readout, and non-EQ legacy shift_y_axis + selection_slider intact',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(960, 960));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        for (final bandCount in const [3, 4]) {
+          final slot = _buildEqSlot(
+            bands: bandCount,
+            valueOverrides: const {
+              '1:1:Type': 4, // Low shelf
+              '1:2:Type': 6, // Peak (Q supported)
+              '1:2:Q': 48,
+            },
+          );
+          final (cubit, _) = buildCubit(slot: slot);
+          final sections = AlgorithmControllerSectionController(
+            initiallyCollapsed: false,
+          );
+
+          await tester.pumpWidget(
+            buildApp(cubit: cubit, slot: slot, sections: sections),
+          );
+          await tester.pumpAndSettle();
+
+          // Item 2: standalone Q selection slider is REMOVED from custom EQ.
+          expect(
+            find.byKey(
+              const ValueKey('algorithm-controller-canvas-selection-slider'),
+            ),
+            findsNothing,
+            reason:
+                '$bandCount-band custom EQ must omit standalone Q selection slider',
+          );
+
+          // Item 3: collapsible individual Band 1..N sections are REMOVED,
+          // while Channel 1 section, plot, Enable gutter, Type rail, Bus width,
+          // and Input/Output routing controls are RETAINED.
+          expect(find.byType(ExpansionTile), findsOneWidget);
+          expect(find.text('Channel 1'), findsOneWidget);
+          for (var b = 1; b <= bandCount; b++) {
+            expect(
+              find.text('Band $b'),
+              findsNothing,
+              reason:
+                  '$bandCount-band custom EQ must omit collapsible Band $b section',
+            );
+            expect(
+              find.bySemanticsLabel('Channel 1 · Band $b Enable'),
+              findsOneWidget,
+              reason:
+                  '$bandCount-band custom EQ must retain Band $b Enable gutter',
+            );
+          }
+          expect(
+            find.byKey(const ValueKey('algorithm-controller-canvas-surface')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(
+              const ValueKey('algorithm-controller-canvas-choice-rail'),
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('Bus width'), findsOneWidget);
+          expect(find.text('Input'), findsOneWidget);
+          expect(find.text('Output'), findsOneWidget);
+
+          // Live Q readout & semantics preserved when selecting Peak band 2.
+          final band2Pos = _targetCenter(tester, 'eq-ch1-band2');
+          final tap = await tester.startGesture(
+            band2Pos,
+            kind: PointerDeviceKind.mouse,
+          );
+          await tap.up();
+          await tester.pumpAndSettle();
+          final readout = find.byKey(
+            const ValueKey('algorithm-controller-canvas-readout'),
+          );
+          expect(
+            (tester.widget(readout) as Semantics).properties.value,
+            contains('Q '),
+          );
+
+          sections.dispose();
+        }
+
+        // Non-EQ custom controller opting into legacy enable_shift_y_drag +
+        // shift_y_axis + selection_slider continues working unchanged!
+        final nonEqSlot = _buildEqSlot(
+          bands: 1,
+          valueOverrides: const {'1:1:Type': 6, '1:1:Q': 48},
+        );
+        final customSlot = Slot(
+          algorithm: Algorithm(
+            algorithmIndex: 0,
+            guid: 'fltr',
+            name: 'Custom Filter',
+          ),
+          routing: nonEqSlot.routing,
+          pages: nonEqSlot.pages,
+          parameters: nonEqSlot.parameters,
+          values: nonEqSlot.values,
+          enums: nonEqSlot.enums,
+          mappings: nonEqSlot.mappings,
+          valueStrings: nonEqSlot.valueStrings,
+        );
+        final qParam = _paramNum(customSlot, '1:1:Q');
+        final freqParam = _paramNum(customSlot, '1:1:Frequency');
+        final gainParam = _paramNum(customSlot, '1:1:Gain');
+        final legacyLuaSource =
+            '''
+return {
+  version = 1,
+  title = "Legacy Filter",
+  root = ui.canvas {
+    semantics_label = "Legacy filter canvas",
+    aspect_ratio = 3.0,
+    enable_shift_y_drag = true,
+    show_readout = true,
+    selection_slider = {
+      label = "Q",
+      idle_hint = "Select band",
+      unavailable_label = "N/A"
+    },
+    shapes = {},
+    targets = {
+      {
+        id = "legacy-t1",
+        label = "Band 1",
+        badge = "1",
+        shape = "circle",
+        x = 0.5,
+        y = 0.5,
+        radius = 0.08,
+        selectable = true,
+        x_axis = { parameter = $freqParam, from = 0.04, to = 0.96, step = 1, invert = false },
+        y_axis = { parameter = $gainParam, from = 0.08, to = 0.92, step = 1, invert = true },
+        shift_y_axis = { parameter = $qParam, from = 0.08, to = 0.92, step = 1, invert = true },
+        selection_slider = { parameter = $qParam, step = 1, enabled = true }
+      }
+    }
+  }
+}
+''';
+        final (legacyCubit, legacyWrites) = buildCubit(slot: customSlot);
+        final legacySections = AlgorithmControllerSectionController(
+          initiallyCollapsed: false,
+        );
+        addTearDown(legacySections.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: BlocProvider<DistingCubit>.value(
+                value: legacyCubit,
+                child: LuaAlgorithmControllerView(
+                  definition: const AlgorithmControllerDefinition(
+                    id: 'test.legacy-filter',
+                    algorithmGuid: 'fltr',
+                    name: 'Legacy Filter',
+                    assetPath: 'test/legacy_filter.lua',
+                  ),
+                  slot: customSlot,
+                  slotIndex: 0,
+                  units: _eqUnits,
+                  sectionController: legacySections,
+                  sourceLoader: (_) async => legacyLuaSource,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Non-EQ selection_slider is preserved.
+        expect(
+          find.byKey(
+            const ValueKey('algorithm-controller-canvas-selection-slider'),
+          ),
+          findsOneWidget,
+        );
+
+        // Non-EQ legacy shift_y_axis works with Shift, while non-opted Alt does ordinary X/Y drag.
+        final legacyCenter = _targetCenter(tester, 'legacy-t1');
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        addTearDown(() async {
+          if (HardwareKeyboard.instance.isShiftPressed) {
+            await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          }
+        });
+        final legacyShiftDrag = await tester.startGesture(
+          legacyCenter,
+          kind: PointerDeviceKind.mouse,
+        );
+        await legacyShiftDrag.moveTo(legacyCenter + const Offset(20, -40));
+        await tester.pump();
+        await legacyShiftDrag.up();
+        await tester.pump();
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
+        expect(legacyWrites, isNotEmpty);
+        expect(
+          legacyWrites.every((w) => w.parameterNumber == qParam),
+          isTrue,
+          reason:
+              'Legacy shift_y_axis consumer must keep Shift-drag Q behavior',
+        );
+
+        legacyWrites.clear();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        addTearDown(() async {
+          if (HardwareKeyboard.instance.isAltPressed) {
+            await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+          }
+        });
+        final nonOptedAltDrag = await tester.startGesture(
+          legacyCenter,
+          kind: PointerDeviceKind.mouse,
+        );
+        await nonOptedAltDrag.moveTo(legacyCenter + const Offset(30, -30));
+        await tester.pump();
+        await nonOptedAltDrag.up();
+        await tester.pump();
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+        await tester.pump();
+        expect(
+          legacyWrites.any((w) => w.parameterNumber == freqParam),
+          isTrue,
+          reason: 'Non-opted canvas must treat Alt-drag as ordinary X/Y drag',
+        );
+        expect(legacyWrites.any((w) => w.parameterNumber == qParam), isFalse);
       },
     );
   });
@@ -1200,28 +1516,22 @@ void main() {
             await mouse.up();
             await tester.pumpAndSettle();
 
-            // 1. Q selection slider has ZERO Tooltip in EQ (label, band, live value are visible).
-            final qSlider = find.byKey(
-              const ValueKey('algorithm-controller-canvas-selection-slider'),
-            );
-            expect(qSlider, findsOneWidget);
+            // 1. Standalone Q selection slider is absent in custom EQ, while
+            // live Q readout and semantics are preserved in the readout bar.
             expect(
-              find.ancestor(of: qSlider, matching: find.byType(Tooltip)),
+              find.byKey(
+                const ValueKey('algorithm-controller-canvas-selection-slider'),
+              ),
               findsNothing,
-              reason: '$size: EQ Q slider must not wrap in a redundant Tooltip',
+              reason: '$size: custom EQ omits standalone Q selection slider',
             );
-            expect(
-              find.descendant(of: qSlider, matching: find.byType(Tooltip)),
-              findsNothing,
-            );
-            // Semantics & live readout preserved on Q slider and readout bar.
             expect(
               (tester.widget(readout) as Semantics).properties.value,
               contains('Band 2'),
             );
             expect(
-              find.descendant(of: qSlider, matching: find.text('Q')),
-              findsOneWidget,
+              (tester.widget(readout) as Semantics).properties.value,
+              contains('Q '),
             );
 
             // 2. Icon-only filter type buttons retain shortened tooltip (no duplicated
@@ -1299,6 +1609,46 @@ void main() {
             initiallyCollapsed: false,
           );
           addTearDown(otherSections.dispose);
+          final nonEqTypeParam = _paramNum(otherSlot, '1:1:Type');
+          final nonEqQParam = _paramNum(otherSlot, '1:1:Q');
+          final nonEqSource =
+              '''
+return {
+  version = 1,
+  title = "Custom Filter",
+  root = ui.canvas {
+    semantics_label = "Custom Filter response",
+    aspect_ratio = 3.0,
+    show_readout = true,
+    choice_rail = {
+      label = "Type",
+      options = {
+        { id = "hp1", label = "High pass · 1st order", match = "High pass (1st)", glyph = "high_pass_1st", order_badge = "1" }
+      }
+    },
+    selection_slider = {
+      label = "Q",
+      idle_hint = "Select band",
+      unavailable_label = "N/A"
+    },
+    shapes = {},
+    targets = {
+      {
+        id = "other-b1",
+        label = "Band 1",
+        badge = "1",
+        shape = "circle",
+        x = 0.5,
+        y = 0.5,
+        radius = 0.08,
+        selectable = true,
+        choice_parameter = $nonEqTypeParam,
+        selection_slider = { parameter = $nonEqQParam, step = 1, enabled = true }
+      }
+    }
+  }
+}
+''';
           await tester.pumpWidget(
             MaterialApp(
               home: Scaffold(
@@ -1315,7 +1665,7 @@ void main() {
                     slotIndex: 0,
                     units: _eqUnits,
                     sectionController: otherSections,
-                    sourceLoader: (_) async => _eqSource,
+                    sourceLoader: (_) async => nonEqSource,
                   ),
                 ),
               ),

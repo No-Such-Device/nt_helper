@@ -461,7 +461,7 @@ local function band_targets(channel, bands)
       end
 
       if supports_q(filter_type) and is_writable(band.q) then
-        target.shift_y_axis = {
+        target.alt_y_axis = {
           parameter = band.q.number,
           from = PLOT_Y_MIN,
           to = PLOT_Y_MAX,
@@ -473,14 +473,6 @@ local function band_targets(channel, bands)
           step = 1,
           invert = false,
           accept_pan_zoom = true
-        }
-      end
-
-      if supports_q(filter_type) and band.q.io_flags == 0 then
-        target.selection_slider = {
-          parameter = band.q.number,
-          step = 1,
-          enabled = is_writable(band.q)
         }
       end
 
@@ -637,16 +629,11 @@ for _, channel in ipairs(nt.channels()) do
         cycle_overlapping_selection = true,
         dim_other_targets_on_drag = true,
         preserve_grab_offset = true,
-        enable_shift_y_drag = true,
+        enable_alt_y_drag = true,
         show_readout = true,
         readout_top_spacing = 16,
         idle_readout = idle_readout_text(channel, bands, samples),
         choice_rail = FILTER_TYPE_RAIL,
-        selection_slider = {
-          label = "Q",
-          idle_hint = "Select band",
-          unavailable_label = "N/A"
-        },
         plot_frame = plot_frame_for_channel(bands),
         plot_toggles = plot_toggles,
         shapes = response_shapes(samples, band_traces),
@@ -654,44 +641,6 @@ for _, channel in ipairs(nt.channels()) do
       },
       bus_controls
     }
-
-    for _, band in ipairs(bands) do
-      local band_children = {}
-      if enable_toggles[band.number] ~= nil then
-        table.insert(band_children, enable_toggles[band.number])
-      end
-      table.insert(band_children, ui.choice {
-        label = "Type",
-        parameter = band.filter_type.number
-      })
-      table.insert(band_children, ui.slider {
-        label = "Frequency",
-        parameter = band.frequency.number
-      })
-      if supports_q(band.filter_type.value) then
-        table.insert(band_children, ui.slider {
-          label = "Q",
-          parameter = band.q.number
-        })
-      end
-      if supports_gain(band.filter_type.value) then
-        table.insert(band_children, ui.slider {
-          label = "Gain",
-          parameter = band.gain.number
-        })
-      end
-
-      local subtitle = parameter_text(band.filter_type) .. " · " ..
-        parameter_text(band.frequency)
-      if supports_gain(band.filter_type.value) then
-        subtitle = subtitle .. " · " .. parameter_text(band.gain)
-      end
-      table.insert(children, ui.section {
-        title = "Band " .. band.number,
-        subtitle = subtitle,
-        children = band_children
-      })
-    end
 
     table.insert(channel_sections, ui.section {
       title = "Channel " .. channel,

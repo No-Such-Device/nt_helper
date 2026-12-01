@@ -438,6 +438,7 @@ final class AlgorithmControllerCanvasTarget {
     this.xAxis,
     this.yAxis,
     this.shiftYAxis,
+    this.altYAxis,
     this.wheel,
     this.selectionSlider,
     this.badge,
@@ -457,6 +458,7 @@ final class AlgorithmControllerCanvasTarget {
   final AlgorithmControllerCanvasAxisBinding? xAxis;
   final AlgorithmControllerCanvasAxisBinding? yAxis;
   final AlgorithmControllerCanvasAxisBinding? shiftYAxis;
+  final AlgorithmControllerCanvasAxisBinding? altYAxis;
   final AlgorithmControllerCanvasWheelBinding? wheel;
   final AlgorithmControllerCanvasTargetSliderBinding? selectionSlider;
   final String? badge;
@@ -633,6 +635,7 @@ final class AlgorithmControllerCanvas extends AlgorithmControllerNode {
     this.dimOtherTargetsOnDrag = false,
     this.preserveGrabOffset = false,
     this.enableShiftYDrag = false,
+    this.enableAltYDrag = false,
     this.showReadout = false,
     this.readoutTopSpacing = 0,
     this.idleReadout,
@@ -651,6 +654,7 @@ final class AlgorithmControllerCanvas extends AlgorithmControllerNode {
   final bool dimOtherTargetsOnDrag;
   final bool preserveGrabOffset;
   final bool enableShiftYDrag;
+  final bool enableAltYDrag;
   final bool showReadout;
   final double readoutTopSpacing;
   final String? idleReadout;

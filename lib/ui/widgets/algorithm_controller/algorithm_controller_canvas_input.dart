@@ -636,6 +636,7 @@ final class InteractiveAlgorithmControllerCanvas extends StatefulWidget {
     this.onTargetDoubleClick,
     this.plotTrailing,
     this.essentialTooltipsOnly = false,
+    this.formatSemanticsValue,
   });
 
   final AlgorithmControllerCanvas node;
@@ -649,6 +650,8 @@ final class InteractiveAlgorithmControllerCanvas extends StatefulWidget {
   final ValueChanged<String>? onTargetDoubleClick;
   final Widget? plotTrailing;
   final bool essentialTooltipsOnly;
+  final String? Function(Slot slot, int parameterNumber, int value)?
+  formatSemanticsValue;
 
   @override
   State<InteractiveAlgorithmControllerCanvas> createState() =>
@@ -702,6 +705,8 @@ final class _TrackedCanvasWrite {
   bool useRequestedOverride;
 }
 
+enum _CanvasModifierYDragMode { none, shift, alt }
+
 final class _ActiveCanvasInteraction {
   _ActiveCanvasInteraction({
     required this.pointer,
@@ -716,11 +721,11 @@ final class _ActiveCanvasInteraction {
     required this.preserveGrabOffset,
     required this.initialX,
     required this.initialY,
-    this.isShiftYDrag = false,
-    this.initialShiftY,
+    this.modifierYMode = _CanvasModifierYDragMode.none,
+    this.initialModifierY,
   }) : lastX = initialX,
        lastY = initialY,
-       lastShiftY = initialShiftY;
+       lastModifierY = initialModifierY;
 
   final int pointer;
   final int generation;
@@ -734,16 +739,18 @@ final class _ActiveCanvasInteraction {
   final bool preserveGrabOffset;
   final int? initialX;
   final int? initialY;
-  final bool isShiftYDrag;
-  final int? initialShiftY;
+  final _CanvasModifierYDragMode modifierYMode;
+  final int? initialModifierY;
+
+  bool get isModifierYDrag => modifierYMode != _CanvasModifierYDragMode.none;
 
   bool dragging = false;
   int? lastX;
   int? lastY;
-  int? lastShiftY;
+  int? lastModifierY;
   bool dirtyX = false;
   bool dirtyY = false;
-  bool dirtyShiftY = false;
+  bool dirtyModifierY = false;
 }
 
 final class _CanvasWheelSession {
@@ -1693,6 +1700,28 @@ final class _InteractiveAlgorithmControllerCanvasState
     );
   }
 
+  _CanvasModifierYDragMode _resolveModifierYDragMode() {
+    if (widget.node.enableAltYDrag && HardwareKeyboard.instance.isAltPressed) {
+      return _CanvasModifierYDragMode.alt;
+    }
+    if (widget.node.enableShiftYDrag &&
+        HardwareKeyboard.instance.isShiftPressed) {
+      return _CanvasModifierYDragMode.shift;
+    }
+    return _CanvasModifierYDragMode.none;
+  }
+
+  AlgorithmControllerCanvasAxisBinding? _modifierYAxisForTarget(
+    AlgorithmControllerCanvasTarget target,
+    _CanvasModifierYDragMode mode,
+  ) {
+    return switch (mode) {
+      _CanvasModifierYDragMode.none => null,
+      _CanvasModifierYDragMode.alt => target.altYAxis,
+      _CanvasModifierYDragMode.shift => target.shiftYAxis,
+    };
+  }
+
   bool _isCapturedTargetStillConsistent(
     _ActiveCanvasInteraction active, {
     Slot? liveSlotOverride,
@@ -1704,6 +1733,7 @@ final class _InteractiveAlgorithmControllerCanvasState
     if (current.xAxis != active.capturedTarget.xAxis ||
         current.yAxis != active.capturedTarget.yAxis ||
         current.shiftYAxis != active.capturedTarget.shiftYAxis ||
+        current.altYAxis != active.capturedTarget.altYAxis ||
         current.wheel != active.capturedTarget.wheel ||
         !const ListEquality<int>().equals(
           current.guardParameterNumbers,
@@ -1737,14 +1767,15 @@ final class _InteractiveAlgorithmControllerCanvasState
       );
       if (range == null) return false;
     }
-    if (active.initialShiftY != null && current.shiftYAxis != null) {
+    final modifierAxis = _modifierYAxisForTarget(current, active.modifierYMode);
+    if (active.initialModifierY != null && modifierAxis != null) {
       final range = resolveWritableParameterRange(
         slot: liveSlot,
-        parameterNumber: current.shiftYAxis!.parameterNumber,
-        minimumOverride: current.shiftYAxis!.minimum,
-        maximumOverride: current.shiftYAxis!.maximum,
-        step: current.shiftYAxis!.step,
-        bindingEnabled: current.shiftYAxis!.enabled,
+        parameterNumber: modifierAxis.parameterNumber,
+        minimumOverride: modifierAxis.minimum,
+        maximumOverride: modifierAxis.maximum,
+        step: modifierAxis.step,
+        bindingEnabled: modifierAxis.enabled,
       );
       if (range == null) return false;
     }
@@ -1816,17 +1847,18 @@ final class _InteractiveAlgorithmControllerCanvasState
   bool _hasWritableAxis(
     AlgorithmControllerCanvasTarget target,
     Slot liveSlot, {
-    bool shiftYDrag = false,
+    _CanvasModifierYDragMode modifierYMode = _CanvasModifierYDragMode.none,
   }) {
-    if (shiftYDrag) {
-      if (target.shiftYAxis case final shiftYAxis?) {
+    if (modifierYMode != _CanvasModifierYDragMode.none) {
+      final modifierAxis = _modifierYAxisForTarget(target, modifierYMode);
+      if (modifierAxis != null) {
         return resolveWritableParameterRange(
               slot: liveSlot,
-              parameterNumber: shiftYAxis.parameterNumber,
-              minimumOverride: shiftYAxis.minimum,
-              maximumOverride: shiftYAxis.maximum,
-              step: shiftYAxis.step,
-              bindingEnabled: shiftYAxis.enabled,
+              parameterNumber: modifierAxis.parameterNumber,
+              minimumOverride: modifierAxis.minimum,
+              maximumOverride: modifierAxis.maximum,
+              step: modifierAxis.step,
+              bindingEnabled: modifierAxis.enabled,
             ) !=
             null;
       }
@@ -1881,7 +1913,7 @@ final class _InteractiveAlgorithmControllerCanvasState
   AlgorithmControllerCanvasTarget _resolveDragTarget(
     List<AlgorithmControllerCanvasTarget> hits,
     Slot liveSlot, {
-    bool shiftYDrag = false,
+    _CanvasModifierYDragMode modifierYMode = _CanvasModifierYDragMode.none,
   }) {
     if (!widget.node.cycleOverlappingSelection) {
       return hits.first;
@@ -1889,14 +1921,14 @@ final class _InteractiveAlgorithmControllerCanvasState
     if (_focusedTargetId != null) {
       final focused = hits.firstWhereOrNull((t) => t.id == _focusedTargetId);
       if (focused != null &&
-          _hasWritableAxis(focused, liveSlot, shiftYDrag: shiftYDrag)) {
+          _hasWritableAxis(focused, liveSlot, modifierYMode: modifierYMode)) {
         return focused;
       }
     }
     if (_selectedTargetId != null) {
       final selected = hits.firstWhereOrNull((t) => t.id == _selectedTargetId);
       if (selected != null &&
-          _hasWritableAxis(selected, liveSlot, shiftYDrag: shiftYDrag)) {
+          _hasWritableAxis(selected, liveSlot, modifierYMode: modifierYMode)) {
         return selected;
       }
     }
@@ -1945,16 +1977,15 @@ final class _InteractiveAlgorithmControllerCanvasState
     _invalidateSelectionSliderSession();
 
     final liveSlot = _currentLiveSlot();
-    final isShiftYDrag =
-        widget.node.enableShiftYDrag &&
-        HardwareKeyboard.instance.isShiftPressed;
+    final modifierYMode = _resolveModifierYDragMode();
+    final isModifierYDrag = modifierYMode != _CanvasModifierYDragMode.none;
     final capturedTarget = _resolveDragTarget(
       hits,
       liveSlot,
-      shiftYDrag: isShiftYDrag,
+      modifierYMode: modifierYMode,
     );
 
-    final xRange = isShiftYDrag || capturedTarget.xAxis == null
+    final xRange = isModifierYDrag || capturedTarget.xAxis == null
         ? null
         : resolveWritableParameterRange(
             slot: liveSlot,
@@ -1964,7 +1995,7 @@ final class _InteractiveAlgorithmControllerCanvasState
             step: capturedTarget.xAxis!.step,
             bindingEnabled: capturedTarget.xAxis!.enabled,
           );
-    final yRange = isShiftYDrag || capturedTarget.yAxis == null
+    final yRange = isModifierYDrag || capturedTarget.yAxis == null
         ? null
         : resolveWritableParameterRange(
             slot: liveSlot,
@@ -1974,15 +2005,19 @@ final class _InteractiveAlgorithmControllerCanvasState
             step: capturedTarget.yAxis!.step,
             bindingEnabled: capturedTarget.yAxis!.enabled,
           );
-    final shiftYRange = !isShiftYDrag || capturedTarget.shiftYAxis == null
+    final modifierYAxis = _modifierYAxisForTarget(
+      capturedTarget,
+      modifierYMode,
+    );
+    final modifierYRange = modifierYAxis == null
         ? null
         : resolveWritableParameterRange(
             slot: liveSlot,
-            parameterNumber: capturedTarget.shiftYAxis!.parameterNumber,
-            minimumOverride: capturedTarget.shiftYAxis!.minimum,
-            maximumOverride: capturedTarget.shiftYAxis!.maximum,
-            step: capturedTarget.shiftYAxis!.step,
-            bindingEnabled: capturedTarget.shiftYAxis!.enabled,
+            parameterNumber: modifierYAxis.parameterNumber,
+            minimumOverride: modifierYAxis.minimum,
+            maximumOverride: modifierYAxis.maximum,
+            step: modifierYAxis.step,
+            bindingEnabled: modifierYAxis.enabled,
           );
 
     final state = _cubit?.state;
@@ -2007,8 +2042,8 @@ final class _InteractiveAlgorithmControllerCanvasState
       preserveGrabOffset: widget.node.preserveGrabOffset,
       initialX: xRange?.value,
       initialY: yRange?.value,
-      isShiftYDrag: isShiftYDrag,
-      initialShiftY: shiftYRange?.value,
+      modifierYMode: modifierYMode,
+      initialModifierY: modifierYRange?.value,
     );
     if (!_canvasFocusNode.hasFocus && _canvasFocusNode.canRequestFocus) {
       _canvasFocusNode.requestFocus();
@@ -2045,8 +2080,12 @@ final class _InteractiveAlgorithmControllerCanvasState
         return false;
       }
 
-      final hasWritableAxis = active.isShiftYDrag
-          ? (target.shiftYAxis != null && active.initialShiftY != null)
+      final modifierAxis = _modifierYAxisForTarget(
+        target,
+        active.modifierYMode,
+      );
+      final hasWritableAxis = active.isModifierYDrag
+          ? (modifierAxis != null && active.initialModifierY != null)
           : ((target.xAxis != null && active.initialX != null) ||
                 (target.yAxis != null && active.initialY != null));
       if (!hasWritableAxis) {
@@ -2151,35 +2190,40 @@ final class _InteractiveAlgorithmControllerCanvasState
     final target = active.capturedTarget;
     final liveSlot = _currentLiveSlot();
 
-    if (active.isShiftYDrag) {
-      int? finalShiftY = active.lastShiftY;
+    if (active.isModifierYDrag) {
+      final modifierAxis = _modifierYAxisForTarget(
+        target,
+        active.modifierYMode,
+      );
+      int? finalModifierY = active.lastModifierY;
       if (box != null &&
           box.size.width > 0 &&
           box.size.height > 0 &&
-          target.shiftYAxis != null &&
-          active.initialShiftY != null) {
+          modifierAxis != null &&
+          active.initialModifierY != null) {
         final localPosition = box.globalToLocal(event.position);
         final computed = resolveCanvasRelativeAxisValue(
           slot: liveSlot,
-          axis: target.shiftYAxis!,
-          initialValue: active.initialShiftY!,
+          axis: modifierAxis,
+          initialValue: active.initialModifierY!,
           normalizedDelta:
               (localPosition.dy - active.downPosition.dy) / box.size.height,
         );
         if (computed != null) {
-          if (computed != active.lastShiftY) {
-            active.dirtyShiftY = true;
+          if (computed != active.lastModifierY) {
+            active.dirtyModifierY = true;
           }
-          finalShiftY = computed;
+          finalModifierY = computed;
         }
       }
 
-      if (target.shiftYAxis case final shiftYAxis?
-          when active.dirtyShiftY && finalShiftY != null) {
+      if (modifierAxis != null &&
+          active.dirtyModifierY &&
+          finalModifierY != null) {
         _recordAndDispatchWrite(
           targetId: target.id,
-          parameterNumber: shiftYAxis.parameterNumber,
-          value: finalShiftY,
+          parameterNumber: modifierAxis.parameterNumber,
+          value: finalModifierY,
           changing: false,
           liveSlot: liveSlot,
           guardParameters: target.guardParameterNumbers,
@@ -2195,7 +2239,7 @@ final class _InteractiveAlgorithmControllerCanvasState
           type: AlgorithmControllerCanvasInteractionEventType.dragEnd,
           targetId: target.id,
           pointer: active.pointer,
-          yValue: active.dirtyShiftY ? finalShiftY : null,
+          yValue: active.dirtyModifierY ? finalModifierY : null,
         ),
       );
       return;
@@ -2351,27 +2395,32 @@ final class _InteractiveAlgorithmControllerCanvasState
         _isSameSessionCancelReason(reason) &&
         _invalidationReasonFor(active) == null) {
       final target = active.capturedTarget;
-      if (active.isShiftYDrag) {
-        if (target.shiftYAxis case final shiftYAxis?
-            when active.dirtyShiftY && active.lastShiftY != null) {
+      if (active.isModifierYDrag) {
+        final modifierAxis = _modifierYAxisForTarget(
+          target,
+          active.modifierYMode,
+        );
+        if (modifierAxis != null &&
+            active.dirtyModifierY &&
+            active.lastModifierY != null) {
           final liveSlot = _currentLiveSlot();
-          final shiftYRange = resolveWritableParameterRange(
+          final modifierYRange = resolveWritableParameterRange(
             slot: liveSlot,
-            parameterNumber: shiftYAxis.parameterNumber,
-            minimumOverride: shiftYAxis.minimum,
-            maximumOverride: shiftYAxis.maximum,
-            step: shiftYAxis.step,
-            bindingEnabled: shiftYAxis.enabled,
+            parameterNumber: modifierAxis.parameterNumber,
+            minimumOverride: modifierAxis.minimum,
+            maximumOverride: modifierAxis.maximum,
+            step: modifierAxis.step,
+            bindingEnabled: modifierAxis.enabled,
           );
-          if (shiftYRange != null) {
-            final settledShiftY = active.lastShiftY!
-                .clamp(shiftYRange.minimum, shiftYRange.maximum)
+          if (modifierYRange != null) {
+            final settledModifierY = active.lastModifierY!
+                .clamp(modifierYRange.minimum, modifierYRange.maximum)
                 .toInt();
-            finalizedY = settledShiftY;
+            finalizedY = settledModifierY;
             _recordAndDispatchWrite(
               targetId: target.id,
-              parameterNumber: shiftYAxis.parameterNumber,
-              value: settledShiftY,
+              parameterNumber: modifierAxis.parameterNumber,
+              value: settledModifierY,
               changing: false,
               liveSlot: liveSlot,
               guardParameters: target.guardParameterNumbers,
@@ -2473,32 +2522,35 @@ final class _InteractiveAlgorithmControllerCanvasState
     final target = active.capturedTarget;
     final liveSlot = _currentLiveSlot();
 
-    if (active.isShiftYDrag) {
-      int? writtenShiftY;
-      if (target.shiftYAxis case final shiftYAxis?
-          when active.initialShiftY != null) {
-        final nextShiftY = resolveCanvasRelativeAxisValue(
+    if (active.isModifierYDrag) {
+      final modifierAxis = _modifierYAxisForTarget(
+        target,
+        active.modifierYMode,
+      );
+      int? writtenModifierY;
+      if (modifierAxis != null && active.initialModifierY != null) {
+        final nextModifierY = resolveCanvasRelativeAxisValue(
           slot: liveSlot,
-          axis: shiftYAxis,
-          initialValue: active.initialShiftY!,
+          axis: modifierAxis,
+          initialValue: active.initialModifierY!,
           normalizedDelta:
               (localPosition.dy - active.downPosition.dy) / canvasSize.height,
         );
-        if (nextShiftY != null && nextShiftY != active.lastShiftY) {
-          active.lastShiftY = nextShiftY;
-          active.dirtyShiftY = true;
-          writtenShiftY = nextShiftY;
+        if (nextModifierY != null && nextModifierY != active.lastModifierY) {
+          active.lastModifierY = nextModifierY;
+          active.dirtyModifierY = true;
+          writtenModifierY = nextModifierY;
           _recordAndDispatchWrite(
             targetId: target.id,
-            parameterNumber: shiftYAxis.parameterNumber,
-            value: nextShiftY,
+            parameterNumber: modifierAxis.parameterNumber,
+            value: nextModifierY,
             changing: changing,
             liveSlot: liveSlot,
             guardParameters: target.guardParameterNumbers,
           );
         }
       }
-      if (identical(_activeInteraction, active) && writtenShiftY != null) {
+      if (identical(_activeInteraction, active) && writtenModifierY != null) {
         if ((widget.node.showReadout || widget.node.selectionSlider != null) &&
             mounted) {
           setState(() {});
@@ -2508,7 +2560,7 @@ final class _InteractiveAlgorithmControllerCanvasState
             type: AlgorithmControllerCanvasInteractionEventType.dragUpdate,
             targetId: target.id,
             pointer: active.pointer,
-            yValue: writtenShiftY,
+            yValue: writtenModifierY,
           ),
         );
       }
@@ -2786,12 +2838,18 @@ final class _InteractiveAlgorithmControllerCanvasState
     }
     if (mounted) {
       final postSlot = _currentLiveSlot();
-      final formatted = _formatReadoutValue(
-        target,
-        postSlot,
-        resolved.parameterNumber,
-        nextValue,
-      );
+      final formatted =
+          widget.formatSemanticsValue?.call(
+            postSlot,
+            resolved.parameterNumber,
+            nextValue,
+          ) ??
+          _formatReadoutValue(
+            target,
+            postSlot,
+            resolved.parameterNumber,
+            nextValue,
+          );
       if (info != null && formatted != null) {
         SemanticsService.sendAnnouncement(
           View.of(context),
@@ -3395,12 +3453,15 @@ final class _InteractiveAlgorithmControllerCanvasState
     if (active != null &&
         active.dragging &&
         active.capturedTarget.id == targetId) {
-      if (active.isShiftYDrag) {
-        if (active.capturedTarget.shiftYAxis?.parameterNumber ==
-                parameterNumber &&
-            active.dirtyShiftY &&
-            active.lastShiftY != null) {
-          return active.lastShiftY!;
+      if (active.isModifierYDrag) {
+        final modifierAxis = _modifierYAxisForTarget(
+          active.capturedTarget,
+          active.modifierYMode,
+        );
+        if (modifierAxis?.parameterNumber == parameterNumber &&
+            active.dirtyModifierY &&
+            active.lastModifierY != null) {
+          return active.lastModifierY!;
         }
       } else {
         if (active.capturedTarget.xAxis?.parameterNumber == parameterNumber &&
@@ -3507,10 +3568,13 @@ final class _InteractiveAlgorithmControllerCanvasState
     if (active != null &&
         active.dragging &&
         active.capturedTarget.id == targetId) {
-      if (active.isShiftYDrag) {
-        if (active.capturedTarget.shiftYAxis?.parameterNumber ==
-                parameterNumber &&
-            active.dirtyShiftY) {
+      if (active.isModifierYDrag) {
+        final modifierAxis = _modifierYAxisForTarget(
+          active.capturedTarget,
+          active.modifierYMode,
+        );
+        if (modifierAxis?.parameterNumber == parameterNumber &&
+            active.dirtyModifierY) {
           return CanvasReadbackStatus.editing;
         }
       } else if ((active.capturedTarget.xAxis?.parameterNumber ==
@@ -3637,6 +3701,7 @@ final class _InteractiveAlgorithmControllerCanvasState
     }
     final wheelParameter =
         target.wheel?.parameterNumber ??
+        target.altYAxis?.parameterNumber ??
         target.shiftYAxis?.parameterNumber ??
         target.parametricEqQReadoutParameterNumber;
     if (wheelParameter != null) appendParam(wheelParameter);
@@ -4664,12 +4729,18 @@ final class _InteractiveAlgorithmControllerCanvasState
       );
 
       if (seenDisplayParams.add(parameterNumber)) {
-        final formatted = _formatReadoutValue(
-          target,
-          liveSlot,
-          parameterNumber,
-          effectiveVal,
-        );
+        final formatted =
+            widget.formatSemanticsValue?.call(
+              liveSlot,
+              parameterNumber,
+              effectiveVal,
+            ) ??
+            _formatReadoutValue(
+              target,
+              liveSlot,
+              parameterNumber,
+              effectiveVal,
+            );
         if (formatted != null) {
           valueParts.add('${info.name} $formatted');
         }
@@ -4767,6 +4838,11 @@ final class _InteractiveAlgorithmControllerCanvasState
         step: binding.range.step,
       );
       final formattedUp =
+          widget.formatSemanticsValue?.call(
+            liveSlot,
+            binding.parameterNumber,
+            nextUp,
+          ) ??
           _formatReadoutValue(
             target,
             liveSlot,
@@ -4775,6 +4851,11 @@ final class _InteractiveAlgorithmControllerCanvasState
           ) ??
           '$nextUp';
       final formattedDown =
+          widget.formatSemanticsValue?.call(
+            liveSlot,
+            binding.parameterNumber,
+            nextDown,
+          ) ??
           _formatReadoutValue(
             target,
             liveSlot,

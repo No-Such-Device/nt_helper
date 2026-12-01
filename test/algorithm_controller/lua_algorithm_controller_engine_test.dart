@@ -1546,6 +1546,77 @@ return {
       }
     });
 
+    test('parses opt-in enable_alt_y_drag / alt_y_axis alongside legacy shift_y_axis and rejects I/O bindings', () {
+      const source = '''
+return {
+  version = 1,
+  title = "Modifier Y Drag",
+  root = ui.canvas {
+    semantics_label = "Modifier drag canvas",
+    aspect_ratio = 3.0,
+    enable_alt_y_drag = true,
+    enable_shift_y_drag = true,
+    shapes = {},
+    targets = {
+      {
+        id = "t1",
+        label = "Target 1",
+        shape = "circle",
+        x = 0.5,
+        y = 0.5,
+        radius = 0.08,
+        selectable = true,
+        alt_y_axis = {
+          parameter = 1,
+          from = 0.08,
+          to = 0.92,
+          step = 1,
+          invert = true
+        },
+        shift_y_axis = {
+          parameter = 4,
+          from = 0.08,
+          to = 0.92,
+          step = 1,
+          invert = true
+        }
+      }
+    }
+  }
+}
+''';
+      final doc = engine.evaluate(
+        source: source,
+        slot: _euclideanSlot(),
+        slotIndex: 2,
+        units: const [],
+      );
+      final canvas = doc.root as AlgorithmControllerCanvas;
+      expect(canvas.enableAltYDrag, isTrue);
+      expect(canvas.enableShiftYDrag, isTrue);
+      expect(canvas.targets.single.altYAxis?.parameterNumber, 1);
+      expect(canvas.targets.single.altYAxis?.invert, isTrue);
+      expect(canvas.targets.single.shiftYAxis?.parameterNumber, 4);
+
+      // I/O parameter on alt_y_axis must be rejected.
+      final ioSource = source.replaceFirst('parameter = 1,', 'parameter = 2,');
+      expect(
+        () => engine.evaluate(
+          source: ioSource,
+          slot: _slotWithIoParameter(),
+          slotIndex: 2,
+          units: const [],
+        ),
+        throwsA(
+          isA<LuaAlgorithmControllerException>().having(
+            (e) => e.message,
+            'message',
+            contains('cannot bind I/O parameter 2'),
+          ),
+        ),
+      );
+    });
+
     test(
       'parses plot_frame x_tick_mode with independent default and validation',
       () {

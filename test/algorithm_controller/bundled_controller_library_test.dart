@@ -346,11 +346,7 @@ void main() {
     final mixerSections = monoMixer
         .whereType<AlgorithmControllerSection>()
         .toList();
-    expect(
-      mixerSections.map((section) => section.title),
-      containsAll(['Sends', 'Channel 1']),
-    );
-    expect(mixerSections.first.title, 'Sends');
+    expect(mixerSections.map((section) => section.title), ['Sends']);
     expect(monoMixer.whereType<AlgorithmControllerMixerSends>(), hasLength(1));
     final monoStrip = monoMixer
         .whereType<AlgorithmControllerMixerStrip>()
