@@ -974,6 +974,7 @@ class _ConnectionDelegate {
     _clearActiveDeviceListeners();
     _activeTarget = null;
     _activeDeviceDisconnected = false;
+    _cubit._algorithmLibraryDelegate.dispose(clearStatus: true);
     _cubit._remoteDelegate.clearConnection();
     _cubit._moduleSettingsDelegate.clearConnection();
     _cubit._memoryDelegate.clearConnection();
@@ -1149,30 +1150,18 @@ class _ConnectionDelegate {
           syncGeneration: generation,
         );
 
-        // Load algorithm library (try cache first for fast startup)
-        List<AlgorithmInfo> algorithms = [];
+        // Only the current connection's last good list may be provisional.
+        final algorithms =
+            identical(specificationSource?.disting, distingManager) &&
+                specificationSource?.offline == false &&
+                specificationSource?.demo == false
+            ? specificationSource!.algorithms
+            : <AlgorithmInfo>[];
         int numInPreset = 0;
-        int numAlgorithms = 0;
         SlotCountInfo? slotCountInfo;
         try {
-          numAlgorithms = await distingManager.requestNumberOfAlgorithms() ?? 0;
           slotCountInfo = await distingManager.requestSlotCountInfo();
           numInPreset = slotCountInfo?.slotCount ?? 0;
-
-          // Try to load cached algorithms synchronously for fast startup
-          if (numAlgorithms > 0) {
-            final cacheFreshnessDays = SettingsService().algorithmCacheDays;
-            final cachedAlgorithms = await _cubit._metadataDao
-                .getAlgorithmInfoCache(
-                  numAlgorithms,
-                  cacheFreshnessDays: cacheFreshnessDays,
-                );
-            if (cachedAlgorithms != null &&
-                cachedAlgorithms.length == numAlgorithms) {
-              // Cache hit - use cached data immediately
-              algorithms = cachedAlgorithms;
-            }
-          }
         } catch (e, stackTrace) {
           debugPrintStack(stackTrace: stackTrace);
         }
@@ -1234,23 +1223,6 @@ class _ConnectionDelegate {
             );
           },
         );
-        // A cached library may have observed an unloaded plug-in with zero
-        // specifications. Active slot readback can prove that cache incomplete.
-        // Use the existing background library refresh rather than guessing the
-        // meaning of the slot's construction values (e.g. Channels).
-        if (algorithms.isNotEmpty) {
-          final cachedByGuid = {for (final info in algorithms) info.guid: info};
-          final incomplete = slots.any(
-            (slot) =>
-                slot.algorithm.specifications.isNotEmpty &&
-                cachedByGuid[slot.algorithm.guid]?.specifications.length !=
-                    slot.algorithm.specifications.length,
-          );
-          if (incomplete) {
-            await _cubit._metadataDao.invalidateAlgorithmInfoCache();
-            algorithms = [];
-          }
-        }
         if (!_isCurrentSync(generation, currentState, distingManager)) {
           return;
         }
@@ -1313,14 +1285,9 @@ class _ConnectionDelegate {
         // Start CC notification processing for push updates
         _cubit._ccNotificationDelegate.start();
 
-        // If cache miss, start background loading for algorithms
-        // (now that we're in synchronized state, background loading can update state)
-        if (algorithms.isEmpty && numAlgorithms > 0) {
-          _cubit._algorithmLibraryDelegate.loadAllAlgorithmsInBackground(
-            distingManager,
-            numAlgorithms,
-          );
-        }
+        unawaited(
+          _cubit._algorithmLibraryDelegate.refreshAlgorithmsInBackground(),
+        );
 
         // Start background retry processing for any failed parameter requests
         if (_cubit._parameterFetchDelegate.hasQueuedRetries) {

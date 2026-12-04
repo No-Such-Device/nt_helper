@@ -75,9 +75,8 @@ void main() {
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(_plugin);
     registerFallbackValue(_noopInstall);
-    pluginBytes = File(
-      'test/fixtures/plugins/directionalSequencer.o',
-    ).readAsBytesSync();
+    pluginBytes = File('test/fixtures/plugins/directionalSequencer.o')
+        .readAsBytesSync();
     archive = ZipEncoder().encode(
       Archive()
         ..addFile(ArchiveFile('sub/seq.o', pluginBytes.length, pluginBytes)),
@@ -91,15 +90,12 @@ void main() {
     mockDisting = MockDistingMidiManager();
 
     when(() => mockDatabase.metadataDao).thenReturn(mockMetadataDao);
-    when(
-      () => mockDatabase.pluginInstallationsDao,
-    ).thenReturn(mockInstallationsDao);
-    when(
-      () => mockMetadataDao.hasCachedAlgorithms(),
-    ).thenAnswer((_) async => false);
-    when(
-      () => mockMetadataDao.invalidateAlgorithmInfoCache(),
-    ).thenAnswer((_) async {});
+    when(() => mockDatabase.pluginInstallationsDao)
+        .thenReturn(mockInstallationsDao);
+    when(() => mockMetadataDao.hasCachedAlgorithms())
+        .thenAnswer((_) async => false);
+    when(() => mockMetadataDao.invalidateAlgorithmInfoCache())
+        .thenAnswer((_) async {});
     when(
       () => mockInstallationsDao.recordPluginByPath(
         installationPath: any(named: 'installationPath'),
@@ -112,9 +108,8 @@ void main() {
     ).thenAnswer((_) async => 1);
 
     when(() => mockDisting.requestWake()).thenAnswer((_) async {});
-    when(
-      () => mockDisting.requestDirectoryListing(any()),
-    ).thenAnswer((_) async => DirectoryListing(entries: []));
+    when(() => mockDisting.requestDirectoryListing(any()))
+        .thenAnswer((_) async => DirectoryListing(entries: []));
     // The root always holds a same-named, same-GUID duplicate.
     when(() => mockDisting.requestDirectoryListing(_root)).thenAnswer(
       (_) async => DirectoryListing(
@@ -129,9 +124,8 @@ void main() {
         ],
       ),
     );
-    when(
-      () => mockDisting.requestDirectoryCreate(any()),
-    ).thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
+    when(() => mockDisting.requestDirectoryCreate(any()))
+        .thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
     when(
       () => mockDisting.requestFileUploadChunk(
         any(),
@@ -140,24 +134,23 @@ void main() {
         createAlways: any(named: 'createAlways'),
       ),
     ).thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
-    when(
-      () => mockDisting.requestFileDownload(any()),
-    ).thenAnswer((_) async => pluginBytes);
-    when(
-      () => mockDisting.requestFileDelete(any()),
-    ).thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
+    when(() => mockDisting.requestFileDownload(any()))
+        .thenAnswer((_) async => pluginBytes);
+    when(() => mockDisting.requestFileDelete(any()))
+        .thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
+    when(() => mockDisting.requestNumberOfAlgorithms())
+        .thenAnswer((_) async => 0);
     when(() => mockDisting.requestRescanPlugins()).thenAnswer((_) async {});
-    when(
-      () => mockDisting.requestNumAlgorithmsInPreset(),
-    ).thenAnswer((_) async => 0);
+    when(() => mockDisting.requestNumAlgorithmsInPreset())
+        .thenAnswer((_) async => 0);
     when(() => mockDisting.requestPresetName()).thenAnswer((_) async => 'Test');
 
     distingCubit = DistingCubit(mockDatabase, midiCommand: MockMidiCommand());
     distingCubit.emit(
       DistingStateSynchronized(
         disting: mockDisting,
-        distingVersion: '1.12.0',
-        firmwareVersion: FirmwareVersion('1.12.0'),
+        distingVersion: '1.13.0',
+        firmwareVersion: FirmwareVersion('1.13.0'),
         presetName: 'Test',
         algorithms: const [],
         slots: const [],
@@ -173,12 +166,10 @@ void main() {
     );
 
     final settings = MockSettingsService();
-    when(
-      () => settings.galleryUrl,
-    ).thenReturn('https://example.com/gallery.json');
-    when(
-      () => settings.graphqlEndpoint,
-    ).thenReturn('https://example.com/graphql');
+    when(() => settings.galleryUrl)
+        .thenReturn('https://example.com/gallery.json');
+    when(() => settings.graphqlEndpoint)
+        .thenReturn('https://example.com/graphql');
     galleryService = GalleryService(settingsService: settings);
   });
 
@@ -207,6 +198,35 @@ void main() {
     );
     return outcomes;
   }
+
+  test(
+    'completed upload with failed catalog refresh never retries at plugin root',
+    () async {
+      when(() => mockDisting.requestNumberOfAlgorithms())
+          .thenAnswer((_) async => null);
+      await expectLater(
+        installFromGallery(),
+        throwsA(
+          isA<GalleryException>().having(
+            (e) => e.toString(),
+            'message',
+            contains('Installed'),
+          ),
+        ),
+      );
+      final targets = verify(
+        () => mockDisting.requestFileUploadChunk(
+          captureAny(),
+          any(),
+          any(),
+          createAlways: any(named: 'createAlways'),
+        ),
+      ).captured.cast<String>();
+      expect(targets.toSet(), {'$_root/sub/seq.o'});
+      expect(targets.length, (pluginBytes.length / 512).ceil());
+      verify(() => mockDisting.requestRescanPlugins()).called(1);
+    },
+  );
 
   group('GalleryService.installPlugin cleanup outcome', () {
     test('subfolder install reports the removed root path', () async {
@@ -325,7 +345,8 @@ void main() {
       verifyNever(() => mockDisting.requestFileDownload(any()));
       verifyNever(() => mockDisting.requestFileDelete(any()));
     },
-  tags: ['regression']);
+    tags: ['regression'],
+  );
 
   test('GalleryCubit queue passes the outcome to the UI callback', () async {
     final service = MockGalleryService();
@@ -371,14 +392,13 @@ void main() {
     var completed = false;
     galleryCubit.installPlugin(
       _plugin,
-      distingInstallPlugin:
-          (
-            fileName,
-            fileData, {
-            onProgress,
-            galleryPluginId,
-            galleryPluginVersion,
-          }) async {},
+      distingInstallPlugin: (
+        fileName,
+        fileData, {
+        onProgress,
+        galleryPluginId,
+        galleryPluginVersion,
+      }) async {},
       onCleanupOutcome: received.add,
       onComplete: () => completed = true,
     );

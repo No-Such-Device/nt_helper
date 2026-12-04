@@ -856,6 +856,15 @@ Result for a verified `.o` install:
 }
 ```
 
+A completed upload whose device rescan or catalog read fails returns
+`success: false`, `error: "catalog_refresh_failed"`, `uploaded: true`, and
+`destination_path`. The file is already on the SD card; use **Refresh Algorithm
+List** to retry discovery rather than uploading again. The previous good catalog
+stays visible on read failure. Rescan is sent once on recognized firmware 1.13+
+(including beta forms); older/unknown firmware only receives fresh catalog reads.
+Live catalog reads bypass the global count/TTL SQLite snapshot. Offline metadata,
+documentation and presets remain persistent.
+
 `algorithms[].is_loaded` is the state reported by the rescan, before any load;
 `load_results` (present only when `load` was requested) is the outcome of
 loading each one.

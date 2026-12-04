@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+
+import 'package:nt_helper/models/plugin_install_report.dart';
 import 'package:archive/archive.dart';
 import 'package:nt_helper/models/gallery_models.dart';
 import 'package:nt_helper/services/gallery_service.dart';
@@ -53,15 +55,12 @@ void main() {
     mockMidiCommand = MockMidiCommand();
 
     when(() => mockDatabase.metadataDao).thenReturn(mockMetadataDao);
-    when(
-      () => mockDatabase.pluginInstallationsDao,
-    ).thenReturn(mockPluginInstallationsDao);
-    when(
-      () => mockMetadataDao.hasCachedAlgorithms(),
-    ).thenAnswer((_) async => false);
-    when(
-      () => mockMetadataDao.invalidateAlgorithmInfoCache(),
-    ).thenAnswer((_) async {});
+    when(() => mockDatabase.pluginInstallationsDao)
+        .thenReturn(mockPluginInstallationsDao);
+    when(() => mockMetadataDao.hasCachedAlgorithms())
+        .thenAnswer((_) async => false);
+    when(() => mockMetadataDao.invalidateAlgorithmInfoCache())
+        .thenAnswer((_) async {});
     when(
       () => mockPluginInstallationsDao.recordPluginByPath(
         installationPath: any(named: 'installationPath'),
@@ -73,16 +72,18 @@ void main() {
       ),
     ).thenAnswer((_) async => 1);
 
-    cubit = DistingCubit(mockDatabase, midiCommand: mockMidiCommand);
+    cubit = DistingCubit(
+      mockDatabase,
+      midiCommand: mockMidiCommand,
+      pacingDelay: (_) async {},
+    );
 
     // Setup common mocks for file upload
     when(() => mockDisting.requestWake()).thenAnswer((_) async {});
-    when(
-      () => mockDisting.requestDirectoryListing(any()),
-    ).thenAnswer((_) async => DirectoryListing(entries: []));
-    when(
-      () => mockDisting.requestDirectoryCreate(any()),
-    ).thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
+    when(() => mockDisting.requestDirectoryListing(any()))
+        .thenAnswer((_) async => DirectoryListing(entries: []));
+    when(() => mockDisting.requestDirectoryCreate(any()))
+        .thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
     when(
       () => mockDisting.requestFileUploadChunk(
         any(),
@@ -92,20 +93,17 @@ void main() {
       ),
     ).thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
     when(() => mockDisting.requestRescanPlugins()).thenAnswer((_) async {});
-    when(
-      () => mockDisting.requestNumberOfAlgorithms(),
-    ).thenAnswer((_) async => 0);
+    when(() => mockDisting.requestNumberOfAlgorithms())
+        .thenAnswer((_) async => 0);
 
     // For C++ plugin workflow (reference implementation pattern)
     when(() => mockDisting.requestNewPreset()).thenAnswer((_) async {});
-    when(
-      () => mockDisting.requestLoadPreset(any(), any()),
-    ).thenAnswer((_) async {});
+    when(() => mockDisting.requestLoadPreset(any(), any()))
+        .thenAnswer((_) async {});
 
     // For _refreshStateFromManager() at end of installPlugin
-    when(
-      () => mockDisting.requestNumAlgorithmsInPreset(),
-    ).thenAnswer((_) async => 0);
+    when(() => mockDisting.requestNumAlgorithmsInPreset())
+        .thenAnswer((_) async => 0);
     when(() => mockDisting.requestPresetName()).thenAnswer((_) async => 'Test');
   });
 
@@ -119,8 +117,8 @@ void main() {
   }) {
     return DistingStateSynchronized(
       disting: mockDisting,
-      distingVersion: '1.12.0',
-      firmwareVersion: FirmwareVersion('1.12.0'),
+      distingVersion: '1.13.0',
+      firmwareVersion: FirmwareVersion('1.13.0'),
       presetName: 'Test',
       algorithms: algorithms ?? [],
       slots: slots ?? [],
@@ -236,9 +234,8 @@ void main() {
     GalleryService gallery() {
       final settings = MockSettingsService();
       when(() => settings.galleryUrl).thenReturn('https://example.com/gallery');
-      when(
-        () => settings.graphqlEndpoint,
-      ).thenReturn('https://example.com/graphql');
+      when(() => settings.graphqlEndpoint)
+          .thenReturn('https://example.com/graphql');
       return GalleryService(settingsService: settings);
     }
 
@@ -255,12 +252,11 @@ void main() {
                 ? DirectoryListing(entries: [])
                 : null,
           );
-          when(() => mockDisting.requestDirectoryCreate(any())).thenAnswer((
-            call,
-          ) async {
-            directories.add(call.positionalArguments[0] as String);
-            return SdCardStatus(success: true, message: 'ok');
-          });
+          when(() => mockDisting.requestDirectoryCreate(any()))
+              .thenAnswer((call) async {
+                directories.add(call.positionalArguments[0] as String);
+                return SdCardStatus(success: true, message: 'ok');
+              });
           when(
             () => mockDisting.requestFileUploadChunk(
               any(),
@@ -411,6 +407,70 @@ void main() {
   });
 
   group('DistingCubit installPlugin rescan behavior', () {
+    test('ordinary .o install publishes fresh GUIDs before returning with one rescan', () async {
+      final previous = AlgorithmInfo(
+        algorithmIndex: 0,
+        guid: 'oldx',
+        name: 'Old',
+        specifications: [],
+      );
+      final fresh = AlgorithmInfo(
+        algorithmIndex: 0,
+        guid: 'newx',
+        name: 'New',
+        specifications: [],
+        isPlugin: true,
+      );
+      cubit.emit(createSynchronizedState(algorithms: [previous]));
+      when(() => mockDisting.requestNumberOfAlgorithms())
+          .thenAnswer((_) async => 1);
+      when(() => mockDisting.requestAlgorithmInfo(0))
+          .thenAnswer((_) async => fresh);
+      await cubit.installPlugin('new.o', Uint8List.fromList([1, 2, 3]));
+      expect(
+        (cubit.state as DistingStateSynchronized).algorithms.single.guid,
+        'newx',
+      );
+      verify(() => mockDisting.requestRescanPlugins()).called(1);
+      verify(() => mockDisting.requestNumberOfAlgorithms()).called(4);
+      verify(() => mockDisting.requestAlgorithmInfo(0)).called(2);
+      verifyNever(
+        () => mockMetadataDao.getAlgorithmInfoCache(
+          any(),
+          cacheFreshnessDays: any(named: 'cacheFreshnessDays'),
+        ),
+      );
+    });
+
+    test('ordinary .o install reports completed upload and preserves list after partial read', () async {
+      final previous = AlgorithmInfo(
+        algorithmIndex: 0,
+        guid: 'oldx',
+        name: 'Old',
+        specifications: [],
+      );
+      cubit.emit(createSynchronizedState(algorithms: [previous]));
+      when(() => mockDisting.requestNumberOfAlgorithms())
+          .thenAnswer((_) async => 1);
+      when(() => mockDisting.requestAlgorithmInfo(0))
+          .thenAnswer((_) async => null);
+      await expectLater(
+        cubit.installPlugin('new.o', Uint8List.fromList([1, 2, 3])),
+        throwsA(
+          isA<PluginCatalogRefreshFailed>().having(
+            (e) => e.destinationPath,
+            'uploaded path',
+            '/programs/plug-ins/new.o',
+          ),
+        ),
+      );
+      expect(
+        (cubit.state as DistingStateSynchronized).algorithms.single.guid,
+        'oldx',
+      );
+      verify(() => mockDisting.requestRescanPlugins()).called(1);
+    });
+
     test('triggers requestRescanPlugins after .o file upload', () async {
       // Arrange
       cubit.emit(createSynchronizedState());
@@ -453,22 +513,42 @@ void main() {
       },
     );
 
-    test('continues successfully even if rescan fails', () async {
-      // Arrange
-      cubit.emit(createSynchronizedState());
-      final testData = Uint8List.fromList([0x01, 0x02, 0x03]);
+    test(
+      'reports uploaded file but refresh failure when rescan fails',
+      () async {
+        // Arrange
+        cubit.emit(createSynchronizedState());
+        final testData = Uint8List.fromList([0x01, 0x02, 0x03]);
 
-      // Make rescan fail
-      when(
-        () => mockDisting.requestRescanPlugins(),
-      ).thenThrow(Exception('Rescan failed'));
+        // Make rescan fail
+        when(() => mockDisting.requestRescanPlugins())
+            .thenThrow(Exception('Rescan failed'));
 
-      // Act - should not throw
-      await cubit.installPlugin('test_plugin.o', testData);
+        await expectLater(
+          cubit.installPlugin('test_plugin.o', testData),
+          throwsA(
+            isA<PluginCatalogRefreshFailed>().having(
+              (e) => e.toString(),
+              'message',
+              contains('Installed'),
+            ),
+          ),
+        );
+        verify(
+          () => mockDisting.requestFileUploadChunk(
+            any(),
+            any(),
+            any(),
+            createAlways: any(named: 'createAlways'),
+          ),
+        ).called(1);
+        verifyNever(() => mockDisting.requestNumberOfAlgorithms());
 
-      // Assert - installation should complete without throwing
-      verify(() => mockDisting.requestRescanPlugins()).called(1);
-    }, tags: ['regression']);
+        // Upload remains complete; discovery failure is observable.
+        verify(() => mockDisting.requestRescanPlugins()).called(1);
+      },
+      tags: ['regression'],
+    );
 
     test('triggers rescan for .O extension (case insensitive)', () async {
       // Arrange
@@ -511,24 +591,20 @@ void main() {
       },
     );
 
-    test(
-      'reloads previous preset after C++ plugin installation when plugin was in use',
-      () async {
-        // Arrange - plugin is currently used by a slot
-        cubit.emit(
-          createStateWithPluginInUse('/programs/plug-ins/test_plugin.o'),
-        );
-        final testData = Uint8List.fromList([0x01, 0x02, 0x03]);
+    test('reloads previous preset after C++ plugin installation when plugin was in use', () async {
+      // Arrange - plugin is currently used by a slot
+      cubit.emit(
+        createStateWithPluginInUse('/programs/plug-ins/test_plugin.o'),
+      );
+      final testData = Uint8List.fromList([0x01, 0x02, 0x03]);
 
-        // Act
-        await cubit.installPlugin('test_plugin.o', testData);
+      // Act
+      await cubit.installPlugin('test_plugin.o', testData);
 
-        // Assert - loadPreset should be called with the original preset path
-        verify(
-          () => mockDisting.requestLoadPreset('/presets/Test.json', false),
-        ).called(1);
-      },
-    );
+      // Assert - loadPreset should be called with the original preset path
+      verify(() => mockDisting.requestLoadPreset('/presets/Test.json', false))
+          .called(1);
+    });
 
     test(
       'skips preset dance when C++ plugin is NOT in use by any slot',
@@ -550,23 +626,20 @@ void main() {
       },
     );
 
-    test(
-      'skips preset dance when installing a new C++ plugin (not yet in algorithms list)',
-      () async {
-        // Arrange - empty state, plugin doesn't exist yet
-        cubit.emit(createSynchronizedState());
-        final testData = Uint8List.fromList([0x01, 0x02, 0x03]);
+    test('skips preset dance when installing a new C++ plugin (not yet in algorithms list)', () async {
+      // Arrange - empty state, plugin doesn't exist yet
+      cubit.emit(createSynchronizedState());
+      final testData = Uint8List.fromList([0x01, 0x02, 0x03]);
 
-        // Act
-        await cubit.installPlugin('brand_new_plugin.o', testData);
+      // Act
+      await cubit.installPlugin('brand_new_plugin.o', testData);
 
-        // Assert - newPreset should NOT be called for new plugins
-        verifyNever(() => mockDisting.requestNewPreset());
-        verifyNever(() => mockDisting.requestLoadPreset(any(), any()));
-        // But rescan should still be called
-        verify(() => mockDisting.requestRescanPlugins()).called(1);
-      },
-    );
+      // Assert - newPreset should NOT be called for new plugins
+      verifyNever(() => mockDisting.requestNewPreset());
+      verifyNever(() => mockDisting.requestLoadPreset(any(), any()));
+      // But rescan should still be called
+      verify(() => mockDisting.requestRescanPlugins()).called(1);
+    });
 
     test('does NOT create blank preset for .lua files', () async {
       // Arrange

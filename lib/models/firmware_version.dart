@@ -102,6 +102,16 @@ class FirmwareVersion {
     return major > 1 || (major == 1 && minor >= 15);
   }
 
+  /// Plug-in rescan was introduced in 1.13; accept recognized releases/betas.
+  bool get hasPluginRescan {
+    final version = versionString.split('\n').first.trim();
+    return RegExp(
+          r'^v?\d+\.\d+(?:\.\d+)?(?:-?beta(?:\.?\d+)?)?$',
+          caseSensitive: false,
+        ).hasMatch(version) &&
+        FirmwareVersion(version).isSupported('1.13.0');
+  }
+
   /// The disting firmware added SD card sysex support in version 1.10.
   bool get hasSdCardSupport {
     return major > 1 || (major == 1 && minor >= 10);

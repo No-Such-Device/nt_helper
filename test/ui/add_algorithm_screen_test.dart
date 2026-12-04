@@ -62,6 +62,10 @@ void main() {
   setUp(() {
     mockCubit = MockDistingCubit();
     mockDistingMidi = MockDistingMidiManager();
+    when(() => mockCubit.canRefreshAlgorithmLibrary).thenAnswer((_) {
+      final state = mockCubit.state;
+      return state is DistingStateSynchronized && !state.offline && !state.demo;
+    });
     mockFirmwareVersion = FirmwareVersion('1.10.0');
 
     // Create mock algorithms for testing
@@ -230,6 +234,183 @@ void main() {
       videoStream: null,
     );
   }
+
+  group('Refresh Algorithm List', () {
+    for (final fail in [false, true]) {
+      testWidgets(
+        'stable toolbar, query, selection and semantics on ${fail ? 'failure' : 'completion'}',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          try {
+            final states = StreamController<DistingState>.broadcast();
+            addTearDown(states.close);
+            var state =
+                (synchronizedWith([mockFactoryAlgorithm, mockLoadedPlugin])
+                        as DistingStateSynchronized)
+                    .copyWith(firmwareVersion: FirmwareVersion('1.13.0'));
+            when(() => mockCubit.state).thenAnswer((_) => state);
+            when(() => mockCubit.stream).thenAnswer((_) => states.stream);
+            final gate = Completer<void>();
+            when(() => mockCubit.refreshAlgorithms()).thenAnswer((_) {
+              state = state.copyWith(algorithmLibraryLoading: true);
+              states.add(state);
+              return gate.future;
+            });
+            await tester.pumpWidget(createTestWidget());
+            await tester.pumpAndSettle();
+            expect(find.byTooltip('Rescan Plugins on Hardware'), findsNothing);
+            final refresh = find.byTooltip('Refresh Algorithm List');
+            expect(refresh, findsOneWidget);
+            await tester.enterText(find.byType(TextField), 'Clock');
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Clock').last);
+            await tester.pumpAndSettle();
+            final geometry = [
+              tester.getRect(refresh),
+              tester.getRect(find.byType(TextField)),
+              tester.getRect(find.text('Showing 1 of 2 algorithms')),
+              tester.getRect(find.text('Clock').last),
+            ];
+            void expectStable() {
+              expect([
+                tester.getRect(refresh),
+                tester.getRect(find.byType(TextField)),
+                tester.getRect(find.text('Showing 1 of 2 algorithms')),
+                tester.getRect(find.text('Clock').last),
+              ], geometry);
+              expect(
+                tester
+                    .widget<TextField>(find.byType(TextField))
+                    .controller!
+                    .text,
+                'Clock',
+              );
+              expect(
+                find.widgetWithText(ElevatedButton, 'Add Algorithm'),
+                findsOneWidget,
+              );
+            }
+
+            final idle = tester
+                .getSemantics(
+                  find.byKey(const ValueKey('algorithm-catalog-refresh')),
+                )
+                .getSemanticsData();
+            expect(idle.label, contains('Refresh Algorithm List'));
+            expect(idle.flagsCollection.isButton, isTrue);
+            await tester.tap(refresh);
+            await tester.pump();
+            await tester.pump();
+            expectStable();
+            final busyButton = tester.widget<IconButton>(
+              find.ancestor(of: refresh, matching: find.byType(IconButton)),
+            );
+            expect(busyButton.onPressed, isNull);
+            expect(
+              tester
+                  .getSemantics(
+                    find.byKey(const ValueKey('algorithm-catalog-refresh')),
+                  )
+                  .getSemanticsData()
+                  .value,
+              contains('Refreshing'),
+            );
+            state = state.copyWith(
+              algorithmLibraryLoading: false,
+              algorithmLibraryError: fail ? 'Read failed' : null,
+              algorithms: fail
+                  ? state.algorithms
+                  : [
+                      mockFactoryAlgorithm,
+                      AlgorithmInfo(
+                        algorithmIndex: 1,
+                        guid: 'test',
+                        name: 'Updated Plugin',
+                        specifications: const [],
+                        isPlugin: true,
+                      ),
+                    ],
+            );
+            states.add(state);
+            if (fail) {
+              gate.completeError(StateError('Read failed'));
+            } else {
+              gate.complete();
+            }
+            await tester.pumpAndSettle();
+            expectStable();
+            expect(find.byType(SnackBar), fail ? findsOneWidget : findsNothing);
+            verify(() => mockCubit.refreshAlgorithms()).called(1);
+          } finally {
+            semantics.dispose();
+          }
+        },
+      );
+    }
+    for (final mode in ['offline', 'demo', 'older']) {
+      testWidgets(
+        '$mode preserves one labeled refresh slot and capability behavior',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          try {
+            final state = (synchronizedWith(
+              [mockFactoryAlgorithm],
+              offline: mode == 'offline',
+            ) as DistingStateSynchronized).copyWith(demo: mode == 'demo');
+            when(() => mockCubit.state).thenReturn(state);
+            when(() => mockCubit.stream)
+                .thenAnswer((_) => const Stream.empty());
+            when(() => mockCubit.refreshAlgorithms()).thenAnswer((_) async {});
+            await tester.pumpWidget(createTestWidget());
+            await tester.pumpAndSettle();
+            final refresh = find.byTooltip('Refresh Algorithm List');
+            final button = tester.widget<IconButton>(
+              find.ancestor(of: refresh, matching: find.byType(IconButton)),
+            );
+            expect(
+              tester
+                  .getSemantics(
+                    find.byKey(const ValueKey('algorithm-catalog-refresh')),
+                  )
+                  .getSemanticsData()
+                  .label,
+              contains('Refresh Algorithm List'),
+            );
+            if (mode == 'older') {
+              expect(button.onPressed, isNotNull);
+              expect(
+                tester
+                    .getSemantics(
+                      find.byKey(const ValueKey('algorithm-catalog-refresh')),
+                    )
+                    .getSemanticsData()
+                    .value,
+                contains('firmware 1.13'),
+              );
+              await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+              await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+              await tester.pumpAndSettle();
+              verify(() => mockCubit.refreshAlgorithms()).called(1);
+            } else {
+              expect(button.onPressed, isNull);
+              expect(
+                tester
+                    .getSemantics(
+                      find.byKey(const ValueKey('algorithm-catalog-refresh')),
+                    )
+                    .getSemanticsData()
+                    .value,
+                contains('Connect a live'),
+              );
+              verifyNever(() => mockCubit.refreshAlgorithms());
+            }
+          } finally {
+            semantics.dispose();
+          }
+        },
+      );
+    }
+  });
 
   group('AddAlgorithmScreen algorithm identity', () {
     AlgorithmInfo attenuverter({int index = 3, int channels = 8}) {

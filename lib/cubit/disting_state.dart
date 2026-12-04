@@ -89,5 +89,7 @@ sealed class DistingState with _$DistingState {
 
     /// The name of a preset that is currently awaiting confirmation to be overwritten
     @Default(null) String? renameConfirmationName,
+    @Default(false) bool algorithmLibraryLoading,
+    @Default(null) String? algorithmLibraryError,
   }) = DistingStateSynchronized;
 }

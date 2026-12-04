@@ -212,6 +212,8 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
             perfPageItems,
             isDirty,
             renameConfirmationName,
+            algorithmLibraryLoading,
+            algorithmLibraryError,
           ) {
             if (!offline &&
                 !demo &&

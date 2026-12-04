@@ -51,6 +51,7 @@ void main() {
     mockMidiManager = MockDistingMidiManager();
     mockPlatformService = MockPlatformInteractionService();
     when(() => mockCubit.checkpoints).thenReturn([]);
+    when(() => mockCubit.canRefreshAlgorithmLibrary).thenReturn(true);
     McpServerService.initialize(distingCubit: mockCubit);
   });
 

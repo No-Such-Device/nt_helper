@@ -1748,9 +1748,6 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
       _showCleanupOutcome(cleanupOutcome);
 
       if (!mounted) return;
-      await context.read<DistingCubit>().rescanPlugins();
-
-      await Future.delayed(const Duration(milliseconds: 300));
       if (mounted) {
         context.read<GalleryCubit>().refreshUpdates(
           devicePluginGuids: _getDevicePluginGuids(),

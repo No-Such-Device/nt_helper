@@ -2689,7 +2689,7 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
               children: [Text('Offline Data'), Icon(Icons.sync_alt_rounded)],
             ),
           ),
-          // System submenu: Remount, Reboot, Rescan Algorithms
+          // System submenu: Remount, Reboot, Refresh Algorithm List
           PopupMenuItem(
             value: 'system',
             enabled: !widget.loading && !isOffline,
@@ -3134,13 +3134,40 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
               ),
             ),
             SimpleDialogOption(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                cubit.refreshAlgorithms();
-              },
+              onPressed:
+                  cubit.canRefreshAlgorithmLibrary &&
+                      cubit.state is DistingStateSynchronized &&
+                      !(cubit.state as DistingStateSynchronized).offline &&
+                      !(cubit.state as DistingStateSynchronized).demo &&
+                      !(cubit.state as DistingStateSynchronized)
+                          .algorithmLibraryLoading
+                  ? () async {
+                      Navigator.of(dialogContext).pop();
+                      try {
+                        await cubit.refreshAlgorithms();
+                        if (!context.mounted) return;
+                        SemanticsService.sendAnnouncement(
+                          View.of(context),
+                          'Algorithm list refreshed',
+                          TextDirection.ltr,
+                        );
+                      } catch (error) {
+                        if (!context.mounted) return;
+                        final message =
+                            'Could not refresh algorithm list: $error';
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text(message)));
+                        SemanticsService.sendAnnouncement(
+                          View.of(context),
+                          message,
+                          TextDirection.ltr,
+                        );
+                      }
+                    }
+                  : null,
               child: const ListTile(
                 leading: Icon(Icons.refresh),
-                title: Text('Rescan Algorithms'),
+                title: Text('Refresh Algorithm List'),
                 contentPadding: EdgeInsets.zero,
               ),
             ),

@@ -124,6 +124,8 @@ void main() {
         .thenAnswer((_) async => pluginBytes);
     when(() => mockDisting.requestFileDelete(any()))
         .thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
+    when(() => mockDisting.requestNumberOfAlgorithms())
+        .thenAnswer((_) async => 0);
     when(() => mockDisting.requestRescanPlugins()).thenAnswer((_) async {});
     when(() => mockDisting.requestNewPreset()).thenAnswer((_) async {});
     when(() => mockDisting.requestLoadPreset(any(), any()))
@@ -139,8 +141,8 @@ void main() {
     cubit.emit(
       DistingStateSynchronized(
         disting: mockDisting,
-        distingVersion: '1.12.0',
-        firmwareVersion: FirmwareVersion('1.12.0'),
+        distingVersion: '1.13.0',
+        firmwareVersion: FirmwareVersion('1.13.0'),
         presetName: 'Test',
         algorithms: const [],
         slots: slots,

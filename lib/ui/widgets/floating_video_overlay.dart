@@ -482,6 +482,8 @@ class FloatingVideoContent extends StatelessWidget {
                     _,
                     _,
                     _,
+                    _,
+                    _,
                   ) => videoStream,
                   orElse: () => null,
                 );

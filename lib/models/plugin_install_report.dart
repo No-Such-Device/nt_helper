@@ -152,3 +152,15 @@ class PluginInstallReport {
     return expectedGuids.where((guid) => !found.contains(guid)).toList();
   }
 }
+
+/// The SD upload completed, but discovery/catalog readback did not.
+class PluginCatalogRefreshFailed implements Exception {
+  const PluginCatalogRefreshFailed(this.destinationPath, this.cause);
+  final String destinationPath;
+  final Object cause;
+
+  @override
+  String toString() =>
+      'Installed "$destinationPath" on the SD card, but device '
+      'refresh failed: $cause. Retry Refresh Algorithm List.';
+}

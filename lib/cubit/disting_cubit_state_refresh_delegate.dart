@@ -72,7 +72,7 @@ class _StateRefreshDelegate {
       }
 
       _cubit._emitState(
-        currentState.copyWith(
+        (_cubit.state as DistingStateSynchronized).copyWith(
           loading: false,
           presetName: presetName,
           slots: slots,
@@ -91,7 +91,9 @@ class _StateRefreshDelegate {
       );
       debugPrintStack(stackTrace: stackTrace);
       if (_isCurrentRefresh(generation, guardedState, disting)) {
-        _cubit._emitState(currentState.copyWith(loading: false));
+        _cubit._emitState(
+          (_cubit.state as DistingStateSynchronized).copyWith(loading: false),
+        );
       } else {
         _clearLoadingIfOwned(generation, disting);
       }
@@ -103,13 +105,20 @@ class _StateRefreshDelegate {
     DistingState guardedState,
     IDistingMidiManager disting,
   ) {
+    final state = _cubit.state;
     if (generation != _refreshGeneration ||
-        !identical(_cubit.state, guardedState)) {
+        state is! DistingStateSynchronized ||
+        guardedState is! DistingStateSynchronized ||
+        !identical(state.disting, disting)) {
       return false;
     }
-    final state = _cubit.state;
-    return state is DistingStateSynchronized &&
-        identical(state.disting, disting);
+    // Catalog progress/publication is independent of the preset transaction.
+    return state.copyWith(
+          algorithms: guardedState.algorithms,
+          algorithmLibraryLoading: guardedState.algorithmLibraryLoading,
+          algorithmLibraryError: guardedState.algorithmLibraryError,
+        ) ==
+        guardedState;
   }
 
   void _clearLoadingIfOwned(int generation, IDistingMidiManager disting) {

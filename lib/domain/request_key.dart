@@ -28,6 +28,7 @@ class RequestKey {
     int? algorithmIndex;
     int? parameterNumber;
     int? settingId;
+    int? libraryIndex;
     SdCardOperation? sdCardOperation;
 
     switch (msg.messageType) {
@@ -88,8 +89,13 @@ class RequestKey {
         }
         break;
 
-      // Other messages don't have these indices.
       case DistingNTRespMessageType.respAlgorithmInfo:
+        if (msg.payload.length >= 3 && msg.payload[0] <= 3) {
+          libraryIndex = decode16Unsigned(msg.payload, 0);
+        }
+        break;
+
+      // Other messages don't have these indices.
       default:
         break;
     }
@@ -101,6 +107,7 @@ class RequestKey {
       parameterNumber: parameterNumber,
       sdCardOperation: sdCardOperation,
       settingId: settingId,
+      libraryIndex: libraryIndex,
     );
   }
 
@@ -128,6 +135,9 @@ class RequestKey {
       return false;
     }
 
+    if (libraryIndex != null && libraryIndex != responseKey.libraryIndex) {
+      return false;
+    }
     if (settingId != null && settingId != responseKey.settingId) return false;
 
     if (!_matchesSdCardOperation(msg, responseKey)) {
@@ -156,6 +166,9 @@ class RequestKey {
       return false;
     }
 
+    if (libraryIndex != null && libraryIndex != responseKey.libraryIndex) {
+      return false;
+    }
     if (settingId != null && settingId != responseKey.settingId) return false;
 
     if (!_matchesSdCardOperation(msg, responseKey)) {

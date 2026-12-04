@@ -1585,7 +1585,10 @@ class DistingMidiManager
 
   @override
   Future<void> requestRescanPlugins() async {
-    await _checkSdCardSupport();
+    _firmwareVersion ??= await requestVersionString();
+    if (!FirmwareVersion(_firmwareVersion ?? '').hasPluginRescan) {
+      throw UnsupportedError('Plug-in rescan requires firmware 1.13 or later.');
+    }
     final message = RequestRescanPluginsMessage(sysExId: sysExId);
     final packet = message.encode();
     // The protocol acknowledges rescan too. Discarding its reply would leave

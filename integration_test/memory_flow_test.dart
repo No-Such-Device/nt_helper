@@ -106,7 +106,11 @@ final class _MemoryFlowHarness {
     });
     when(() => cubit.requireDisting()).thenReturn(midiManager);
     when(() => cubit.remountSd()).thenAnswer((_) async {});
-    when(() => cubit.refreshAlgorithms()).thenReturn(null);
+    when(() => cubit.canRefreshAlgorithmLibrary).thenAnswer((_) {
+      final state = currentState;
+      return state is DistingStateSynchronized && !state.offline && !state.demo;
+    });
+    when(() => cubit.refreshAlgorithms()).thenAnswer((_) async {});
     when(() => cubit.reboot()).thenAnswer((_) async {});
     when(() => cubit.rescanPlugins()).thenAnswer((_) async {});
     when(() => platformService.isMobilePlatform())
@@ -268,7 +272,7 @@ Future<void> main() async {
             'Remount SD Card',
             'Wave Cache Troubleshooting',
             'Reboot Device',
-            'Rescan Algorithms',
+            'Refresh Algorithm List',
           ]) {
             await tester.scrollUntilVisible(
               find.text(action),
@@ -472,7 +476,7 @@ Future<void> main() async {
     verify(() => harness.cubit.reboot()).called(1);
 
     await harness.openSystem(tester);
-    await _tapSystemAction(tester, 'Rescan Algorithms');
+    await _tapSystemAction(tester, 'Refresh Algorithm List');
     verify(() => harness.cubit.refreshAlgorithms()).called(1);
     verifyNever(() => harness.cubit.rescanPlugins());
     expect(tester.takeException(), isNull);

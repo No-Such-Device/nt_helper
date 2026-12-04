@@ -226,7 +226,7 @@ void main() {
   DistingStateSynchronized synchronized({
     bool offline = false,
     bool demo = false,
-    String version = '1.12.0',
+    String version = '1.13.0',
     List<AlgorithmInfo> algorithms = const [],
     List<Slot> slots = const [],
   }) => DistingStateSynchronized(
@@ -399,6 +399,20 @@ void main() {
       expect(state.algorithms.map((a) => a.guid), contains('ATds'));
     });
 
+    test('failed rescan reports uploaded file and fresh-catalog failure separately', () async {
+      final source = inAllowed('seq.o', fixtureBytes);
+      when(() => manager.requestRescanPlugins())
+          .thenThrow(StateError('rescan failed'));
+      final result = await install({'path': source});
+      expect(result['success'], isFalse);
+      expect(result['error'], 'catalog_refresh_failed');
+      expect(result['uploaded'], isTrue);
+      expect(result['destination_path'], '$_pluginsDir/seq.o');
+      expect(device.files['$_pluginsDir/seq.o'], fixtureBytes);
+      verify(() => manager.requestRescanPlugins()).called(1);
+      verifyNever(() => manager.requestNumberOfAlgorithms());
+    });
+
     test('waits for a slow rescan before reporting', () async {
       final source = inAllowed('seq.o', fixtureBytes);
       device
@@ -408,7 +422,8 @@ void main() {
       final result = await install({'path': source});
 
       expect(result['verified'], isTrue, reason: '$result');
-      expect(result['rescan_attempts'], 2);
+      expect(result['rescan_attempts'], 1);
+      expect(device.countReadsSinceRescan, greaterThanOrEqualTo(6));
     });
 
     test('reports not found when the rescan never shows the plugin', () async {
@@ -890,20 +905,15 @@ void main() {
     List<AlgorithmInfo> currentAlgorithms() =>
         (cubit.state as DistingStateSynchronized).algorithms;
 
-    /// Starts a background library load whose plug-in reads wait for
-    /// [pluginReadsReleased], and waits until the partial list (built-ins
-    /// only) is in state.
     Future<void> startPartialLibraryLoad() async {
       pluginReadsReleased = Completer<void>();
-      var pluginReads = 0;
+      final readingPlugin = Completer<void>();
       when(() => manager.requestNumberOfAlgorithms())
           .thenAnswer((_) async => library.length);
-      // Typed as nullable like the real manager, so the delegate's
-      // `onTimeout: () => null` type-checks.
       Future<AlgorithmInfo?> read(int index) async {
         final algorithm = library[index];
-        // The quick first pass answers; the background pass is held.
-        if (algorithm.isPlugin && pluginReads++ > 0) {
+        if (algorithm.isPlugin) {
+          if (!readingPlugin.isCompleted) readingPlugin.complete();
           await pluginReadsReleased.future;
         }
         return algorithm;
@@ -911,14 +921,11 @@ void main() {
 
       when(() => manager.requestAlgorithmInfo(any()))
           .thenAnswer((call) => read(call.positionalArguments[0] as int));
-      final partial = cubit.stream.firstWhere(
-        (state) =>
-            state is DistingStateSynchronized && state.algorithms.isNotEmpty,
-      );
-      cubit.refreshAlgorithms();
-      await partial;
+      unawaited(cubit.refreshAlgorithms().catchError((_) {}));
+      await readingPlugin.future;
       expect(cubit.isAlgorithmLibraryLoading, isTrue);
-      expect(currentAlgorithms().map((a) => a.guid), ['clck']);
+      expect(currentAlgorithms(), isEmpty);
+      verify(() => manager.requestRescanPlugins()).called(1);
     }
 
     tearDown(() {

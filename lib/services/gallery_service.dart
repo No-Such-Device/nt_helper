@@ -7,6 +7,7 @@ import 'package:nt_helper/utils/plugin_installation_path.dart';
 import 'package:http/http.dart' as http;
 import 'package:nt_helper/models/gallery_models.dart';
 import 'package:nt_helper/models/plugin_cleanup_outcome.dart';
+import 'package:nt_helper/models/plugin_install_report.dart';
 import 'package:nt_helper/services/settings_service.dart';
 import 'package:nt_helper/services/gallery_cache_storage.dart';
 import 'package:nt_helper/services/plugin_metadata_extractor.dart';
@@ -1525,6 +1526,8 @@ class GalleryService {
             filesProcessed++;
             onProgress?.call(filesProcessed / files.length);
             continue; // Success, move to next file
+          } on PluginCatalogRefreshFailed {
+            rethrow;
           } catch (pathError) {
             // Explicit SD destinations must never fall back to another folder.
             if (PluginInstallationPath.normalize(relativePath)
@@ -1554,7 +1557,11 @@ class GalleryService {
         filesProcessed++;
         onProgress?.call(filesProcessed / files.length);
       } catch (e) {
-        throw GalleryException('Failed to upload $fileName: $e');
+        throw GalleryException(
+          e is PluginCatalogRefreshFailed
+              ? e.toString()
+              : 'Failed to upload $fileName: $e',
+        );
       }
     }
     return cleanupOutcomes;

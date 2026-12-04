@@ -279,6 +279,8 @@ class DistingCubit extends _DistingCubitBase
         perfPageItems,
         isDirty,
         renameConfirmationName,
+        algorithmLibraryLoading,
+        algorithmLibraryError,
       ) => videoStream,
       orElse: () => null,
     ),
@@ -292,6 +294,7 @@ class DistingCubit extends _DistingCubitBase
   @override
   Future<void> close() async {
     _cancelRespecificationForConnectionChange();
+    _algorithmLibraryDelegate.dispose();
     _connectionDelegate.dispose();
     await _remoteDelegate.dispose();
     await _moduleSettingsDelegate.dispose();
@@ -499,6 +502,12 @@ class DistingCubit extends _DistingCubitBase
     return _offlineDemoDelegate.loadPresetOffline(presetDetails);
   }
 
+  @override
+  void emit(DistingState state) {
+    _algorithmLibraryDelegate.onStateWillChange(state);
+    super.emit(state);
+  }
+
   void _emitState(DistingState next) {
     _memoryDelegate.onDistingStateWillChange(next);
     emit(next);
@@ -578,12 +587,14 @@ class DistingCubit extends _DistingCubitBase
     }
   }
 
-  void refreshAlgorithms() {
-    _algorithmLibraryDelegate.refreshAlgorithms();
+  bool get canRefreshAlgorithmLibrary => _algorithmLibraryDelegate.isAvailable;
+
+  Future<void> refreshAlgorithms() async {
+    await _algorithmLibraryDelegate.refreshAlgorithms();
   }
 
-  /// Whether a background load is still filling in the algorithm list, so
-  /// `algorithms` in the synchronized state may be empty or missing plug-ins.
+  /// Whether a connection-owned catalog transaction is pending.
+  /// The previous complete list remains available until atomic publication.
   bool get isAlgorithmLibraryLoading =>
       _algorithmLibraryDelegate.isLoadingInBackground;
 

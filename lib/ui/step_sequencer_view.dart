@@ -159,6 +159,8 @@ class _StepSequencerViewState extends State<StepSequencerView> {
               perfPageItems,
               isDirty,
               renameConfirmationName,
+              algorithmLibraryLoading,
+              algorithmLibraryError,
             ) => offline,
             orElse: () => false,
           );

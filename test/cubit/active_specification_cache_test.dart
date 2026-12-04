@@ -39,7 +39,7 @@ void main() {
 
   for (final incomplete in [false, true]) {
     test(
-      'full sync ${incomplete ? 'refreshes incomplete' : 'retains complete'} cached specification metadata for an active plugin',
+      'full sync fresh-fetches ${incomplete ? 'incomplete' : 'complete'} prior specification metadata for an active plugin',
       () async {
         final database = _Database();
         final metadata = _Metadata();
@@ -55,39 +55,31 @@ void main() {
               : live,
         ];
         when(() => database.metadataDao).thenReturn(metadata);
-        when(
-          () => metadata.hasCachedAlgorithms(),
-        ).thenAnswer((_) async => false);
+        when(() => metadata.hasCachedAlgorithms())
+            .thenAnswer((_) async => false);
         when(
           () => metadata.getAlgorithmInfoCache(
             any(),
             cacheFreshnessDays: any(named: 'cacheFreshnessDays'),
           ),
         ).thenAnswer((_) async => cached);
-        when(() => metadata.invalidateAlgorithmInfoCache()).thenAnswer((
-          _,
-        ) async {
-          cached = null;
-        });
-        when(
-          () => metadata.saveAlgorithmInfoCache(any(), any()),
-        ).thenAnswer((_) async {});
-        when(
-          () => manager.requestNumberOfAlgorithms(),
-        ).thenAnswer((_) async => 1);
-        when(
-          () => manager.requestNumAlgorithmsInPreset(),
-        ).thenAnswer((_) async => 1);
-        when(
-          () => manager.requestVersionString(),
-        ).thenAnswer((_) async => '1.14.0');
-        when(
-          () => manager.requestPresetName(),
-        ).thenAnswer((_) async => 'Chain');
+        when(() => metadata.invalidateAlgorithmInfoCache())
+            .thenAnswer((_) async {
+              cached = null;
+            });
+        when(() => metadata.saveAlgorithmInfoCache(any(), any()))
+            .thenAnswer((_) async {});
+        when(() => manager.requestNumberOfAlgorithms())
+            .thenAnswer((_) async => 1);
+        when(() => manager.requestNumAlgorithmsInPreset())
+            .thenAnswer((_) async => 1);
+        when(() => manager.requestVersionString())
+            .thenAnswer((_) async => '1.14.0');
+        when(() => manager.requestPresetName())
+            .thenAnswer((_) async => 'Chain');
         when(() => manager.requestUnitStrings()).thenAnswer((_) async => []);
-        when(
-          () => manager.requestAlgorithmInfo(0),
-        ).thenAnswer((_) async => live);
+        when(() => manager.requestAlgorithmInfo(0))
+            .thenAnswer((_) async => live);
         final slot = groupedAudioSlot(guid: 'ATay', name: 'TapeDelay');
         final cubit = _Cubit(database, slot);
         cubit.emit(
@@ -102,21 +94,36 @@ void main() {
           ),
         );
         addTearDown(cubit.close);
-        final refreshed = cubit.stream.firstWhere(
-          (state) =>
-              state is DistingStateSynchronized &&
-              state.algorithms.isNotEmpty &&
-              state.algorithms.single.specifications.length == 1,
-        );
+        final refreshed = cubit.stream
+            .skipWhile(
+              (s) =>
+                  s is! DistingStateSynchronized || !s.algorithmLibraryLoading,
+            )
+            .firstWhere(
+              (state) =>
+                  state is DistingStateSynchronized &&
+                  !state.algorithmLibraryLoading &&
+                  state.algorithms.isNotEmpty &&
+                  identical(state.algorithms.single, live),
+            );
         await cubit.refresh(fullRefresh: true);
-        await refreshed.timeout(const Duration(seconds: 5));
-        if (incomplete) {
-          verify(() => metadata.invalidateAlgorithmInfoCache()).called(1);
-          verify(() => manager.requestAlgorithmInfo(0)).called(1);
-        } else {
-          verifyNever(() => metadata.invalidateAlgorithmInfoCache());
-          verifyNever(() => manager.requestAlgorithmInfo(any()));
-        }
+        await refreshed;
+        verify(() => manager.requestAlgorithmInfo(0)).called(1);
+        verifyNever(() => metadata.invalidateAlgorithmInfoCache());
+        verifyNever(
+          () => metadata.getAlgorithmInfoCache(
+            any(),
+            cacheFreshnessDays: any(named: 'cacheFreshnessDays'),
+          ),
+        );
+        expect(
+          (cubit.state as DistingStateSynchronized)
+              .slots
+              .single
+              .algorithm
+              .specifications,
+          isNotEmpty,
+        );
       },
     );
   }
