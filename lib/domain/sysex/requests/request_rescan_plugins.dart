@@ -1,5 +1,6 @@
 import 'package:nt_helper/domain/disting_nt_sysex.dart';
 import 'package:nt_helper/domain/sd_card_operation.dart';
+
 import 'dart:typed_data';
 
 import 'package:nt_helper/domain/sysex/sysex_message.dart';
@@ -13,7 +14,7 @@ import 'package:nt_helper/domain/sysex/sysex_utils.dart';
 /// - 0x7A = SD card operation
 /// - 0x08 = kOpRescan (rescan plug-ins operation)
 ///
-/// Fire-and-forget: no response expected.
+/// Responds with the operation-tagged SD success or error reply.
 class RequestRescanPluginsMessage extends SysexMessage {
   RequestRescanPluginsMessage({required super.sysExId});
 

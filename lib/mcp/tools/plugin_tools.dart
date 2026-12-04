@@ -321,6 +321,11 @@ final class PluginTools {
         rescanPollInterval: rescanPollInterval,
         libraryReadyTimeout: libraryReadyTimeout,
       );
+    } on PluginCatalogRefreshFailed catch (e) {
+      return _failure('catalog_refresh_failed', e.toString(), {
+        'uploaded': true,
+        'destination_path': e.destinationPath,
+      });
     } on PluginInstallRefused catch (e) {
       return _failure(e.reason.code, e.message, e.details ?? const {});
     } on FormatException catch (e) {

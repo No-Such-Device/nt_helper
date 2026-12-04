@@ -204,7 +204,11 @@ class _SystemStatusHarness {
     });
     when(() => cubit.requireDisting()).thenReturn(midiManager);
     when(() => cubit.remountSd()).thenAnswer((_) async {});
-    when(() => cubit.refreshAlgorithms()).thenReturn(null);
+    when(() => cubit.canRefreshAlgorithmLibrary).thenAnswer((_) {
+      final state = currentState;
+      return state is DistingStateSynchronized && !state.offline && !state.demo;
+    });
+    when(() => cubit.refreshAlgorithms()).thenAnswer((_) async {});
     when(() => cubit.reboot()).thenAnswer((_) async {});
     when(() => cubit.rescanPlugins()).thenAnswer((_) async {});
 
@@ -655,7 +659,7 @@ void main() {
         );
         expect(find.byKey(const ValueKey('system-cpu-status')), findsOneWidget);
         expect(find.text('Remount SD Card'), findsOneWidget);
-        expect(find.text('Rescan Algorithms'), findsOneWidget);
+        expect(find.text('Refresh Algorithm List'), findsOneWidget);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         await tester.pumpWidget(const SizedBox.shrink());
@@ -717,7 +721,7 @@ void main() {
         'Remount SD Card',
         'Wave Cache Troubleshooting',
         'Reboot Device',
-        'Rescan Algorithms',
+        'Refresh Algorithm List',
       ];
       final tops = orderedLabels
           .map((label) => tester.getTopLeft(find.text(label)).dy)
@@ -725,7 +729,7 @@ void main() {
       expect(tops, orderedEquals(tops.toList()..sort()));
       expect(find.text('Close preview'), findsNothing);
 
-      await tester.tap(find.text('Rescan Algorithms'));
+      await tester.tap(find.text('Refresh Algorithm List'));
       await tester.pumpAndSettle();
       verify(() => harness.cubit.refreshAlgorithms()).called(1);
       verifyNever(() => harness.cubit.rescanPlugins());
@@ -843,13 +847,13 @@ void main() {
       );
       expect(dialogScroll, findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Rescan Algorithms'),
+        find.text('Refresh Algorithm List'),
         120,
         scrollable: dialogScroll,
       );
-      expect(find.text('Rescan Algorithms'), findsOneWidget);
+      expect(find.text('Refresh Algorithm List'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Rescan Algorithms'));
+      await tester.tap(find.text('Refresh Algorithm List'));
       await tester.pumpAndSettle();
       verify(() => harness.cubit.refreshAlgorithms()).called(1);
     },

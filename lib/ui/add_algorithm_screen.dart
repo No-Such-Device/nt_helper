@@ -253,15 +253,14 @@ class _AddAlgorithmScreenState extends State<AddAlgorithmScreen> {
 
   // --- Plugin Type Detection ---
   String _getPluginType(String guid) {
-    // Factory algorithms have all lowercase GUIDs
-    // Plugins have any uppercase characters
-    return guid == guid.toLowerCase()
-        ? _pluginTypeFactory
-        : _pluginTypeCommunity;
+    return _isPlugin(guid) ? _pluginTypeCommunity : _pluginTypeFactory;
   }
 
   bool _isPlugin(String guid) {
-    return guid != guid.toLowerCase();
+    final info = _allAlgorithms.firstWhereOrNull((a) => a.guid == guid);
+    return info?.isPlugin == true ||
+        (info?.filename?.isNotEmpty ?? false) ||
+        guid != guid.toLowerCase();
   }
 
   bool _needsLoading(AlgorithmInfo algorithm) {
@@ -433,6 +432,28 @@ class _AddAlgorithmScreenState extends State<AddAlgorithmScreen> {
     }
   }
 
+  Future<void> _refreshAlgorithmList() async {
+    try {
+      await context.read<DistingCubit>().refreshAlgorithms();
+      if (!mounted) return;
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        'Algorithm list refreshed',
+        TextDirection.ltr,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = 'Could not refresh algorithm list: $error';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        message,
+        TextDirection.ltr,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final distingState = context.watch<DistingCubit>().state;
@@ -440,6 +461,17 @@ class _AddAlgorithmScreenState extends State<AddAlgorithmScreen> {
       DistingStateSynchronized(offline: final o) => o,
       _ => false,
     };
+    final catalogState = distingState is DistingStateSynchronized
+        ? distingState
+        : null;
+    final catalogLoading = catalogState?.algorithmLibraryLoading ?? false;
+    final liveCatalog = context.read<DistingCubit>().canRefreshAlgorithmLibrary;
+    final canRefreshCatalog = liveCatalog && !catalogLoading;
+    final catalogReason = !liveCatalog
+        ? 'Connect a live Disting NT to refresh'
+        : catalogState?.firmwareVersion.hasPluginRescan == true
+        ? 'Scan installed plug-ins and reload available algorithms'
+        : 'Reload available algorithms; plug-in discovery requires firmware 1.13 or later';
     final animationsDisabled =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final actionTransitionDuration = animationsDisabled
@@ -495,28 +527,30 @@ class _AddAlgorithmScreenState extends State<AddAlgorithmScreen> {
       appBar: AppBar(
         title: const Text('Add Algorithm'),
         actions: [
-          // Rescan Plugins button - only visible when connected to real hardware
-          if (!isOffline)
-            IconButton(
-              icon: const Icon(
-                Icons.sync,
-                semanticLabel: 'Rescan Plugins on Hardware',
+          Semantics(
+            key: const ValueKey('algorithm-catalog-refresh'),
+            label: 'Refresh Algorithm List',
+            button: true,
+            enabled: canRefreshCatalog,
+            onTap: canRefreshCatalog ? _refreshAlgorithmList : null,
+            excludeSemantics: true,
+            value: catalogLoading
+                ? 'Refreshing algorithm list'
+                : catalogState?.algorithmLibraryError ?? catalogReason,
+            child: IconButton(
+              tooltip: 'Refresh Algorithm List',
+              icon: SizedBox.square(
+                dimension: 24,
+                child: catalogLoading
+                    ? const CircularProgressIndicator(strokeWidth: 2)
+                    : Icon(
+                        catalogState?.algorithmLibraryError == null
+                            ? Icons.refresh
+                            : Icons.error_outline,
+                      ),
               ),
-              tooltip: 'Rescan Plugins on Hardware',
-              onPressed: () async {
-                await context.read<DistingCubit>().rescanPlugins();
-              },
+              onPressed: canRefreshCatalog ? _refreshAlgorithmList : null,
             ),
-          IconButton(
-            icon: const Icon(
-              Icons.refresh,
-              semanticLabel: 'Refresh Algorithm List',
-            ),
-            tooltip: 'Refresh Algorithm List',
-            onPressed: () {
-              // Call the refresh method from DistingCubit
-              context.read<DistingCubit>().refreshAlgorithms();
-            },
           ),
           IconButton(
             icon: const Icon(Icons.help_outline, semanticLabel: 'Help'),
@@ -1028,7 +1062,7 @@ class _AddAlgorithmScreenState extends State<AddAlgorithmScreen> {
           children: _filteredAlgorithms.map((algo) {
             final bool isSelected = selectedAlgorithmGuid == algo.guid;
             final bool isFavorite = _favoriteGuids.contains(algo.guid);
-            final bool isCommunityPlugin = algo.guid != algo.guid.toLowerCase();
+            final bool isCommunityPlugin = _isPlugin(algo.guid);
             return Semantics(
               button: true,
               selected: isSelected,

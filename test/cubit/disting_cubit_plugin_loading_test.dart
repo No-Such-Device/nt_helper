@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nt_helper/cubit/disting_cubit.dart';
@@ -41,11 +43,14 @@ void main() {
 
     // Setup database mock
     when(() => mockDatabase.metadataDao).thenReturn(mockMetadataDao);
-    when(
-      () => mockMetadataDao.hasCachedAlgorithms(),
-    ).thenAnswer((_) async => false);
+    when(() => mockMetadataDao.hasCachedAlgorithms())
+        .thenAnswer((_) async => false);
 
-    cubit = DistingCubit(mockDatabase, midiCommand: mockMidiCommand);
+    cubit = DistingCubit(
+      mockDatabase,
+      midiCommand: mockMidiCommand,
+      pacingDelay: (_) async {},
+    );
 
     // Create test algorithm data
     unloadedPlugin = AlgorithmInfo(
@@ -103,6 +108,56 @@ void main() {
   });
 
   group('DistingCubit loadPlugin', () {
+    test(
+      'late plugin read preserves a concurrently refreshed complete catalog',
+      () async {
+        final read = Completer<AlgorithmInfo?>();
+        final started = Completer<void>();
+        var requests = 0;
+        when(() => mockDisting.requestLoadPlugin('TestPlugin'))
+            .thenAnswer((_) async {});
+        when(() => mockDisting.requestNumberOfAlgorithms())
+            .thenAnswer((_) async => 2);
+        when(() => mockDisting.requestAlgorithmInfo(0)).thenAnswer((_) {
+          if (requests++ == 0) {
+            started.complete();
+            return read.future;
+          }
+          return Future<AlgorithmInfo?>.value(unloadedPlugin);
+        });
+        final fresh = AlgorithmInfo(
+          algorithmIndex: 1,
+          guid: 'newx',
+          name: 'New',
+          specifications: [],
+        );
+        when(() => mockDisting.requestAlgorithmInfo(1))
+            .thenAnswer((_) async => fresh);
+        cubit.emit(
+          DistingState.synchronized(
+            disting: mockDisting,
+            distingVersion: '1.12.0',
+            firmwareVersion: FirmwareVersion('1.12.0'),
+            presetName: 'Test',
+            algorithms: [unloadedPlugin],
+            slots: [],
+            unitStrings: [],
+          ),
+        );
+        final loading = cubit.loadPlugin('TestPlugin');
+        await started.future;
+        await cubit.refreshAlgorithms();
+        read.complete(loadedPlugin);
+        expect(await loading, same(loadedPlugin));
+        expect(
+          (cubit.state as DistingStateSynchronized).algorithms.map(
+            (a) => a.guid,
+          ),
+          ['TestPlugin', 'newx'],
+        );
+      },
+    );
+
     test('returns null when not in synchronized state', () async {
       // Arrange - cubit starts in initial state
       expect(cubit.state, isA<DistingStateInitial>());
@@ -193,12 +248,10 @@ void main() {
       );
 
       // Mock successful plugin loading
-      when(
-        () => mockDisting.requestLoadPlugin('TestPlugin'),
-      ).thenAnswer((_) async => {});
-      when(
-        () => mockDisting.requestAlgorithmInfo(0),
-      ).thenAnswer((_) async => loadedPlugin);
+      when(() => mockDisting.requestLoadPlugin('TestPlugin'))
+          .thenAnswer((_) async => {});
+      when(() => mockDisting.requestAlgorithmInfo(0))
+          .thenAnswer((_) async => loadedPlugin);
 
       // Act
       final result = await cubit.loadPlugin('TestPlugin');
@@ -241,9 +294,8 @@ void main() {
       );
 
       // Mock failed plugin loading
-      when(
-        () => mockDisting.requestLoadPlugin('TestPlugin'),
-      ).thenThrow(Exception('Load failed'));
+      when(() => mockDisting.requestLoadPlugin('TestPlugin'))
+          .thenThrow(Exception('Load failed'));
 
       // Act
       final result = await cubit.loadPlugin('TestPlugin');
@@ -283,9 +335,8 @@ void main() {
       );
 
       // The first response is for another loaded library entry.
-      when(
-        () => mockDisting.requestLoadPlugin('TestPlugin'),
-      ).thenAnswer((_) async => {});
+      when(() => mockDisting.requestLoadPlugin('TestPlugin'))
+          .thenAnswer((_) async => {});
       var infoRequests = 0;
       when(() => mockDisting.requestAlgorithmInfo(0)).thenAnswer((_) async {
         infoRequests++;
@@ -338,12 +389,10 @@ void main() {
       );
 
       // Mock successful plugin loading
-      when(
-        () => mockDisting.requestLoadPlugin('TestPlugin'),
-      ).thenAnswer((_) async => {});
-      when(
-        () => mockDisting.requestAlgorithmInfo(0),
-      ).thenAnswer((_) async => loadedPlugin);
+      when(() => mockDisting.requestLoadPlugin('TestPlugin'))
+          .thenAnswer((_) async => {});
+      when(() => mockDisting.requestAlgorithmInfo(0))
+          .thenAnswer((_) async => loadedPlugin);
 
       // Act
       final result = await cubit.loadPlugin('TestPlugin');
@@ -385,12 +434,10 @@ void main() {
         );
 
         // Mock successful loading
-        when(
-          () => mockDisting.requestLoadPlugin('TestPlugin'),
-        ).thenAnswer((_) async => {});
-        when(
-          () => mockDisting.requestAlgorithmInfo(0),
-        ).thenAnswer((_) async => loadedPlugin);
+        when(() => mockDisting.requestLoadPlugin('TestPlugin'))
+            .thenAnswer((_) async => {});
+        when(() => mockDisting.requestAlgorithmInfo(0))
+            .thenAnswer((_) async => loadedPlugin);
 
         // Verify initial state
         var currentState = cubit.state as DistingStateSynchronized;

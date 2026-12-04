@@ -87,6 +87,8 @@ class _RandomizeSettingsDialogState extends State<RandomizeSettingsDialog> {
                 perfPageItems,
                 isDirty,
                 renameConfirmationName,
+                algorithmLibraryLoading,
+                algorithmLibraryError,
               ) {
                 if (widget.slotIndex < slots.length) {
                   return slots[widget.slotIndex];

@@ -182,14 +182,17 @@ class _PluginDelegate {
     String? galleryPluginVersion,
   }) async {
     final currentState = _cubit.state;
-    if (currentState is! DistingStateSynchronized || currentState.offline) {
-      throw Exception("Cannot install plugin: Not synchronized or offline.");
+    if (currentState is! DistingStateSynchronized ||
+        currentState.offline ||
+        currentState.demo) {
+      throw StateError("Cannot install plugin: Connect a live Disting NT.");
     }
 
     if (!FirmwareVersion(currentState.distingVersion).hasSdCardSupport) {
       throw Exception("Firmware does not support SD card operations.");
     }
 
+    final catalogSession = _cubit._algorithmLibraryDelegate.session;
     final targetPath = PluginInstallationPath.target(fileName);
     final isCompanion = PluginInstallationPath.isHelperCompanion(targetPath);
     final extension = fileName.toLowerCase().split('.').last;
@@ -251,25 +254,29 @@ class _PluginDelegate {
       );
     }
 
-    // For C++ plugins (.o files), complete the workflow:
-    // - Always rescan plugins to make the new one available
-    // - Invalidate algorithm info cache since plugin list changed
-    // - If we did the preset dance (plugin was in use), reload the original preset
+    Object? refreshFailure;
     if (extension == 'o') {
       try {
-        // Brief delay to allow hardware to finish file operations
-        await _cubit._pacingDelay(const Duration(milliseconds: 200));
-        await disting.requestRescanPlugins();
-        // Invalidate algorithm info cache since plugins changed
-        await _cubit._metadataDao.invalidateAlgorithmInfoCache();
-
-        // Only reload preset if we did the preset dance (plugin was in use)
-        if (savedPresetName != null) {
-          final presetPath = '/presets/$savedPresetName.json';
-          await disting.requestLoadPreset(presetPath, false);
+        await _cubit._algorithmLibraryDelegate.refreshAfterInstall(
+          disting,
+          catalogSession,
+        );
+      } catch (error) {
+        refreshFailure = error;
+      }
+      if (savedPresetName != null &&
+          _cubit._algorithmLibraryDelegate.ownsSession(
+            disting,
+            catalogSession,
+          )) {
+        try {
+          await disting.requestLoadPreset(
+            '/presets/$savedPresetName.json',
+            false,
+          );
+        } catch (error) {
+          refreshFailure ??= error;
         }
-      } catch (e) {
-        // Fire-and-forget: don't block on rescan/reload errors
       }
     }
 
@@ -295,8 +302,12 @@ class _PluginDelegate {
       // Intentionally swallowed - DB errors shouldn't fail installations
     }
 
-    // Refresh state from manager to pick up any changes
-    await _cubit._refreshStateFromManager();
+    if (refreshFailure != null) {
+      throw PluginCatalogRefreshFailed(targetPath, refreshFailure);
+    }
+    if (_cubit._algorithmLibraryDelegate.ownsSession(disting, catalogSession)) {
+      await _cubit._refreshStateFromManager();
+    }
 
     return cleanupOutcome;
   }
@@ -680,6 +691,7 @@ class _PluginDelegate {
     }
 
     final disting = _cubit.requireDisting();
+    final catalogSession = _cubit._algorithmLibraryDelegate.session;
 
     // Find the algorithm by GUID
     final algorithmIndex = currentState.algorithms.indexWhere(
@@ -715,13 +727,26 @@ class _PluginDelegate {
       if (updatedInfo != null &&
           updatedInfo.guid == guid &&
           updatedInfo.isLoaded) {
-        // 3. Update only this algorithm in the state
-        final updatedAlgorithms = List<AlgorithmInfo>.from(
-          currentState.algorithms,
-        );
-        updatedAlgorithms[algorithmIndex] = updatedInfo;
-
-        _cubit._emitState(currentState.copyWith(algorithms: updatedAlgorithms));
+        final latest = _cubit.state;
+        if (latest is! DistingStateSynchronized ||
+            latest.offline ||
+            latest.demo ||
+            !identical(latest.disting, disting) ||
+            !_cubit._algorithmLibraryDelegate.ownsSession(
+              disting,
+              catalogSession,
+            )) {
+          return null;
+        }
+        final latestIndex = latest.algorithms.indexWhere((a) => a.guid == guid);
+        if (latestIndex == -1 ||
+            latest.algorithms[latestIndex].algorithmIndex !=
+                updatedInfo.algorithmIndex) {
+          return null;
+        }
+        final updatedAlgorithms = List<AlgorithmInfo>.from(latest.algorithms);
+        updatedAlgorithms[latestIndex] = updatedInfo;
+        _cubit._emitState(latest.copyWith(algorithms: updatedAlgorithms));
         return updatedInfo;
       } else {
         // Loading failed - either couldn't get info or plugin didn't load

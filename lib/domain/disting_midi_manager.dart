@@ -94,6 +94,7 @@ class DistingMidiManager
     implements
         IDistingMidiManager,
         SlotCountInfoProvider,
+        AlgorithmCatalogTransport,
         AlgorithmVisualStyleWriter,
         AlgorithmRespecificationWriter,
         RemoteControlWriter,
@@ -337,6 +338,7 @@ class DistingMidiManager
     SdCardOperation operation, {
     ResponseExpectation responseExpectation = ResponseExpectation.required,
     void Function()? preflight,
+    DistingRequestCancellation? cancellation,
   }) {
     return _scheduler.sendRequest<T>(
       packet,
@@ -353,6 +355,7 @@ class DistingMidiManager
       attributionPolicy: ResponseAttributionPolicy.failWhenAmbiguous,
       replayPolicy: RequestReplayPolicy.never,
       preflight: preflight,
+      cancellation: cancellation,
     );
   }
 
@@ -397,7 +400,9 @@ class DistingMidiManager
   }
 
   @override
-  Future<String?> requestVersionString() async {
+  Future<String?> requestVersionString({
+    DistingRequestCancellation? cancellation,
+  }) async {
     final message = RequestVersionStringMessage(sysExId: sysExId);
     final packet = message.encode();
     final key = RequestKey(
@@ -409,11 +414,14 @@ class DistingMidiManager
       packet,
       key,
       responseExpectation: ResponseExpectation.required,
+      cancellation: cancellation,
     );
   }
 
   @override
-  Future<int?> requestNumberOfAlgorithms() async {
+  Future<int?> requestNumberOfAlgorithms({
+    DistingRequestCancellation? cancellation,
+  }) async {
     final message = RequestNumAlgorithmsMessage(sysExId: sysExId);
     final packet = message.encode();
     final key = RequestKey(
@@ -425,6 +433,7 @@ class DistingMidiManager
       packet,
       key,
       responseExpectation: ResponseExpectation.required,
+      cancellation: cancellation,
     );
   }
 
@@ -461,7 +470,10 @@ class DistingMidiManager
   }
 
   @override
-  Future<AlgorithmInfo?> requestAlgorithmInfo(int algorithmIndex) async {
+  Future<AlgorithmInfo?> requestAlgorithmInfo(
+    int algorithmIndex, {
+    DistingRequestCancellation? cancellation,
+  }) async {
     final message = RequestAlgorithmInfoMessage(
       sysExId: sysExId,
       algorithmIndex: algorithmIndex,
@@ -476,6 +488,7 @@ class DistingMidiManager
       packet,
       key,
       responseExpectation: ResponseExpectation.required,
+      cancellation: cancellation,
     );
   }
 
@@ -1584,13 +1597,31 @@ class DistingMidiManager
   }
 
   @override
-  Future<void> requestRescanPlugins() async {
-    await _checkSdCardSupport();
+  Future<void> requestRescanPlugins({
+    DistingRequestCancellation? cancellation,
+  }) async {
+    if (cancellation?.isCancelled ?? false) {
+      throw const DistingRequestCancelledException();
+    }
+    final version =
+        _firmwareVersion ??
+        await requestVersionString(cancellation: cancellation);
+    if (cancellation?.isCancelled ?? false) {
+      throw const DistingRequestCancelledException();
+    }
+    _firmwareVersion ??= version;
+    if (!FirmwareVersion(_firmwareVersion ?? '').hasPluginRescan) {
+      throw UnsupportedError('Plug-in rescan requires firmware 1.13 or later.');
+    }
     final message = RequestRescanPluginsMessage(sysExId: sysExId);
     final packet = message.encode();
     // The protocol acknowledges rescan too. Discarding its reply would leave
     // an uncorrelatable error able to contaminate the next SD operation.
-    await _sendSdRequest<SdCardStatus>(packet, SdCardOperation.rescanPlugins);
+    await _sendSdRequest<SdCardStatus>(
+      packet,
+      SdCardOperation.rescanPlugins,
+      cancellation: cancellation,
+    );
   }
 
   @override

@@ -226,9 +226,8 @@ class _FakeNt {
       (call) async =>
           _myFilter(call.positionalArguments[0] as int, loaded: loadSucceeds),
     );
-    when(
-      () => m.requestSavePreset(option: any(named: 'option')),
-    ).thenAnswer((_) async {});
+    when(() => m.requestSavePreset(option: any(named: 'option')))
+        .thenAnswer((_) async {});
   }
 }
 
@@ -497,7 +496,8 @@ void main() {
         verifyNever(() => manager.requestRemoveAlgorithm(any()));
         verifyNever(() => manager.requestLoadPreset(any(), any()));
       },
-    tags: ['regression']);
+      tags: ['regression'],
+    );
 
     test(
       'null required budget returns a validation error without mutation',
@@ -772,45 +772,36 @@ void main() {
 
     List<AlgorithmInfo> currentAlgorithms() => current().algorithms;
 
-    /// Starts a background library load whose plug-in reads after the quick
-    /// first pass wait for [release], and returns once the partial list
-    /// (built-ins only) is in state.
+    /// Holds a catalog read before atomic publication.
     void startPartialLibraryLoad(FakeAsync async, Future<void> release) {
-      when(
-        () => metadataDao.hasCachedAlgorithms(),
-      ).thenAnswer((_) async => false);
-      when(
-        () => metadataDao.invalidateAlgorithmInfoCache(),
-      ).thenAnswer((_) async {});
+      when(() => metadataDao.hasCachedAlgorithms())
+          .thenAnswer((_) async => false);
+      when(() => metadataDao.invalidateAlgorithmInfoCache())
+          .thenAnswer((_) async {});
       when(
         () => metadataDao.getAlgorithmInfoCache(
           any(),
           cacheFreshnessDays: any(named: 'cacheFreshnessDays'),
         ),
       ).thenAnswer((_) async => null);
-      when(
-        () => metadataDao.saveAlgorithmInfoCache(any(), any()),
-      ).thenAnswer((_) async {});
-      when(
-        () => manager.requestNumberOfAlgorithms(),
-      ).thenAnswer((_) async => library.length);
-      var pluginReads = 0;
-      // Typed as nullable like the real manager, so the delegate's
-      // `onTimeout: () => null` type-checks.
+      when(() => metadataDao.saveAlgorithmInfoCache(any(), any()))
+          .thenAnswer((_) async {});
+      when(() => manager.requestNumberOfAlgorithms())
+          .thenAnswer((_) async => library.length);
+      when(() => manager.requestRescanPlugins()).thenAnswer((_) async {});
       Future<AlgorithmInfo?> read(int index) async {
         final algorithm = library[index];
-        if (algorithm.isPlugin && pluginReads++ > 0) await release;
+        if (algorithm.isPlugin) await release;
         return algorithm;
       }
 
-      when(
-        () => manager.requestAlgorithmInfo(any()),
-      ).thenAnswer((call) => read(call.positionalArguments[0] as int));
+      when(() => manager.requestAlgorithmInfo(any()))
+          .thenAnswer((call) => read(call.positionalArguments[0] as int));
       cubit.emit(current().copyWith(algorithms: const []));
-      cubit.refreshAlgorithms();
+      unawaited(cubit.refreshAlgorithms().catchError((_) {}));
       async.elapse(const Duration(seconds: 1));
       expect(cubit.isAlgorithmLibraryLoading, isTrue);
-      expect(currentAlgorithms().map((a) => a.guid), ['clck', 'quan']);
+      expect(currentAlgorithms(), isEmpty);
     }
 
     test('waits for the full list and then finds the plug-in', () {
@@ -822,9 +813,8 @@ void main() {
         tools
             .smokeTestPlugin(base())
             .then((r) => result = jsonDecode(r) as Map<String, dynamic>);
-        // Without the wait it would look the GUID up in the partial list
-        // now and refuse it as unknown_guid.
-        async.elapse(const Duration(seconds: 5));
+        // The atomic list remains unavailable until the held read finishes.
+        async.flushMicrotasks();
         expect(result, isNull);
         expectPresetUntouched();
         release.complete();
@@ -1078,9 +1068,8 @@ void main() {
       expect(result['rolled_back'], isTrue);
       expect(result['rollback_error'], contains('no unsaved edits'));
       expect(result.containsKey('restored_parameter_values'), isFalse);
-      verify(
-        () => manager.requestLoadPreset('/presets/Test.json', false),
-      ).called(1);
+      verify(() => manager.requestLoadPreset('/presets/Test.json', false))
+          .called(1);
       expectBaselineRestored();
     });
 

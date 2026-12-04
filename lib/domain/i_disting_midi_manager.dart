@@ -74,6 +74,18 @@ abstract interface class ModuleSettingsTransport {
   );
 }
 
+/// Optional operation-owned catalog requests on the live MIDI transport.
+abstract interface class AlgorithmCatalogTransport {
+  Future<int?> requestNumberOfAlgorithms({
+    DistingRequestCancellation? cancellation,
+  });
+  Future<AlgorithmInfo?> requestAlgorithmInfo(
+    int index, {
+    DistingRequestCancellation? cancellation,
+  });
+  Future<void> requestRescanPlugins({DistingRequestCancellation? cancellation});
+}
+
 /// Abstract interface for Disting MIDI communication.
 /// Allows for mocking or different implementations.
 abstract class IDistingMidiManager {
