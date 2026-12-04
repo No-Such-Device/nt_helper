@@ -31,7 +31,8 @@ class _SnackbarMessages extends RecursiveAstVisitor<void> {
 
   @override
   void visitMethodInvocation(MethodInvocation node) {
-    if (node.methodName.name == '_showException' ||
+    if (node.methodName.name == 'SnackBar' ||
+        node.methodName.name == '_showException' ||
         node.methodName.name == '_showFeedback') {
       inspect(node.argumentList);
     }
@@ -53,31 +54,49 @@ class _Strings extends RecursiveAstVisitor<void> {
 }
 
 void main() {
-  test(
-    'app-wide snackbar producers and feedback callers contain no routine success or progress messages',
-    () {
-      final violations = <String>[];
-      for (final file in Directory(
-        'lib',
-      ).listSync(recursive: true).whereType<File>()) {
-        if (!file.path.endsWith('.dart')) continue;
-        final source = file.readAsStringSync();
-        if (!source.contains('SnackBar') &&
-            !source.contains('_showException')) {
-          continue;
-        }
-        final visitor = _SnackbarMessages();
-        parseString(content: source, path: file.path).unit.accept(visitor);
-        violations.addAll(
-          visitor.violations.map((message) => '${file.path}: $message'),
-        );
-      }
-      expect(
-        violations,
-        isEmpty,
-        reason:
-            'AGENTS.md reserves snackbars for errors and exceptional warnings.',
+  for (final source in [
+    "SnackBar(content: Text('Uploaded file'))",
+    "SnackBar(content: Semantics(child: Text('Created folder')))",
+    "_showFeedback('Refreshing algorithms')",
+    "_showException('Copied to clipboard')",
+  ]) {
+    test('legacy literal guard rejects $source', () {
+      final visitor = _SnackbarMessages();
+      parseString(content: 'void f() { $source; }').unit.accept(visitor);
+      expect(visitor.violations, isNotEmpty);
+    });
+  }
+
+  for (final source in [
+    "SnackBar(content: Text('Could not upload file'))",
+    "_showFeedback('No file selected')",
+    "// SnackBar(content: Text('Uploaded file'))",
+  ]) {
+    test('legacy literal guard accepts $source', () {
+      final visitor = _SnackbarMessages();
+      parseString(content: 'void f() { $source\n; }').unit.accept(visitor);
+      expect(visitor.violations, isEmpty);
+    });
+  }
+
+  test('app-wide snackbar producers and feedback callers contain no routine success or progress messages', () {
+    final violations = <String>[];
+    for (final file in Directory(
+      'lib',
+    ).listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = file.readAsStringSync();
+      final visitor = _SnackbarMessages();
+      parseString(content: source, path: file.path).unit.accept(visitor);
+      violations.addAll(
+        visitor.violations.map((message) => '${file.path}: $message'),
       );
-    },
-  );
+    }
+    expect(
+      violations,
+      isEmpty,
+      reason:
+          'AGENTS.md reserves snackbars for errors and exceptional warnings.',
+    );
+  });
 }

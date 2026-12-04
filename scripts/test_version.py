@@ -59,6 +59,26 @@ class ReleasePreparationTests(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD"), before)
         self.assertEqual(self.git("status", "--porcelain"), "")
 
+    def test_version_preparation_refuses_detached_head_before_modifying_files(self):
+        self.git("checkout", "--detach")
+        before = self.git("rev-parse", "HEAD")
+        result = self.prepare()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("release branch", result.stderr)
+        self.assertEqual(self.git("rev-parse", "HEAD"), before)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertEqual(self.git("tag", "--list"), "")
+
+    def test_invalid_bump_preserves_worktree_without_tagging(self):
+        self.git("switch", "-c", "chore/release")
+        before = self.git("rev-parse", "HEAD")
+        result = subprocess.run(["bash", "version", "invalid"], cwd=self.root,
+                                env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.git("rev-parse", "HEAD"), before)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertEqual(self.git("tag", "--list"), "")
+
     def test_version_preparation_preserves_uncommitted_work(self):
         self.git("switch", "-c", "chore/release")
         pubspec = self.root / "pubspec.yaml"

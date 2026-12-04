@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nt_helper/models/plugin_cleanup_outcome.dart';
+import 'package:nt_helper/ui/widgets/exceptional_notice.dart';
 
 /// Status text for a root-duplicate cleanup outcome, or null when skipped.
 String? pluginCleanupMessage(PluginCleanupOutcome outcome) => switch (outcome) {
@@ -21,11 +22,10 @@ void showPluginCleanupNotice(
 ) {
   final message = pluginCleanupMessage(outcome);
   if (message == null || outcome is PluginCleanupRemoved) return;
-  messenger.showSnackBar(
-    SnackBar(
-      content: Semantics(liveRegion: true, child: Text(message)),
-      backgroundColor: colorScheme.error,
-      duration: const Duration(seconds: 8),
-    ),
+  showExceptionalNotice(
+    messenger,
+    ExceptionalNotice.warning(message),
+    backgroundColor: colorScheme.error,
+    duration: const Duration(seconds: 8),
   );
 }

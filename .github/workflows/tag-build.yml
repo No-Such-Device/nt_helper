@@ -26,6 +26,9 @@ jobs:
   setup:
     name: Setup Build Info
     runs-on: [self-hosted, Linux, X64]
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.get_version.outputs.version }}
       tag: ${{ steps.get_version.outputs.tag }}
@@ -34,6 +37,13 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0  # Fetch all history and tags
+
+      - name: Verify merged release source and CI
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python3 scripts/verify_release_source.py --tag "$RELEASE_TAG" --repository "$GITHUB_REPOSITORY"
 
       - name: Get version and tag
         id: get_version

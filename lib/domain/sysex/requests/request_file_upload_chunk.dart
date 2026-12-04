@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:nt_helper/domain/disting_nt_sysex.dart';
 import 'package:nt_helper/domain/sd_card_operation.dart';
 import 'package:nt_helper/domain/sysex/sysex_message.dart';
@@ -20,6 +21,8 @@ class RequestFileUploadChunkMessage extends SysexMessage {
 
   @override
   Uint8List encode() {
+    RangeError.checkValueInInterval(data.length, 0, 512, 'data.length');
+    RangeError.checkValueInInterval(position, 0, 0xffffffff, 'position');
     final pathBytes = encodeSysExAsciiPath(path);
     final count = data.length;
 

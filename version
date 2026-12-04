@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # Prepare a version-bump PR; tag only after its merged main commit is verified.
-if [[ "$(git branch --show-current)" == "main" ]]; then
+branch=$(git branch --show-current)
+if [[ -z "$branch" || "$branch" == "main" ]]; then
   echo "Create a release branch before running ./version." >&2
   exit 1
 fi
