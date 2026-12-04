@@ -9,6 +9,7 @@ class _AlgorithmLibraryDelegate {
   IDistingMidiManager? _manager;
   Future<List<AlgorithmInfo>>? _flight;
   Completer<void>? _cancelled;
+  DistingRequestCancellation? _requestCancellation;
   bool _flightRescans = false;
 
   int get session => _session;
@@ -44,6 +45,8 @@ class _AlgorithmLibraryDelegate {
   void dispose({bool clearStatus = false}) {
     _session++;
     _cancelled?.complete();
+    _requestCancellation?.cancel();
+    _requestCancellation = null;
     _cancelled = null;
     _owner = null;
     _manager = null;
@@ -148,11 +151,13 @@ class _AlgorithmLibraryDelegate {
     }
     final owner = Object();
     final cancelled = Completer<void>();
+    final cancellation = DistingRequestCancellation();
     final result = Completer<List<AlgorithmInfo>>();
     final session = _session;
     _owner = owner;
     _manager = state.disting;
     _cancelled = cancelled;
+    _requestCancellation = cancellation;
     _flight = result.future;
     _flightRescans = rescan && state.firmwareVersion.hasPluginRescan;
     _cubit._emitState(
@@ -168,6 +173,7 @@ class _AlgorithmLibraryDelegate {
           session,
           owner,
           cancelled.future,
+          cancellation,
           rescan: rescan && state.firmwareVersion.hasPluginRescan,
         );
         _checkOwner(state.disting, session, owner);
@@ -181,6 +187,7 @@ class _AlgorithmLibraryDelegate {
         );
         result.complete(algorithms);
       } catch (error, stack) {
+        cancellation.cancel();
         if (_isOwner(state.disting, session, owner)) {
           final current = _cubit.state as DistingStateSynchronized;
           _cubit._emitState(
@@ -197,6 +204,7 @@ class _AlgorithmLibraryDelegate {
           _owner = null;
           _manager = null;
           _cancelled = null;
+          _requestCancellation = null;
         }
       }
     }());
@@ -232,7 +240,8 @@ class _AlgorithmLibraryDelegate {
     IDistingMidiManager manager,
     int session,
     Object owner,
-    Future<void> cancelled, {
+    Future<void> cancelled,
+    DistingRequestCancellation cancellation, {
     required bool rescan,
   }) async {
     final deadline = Stopwatch()..start();
@@ -250,48 +259,65 @@ class _AlgorithmLibraryDelegate {
         throw TimeoutException('Algorithm refresh deadline exceeded.');
       }
       final limit = budget ?? requestBudget;
-      final result = await Future.any<T>([
-        request(),
-        cancelled.then<T>(
-          (_) => throw StateError('Algorithm refresh cancelled.'),
-        ),
-      ]).timeout(remaining < limit ? remaining : limit);
-      _checkOwner(manager, session, owner);
-      return result;
+      try {
+        final result = await Future.any<T>([
+          request(),
+          cancelled.then<T>(
+            (_) => throw StateError('Algorithm refresh cancelled.'),
+          ),
+        ]).timeout(remaining < limit ? remaining : limit);
+        _checkOwner(manager, session, owner);
+        return result;
+      } catch (_) {
+        cancellation.cancel();
+        _checkOwner(manager, session, owner);
+        rethrow;
+      }
     }
 
+    final transport = manager is AlgorithmCatalogTransport
+        ? manager as AlgorithmCatalogTransport
+        : null;
+    Future<int?> count() => transport == null
+        ? manager.requestNumberOfAlgorithms()
+        : transport.requestNumberOfAlgorithms(cancellation: cancellation);
+    Future<AlgorithmInfo?> algorithmInfo(int index) => transport == null
+        ? manager.requestAlgorithmInfo(index)
+        : transport.requestAlgorithmInfo(index, cancellation: cancellation);
     if (rescan) {
       await read(
-        manager.requestRescanPlugins,
+        () => transport == null
+            ? manager.requestRescanPlugins()
+            : transport.requestRescanPlugins(cancellation: cancellation),
         budget: const Duration(seconds: 11),
       );
     }
     String? previous;
     for (var attempt = 0; attempt < 3; attempt++) {
-      final count = await read(manager.requestNumberOfAlgorithms);
-      if (count == null || count < 0) {
+      final algorithmCount = await read(count);
+      if (algorithmCount == null || algorithmCount < 0) {
         throw StateError('Algorithm count is unavailable.');
       }
-      totalBudget = Duration(seconds: (30 + count * 3).clamp(30, 600));
+      totalBudget = Duration(seconds: (30 + algorithmCount * 3).clamp(30, 600));
       final algorithms = <AlgorithmInfo>[];
-      for (var index = 0; index < count; index++) {
-        final info = await read(() => manager.requestAlgorithmInfo(index));
+      for (var index = 0; index < algorithmCount; index++) {
+        final info = await read(() => algorithmInfo(index));
         if (info == null || info.algorithmIndex != index) {
           throw StateError('Incomplete algorithm list at index $index.');
         }
         algorithms.add(info);
       }
-      final finalCount = await read(manager.requestNumberOfAlgorithms);
+      final finalCount = await read(count);
       if (finalCount == null) {
         throw StateError('Algorithm count is unavailable.');
       }
       final signature = jsonEncode(algorithms.map((a) => a.toJson()).toList());
-      if (count == finalCount && (!rescan || previous == signature)) {
+      if (algorithmCount == finalCount && (!rescan || previous == signature)) {
         return List.unmodifiable(algorithms);
       }
       // ACK is not readiness evidence. Compare complete fresh snapshots; never
       // replay the rescan mutation or treat a delay as proof of completion.
-      previous = count == finalCount ? signature : null;
+      previous = algorithmCount == finalCount ? signature : null;
     }
     throw StateError('Algorithm list did not settle after fresh reads.');
   }

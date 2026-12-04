@@ -12,6 +12,7 @@ import 'package:nt_helper/models/firmware_version.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers/mock_midi_command.dart';
+import '../test_helpers/grouped_audio_routing_fixture.dart';
 
 class _Database extends Mock implements AppDatabase {}
 
@@ -67,6 +68,132 @@ void main() {
     cubit.emit(_state(manager));
   });
   tearDown(() async => await cubit.close());
+
+  for (final catalogPhase in ['pending', 'complete', 'error']) {
+    test(
+      'full preset refresh survives catalog $catalogPhase transitions',
+      () async {
+        cubit.emit(_state(manager, version: '1.12.0'));
+        final count = Completer<int?>();
+        final units = Completer<List<String>?>();
+        final unitsStarted = Completer<void>();
+        when(() => manager.requestNumberOfAlgorithms())
+            .thenAnswer((_) => count.future);
+        when(() => manager.requestNumAlgorithmsInPreset())
+            .thenAnswer((_) async => 0);
+        when(() => manager.requestVersionString())
+            .thenAnswer((_) async => '1.12.0');
+        when(() => manager.requestPresetName()).thenAnswer((_) async => 'New');
+        when(() => manager.requestUnitStrings()).thenAnswer((_) {
+          unitsStarted.complete();
+          return units.future;
+        });
+        final committed = Completer<DistingStateSynchronized>();
+        final subscription = cubit.stream.listen((state) {
+          if (state is DistingStateSynchronized &&
+              state.presetName == 'New' &&
+              !committed.isCompleted) {
+            committed.complete(state);
+          }
+        });
+        addTearDown(subscription.cancel);
+        final refreshing = cubit.refresh(fullRefresh: true);
+        await unitsStarted.future;
+        final reading = cubit.refreshAlgorithms();
+        expect(
+          (cubit.state as DistingStateSynchronized).algorithmLibraryLoading,
+          isTrue,
+        );
+        if (catalogPhase == 'complete') {
+          count.complete(1);
+          await reading;
+        } else if (catalogPhase == 'error') {
+          final failed = expectLater(reading, throwsStateError);
+          count.complete(null);
+          await failed;
+          when(() => manager.requestNumberOfAlgorithms())
+              .thenAnswer((_) async => 1);
+        }
+        final beforeCommit = cubit.state as DistingStateSynchronized;
+        units.complete(['unit']);
+        await refreshing;
+        expect((cubit.state as DistingStateSynchronized).presetName, 'New');
+        final state = await committed.future;
+        expect(state.presetName, 'New');
+        expect(state.unitStrings, ['unit']);
+        expect(state.distingVersion, '1.12.0');
+        expect(state.algorithms, beforeCommit.algorithms);
+        expect(
+          state.algorithmLibraryLoading,
+          beforeCommit.algorithmLibraryLoading,
+        );
+        expect(state.algorithmLibraryError, beforeCommit.algorithmLibraryError);
+        if (catalogPhase == 'pending') {
+          expect(state.algorithms.single.guid, 'oldx');
+          expect(state.algorithmLibraryLoading, isTrue);
+          count.complete(1);
+          await reading;
+        } else if (catalogPhase == 'complete') {
+          expect(state.algorithms.single.guid, 'newx');
+          expect(state.algorithmLibraryLoading, isFalse);
+        } else {
+          expect(state.algorithms.single.guid, 'oldx');
+          expect(state.algorithmLibraryError, contains('Could not refresh'));
+        }
+        if (cubit.isAlgorithmLibraryLoading) await cubit.refreshAlgorithms();
+      },
+    );
+  }
+  for (final replacement in [
+    'preset',
+    'slot',
+    'dirty',
+    'manager',
+    'connected',
+    'same manager reconnect',
+    'offline',
+    'demo',
+  ]) {
+    test(
+      'full preset refresh is still fenced by $replacement replacement',
+      () async {
+        final starting = _state(manager, version: '1.12.0');
+        cubit.emit(starting);
+        final units = Completer<List<String>?>();
+        final unitsStarted = Completer<void>();
+        when(() => manager.requestNumAlgorithmsInPreset())
+            .thenAnswer((_) async => 0);
+        when(() => manager.requestVersionString())
+            .thenAnswer((_) async => '1.12.0');
+        when(() => manager.requestPresetName())
+            .thenAnswer((_) async => 'Stale');
+        when(() => manager.requestUnitStrings()).thenAnswer((_) {
+          unitsStarted.complete();
+          return units.future;
+        });
+        final refreshing = cubit.refresh(fullRefresh: true);
+        await unitsStarted.future;
+        final DistingState next = switch (replacement) {
+          'preset' => starting.copyWith(presetName: 'Replacement'),
+          'dirty' => starting.copyWith(isDirty: true),
+          'slot' => starting.copyWith(slots: [groupedAudioSlot()]),
+          'manager' => _state(_Manager()),
+          'connected' => DistingState.connected(disting: manager),
+          'offline' => starting.copyWith(offline: true),
+          'same manager reconnect' => starting.copyWith(),
+          _ => starting.copyWith(demo: true),
+        };
+        if (replacement == 'same manager reconnect') {
+          cubit.emit(DistingState.connected(disting: manager));
+        }
+        cubit.emit(next);
+        units.complete([]);
+        await refreshing;
+        expect(cubit.state, same(next));
+        verifyNever(() => manager.requestNumberOfAlgorithms());
+      },
+    );
+  }
 
   for (final guid in ['newx', 'NEWX']) {
     test(

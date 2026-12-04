@@ -1113,6 +1113,7 @@ class _ConnectionDelegate {
     );
     final currentState = _cubit.state;
     final generation = ++_syncGeneration;
+    final session = _cubit._algorithmLibraryDelegate.session;
     var syncCommitted = false;
     MidiDevice? inputDevice; // Variables to hold devices from state
     MidiDevice? outputDevice;
@@ -1165,7 +1166,12 @@ class _ConnectionDelegate {
         } catch (e, stackTrace) {
           debugPrintStack(stackTrace: stackTrace);
         }
-        if (!_isCurrentSync(generation, currentState, distingManager)) {
+        if (!_isCurrentSync(
+          generation,
+          session,
+          currentState,
+          distingManager,
+        )) {
           return;
         }
 
@@ -1206,6 +1212,14 @@ class _ConnectionDelegate {
           syncGeneration: generation,
         );
         var unitStrings = await distingManager.requestUnitStrings() ?? [];
+        if (!_isCurrentSync(
+          generation,
+          session,
+          currentState,
+          distingManager,
+        )) {
+          return;
+        }
 
         _emitSyncProgress(
           'Loading slots...',
@@ -1223,7 +1237,12 @@ class _ConnectionDelegate {
             );
           },
         );
-        if (!_isCurrentSync(generation, currentState, distingManager)) {
+        if (!_isCurrentSync(
+          generation,
+          session,
+          currentState,
+          distingManager,
+        )) {
           return;
         }
         if (specificationSource != null) {
@@ -1248,7 +1267,12 @@ class _ConnectionDelegate {
           );
         }
 
-        if (!_isCurrentSync(generation, currentState, distingManager)) {
+        if (!_isCurrentSync(
+          generation,
+          session,
+          currentState,
+          distingManager,
+        )) {
           return;
         }
 
@@ -1258,6 +1282,9 @@ class _ConnectionDelegate {
           syncGeneration: generation,
         );
 
+        // Catalog work is independent of this preset transaction.
+        final latest = _cubit.state;
+        final catalog = latest is DistingStateSynchronized ? latest : null;
         // --- Emit final synchronized state --- (Ensure offline is false)
         _cubit._emitState(
           DistingState.synchronized(
@@ -1266,7 +1293,9 @@ class _ConnectionDelegate {
             firmwareVersion: firmwareVersion,
             deviceIoProfile: deviceIoProfile,
             presetName: presetName,
-            algorithms: algorithms,
+            algorithms: catalog?.algorithms ?? algorithms,
+            algorithmLibraryLoading: catalog?.algorithmLibraryLoading ?? false,
+            algorithmLibraryError: catalog?.algorithmLibraryError,
             slots: slots,
             unitStrings: unitStrings,
             inputDevice: inputDevice,
@@ -1344,16 +1373,26 @@ class _ConnectionDelegate {
 
   bool _isCurrentSync(
     int generation,
+    int session,
     DistingState startingState,
     IDistingMidiManager disting,
   ) {
-    if (generation != _syncGeneration) return false;
+    if (generation != _syncGeneration ||
+        session != _cubit._algorithmLibraryDelegate.session) {
+      return false;
+    }
     final currentState = _cubit.state;
     return switch (startingState) {
       DistingStateSynchronized() =>
-        identical(currentState, startingState) &&
-            currentState is DistingStateSynchronized &&
-            identical(currentState.disting, disting),
+        currentState is DistingStateSynchronized &&
+            identical(currentState.disting, disting) &&
+            currentState.copyWith(
+                  algorithms: startingState.algorithms,
+                  algorithmLibraryLoading:
+                      startingState.algorithmLibraryLoading,
+                  algorithmLibraryError: startingState.algorithmLibraryError,
+                ) ==
+                startingState,
       DistingStateConnected() =>
         currentState is DistingStateConnected &&
             identical(currentState.disting, disting),
