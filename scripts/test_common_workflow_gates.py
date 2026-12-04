@@ -2,6 +2,8 @@
 import copy
 import json
 import os
+import sys
+import tempfile
 from pathlib import Path
 import subprocess
 import unittest
@@ -17,12 +19,104 @@ def load_workflow(name):
     ], text=True))
 
 
+def unconditional(condition):
+    return condition is True or condition in ("always()", "${{ always() }}", "true", "${{ true }}")
+
+
+def bash_command(shell):
+    # Actions uses -e for the implicit Linux shell, but adds pipefail for an
+    # explicit `shell: bash`. Do not certify a script under stricter semantics.
+    if shell is None:
+        return ["bash", "-e", "-c"]
+    if shell == "bash":
+        return ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c"]
+    return None
+
+
+def effective_shell(workflow, job, step):
+    return step.get("shell", job.get("defaults", {}).get("run", {}).get(
+        "shell", workflow.get("defaults", {}).get("run", {}).get("shell")))
+
+
+def aggregate_errors(job, workflow):
+    errors = []
+    needs = job.get("needs")
+    if job.get("if") not in ("always()", "${{ always() }}") or needs not in ("test", ["test"]):
+        errors.append("aggregate must always inspect the complete test job")
+    steps = job.get("steps", [])
+    if job.get("continue-on-error") or len(steps) != 1:
+        return errors + ["aggregate must have one required result check"]
+    step = steps[0]
+    command = bash_command(effective_shell(workflow, job, step))
+    if (("if" in step and not unconditional(step["if"]))
+            or step.get("continue-on-error")
+            or step.get("env") != {"TEST_RESULT": "${{ needs.test.result }}"}
+            or command is None
+            or not isinstance(step.get("run"), str)):
+        return errors + ["aggregate check must execute unconditionally on actual dependency results"]
+    for result in ("success", "failure", "skipped", "cancelled", "", "neutral"):
+        run = subprocess.run(command + [step["run"]],
+                             env=dict(os.environ, TEST_RESULT=result),
+                             capture_output=True, text=True, timeout=5)
+        if (run.returncode == 0) != (result == "success"):
+            errors.append(f"aggregate accepts the wrong outcome: {result!r}")
+    return errors
+
+
+def regression_script_errors(script, shell=None):
+    # Explicit command shapes, not a general shell reachability proof. Preserve
+    # quoting in these lines: tokenizing away quotes would admit glob expansion.
+    command = bash_command(shell)
+    if command is None:
+        return ["full suite requires a supported Bash shell"]
+    lines = [line.strip() for line in script.splitlines()
+             if line.strip() and not line.lstrip().startswith("#")]
+    full = ("exec flutter test --no-pub", "flutter test --no-pub")
+    timing = ("exec python3 scripts/ci_test_timing.py", "python3 scripts/ci_test_timing.py")
+    plain = len(lines) == 1 and lines[0] in full
+    wrapper = (len(lines) == 4
+               and lines[0] == 'if [ "$CAPTURE_TEST_TIMING" = true ]; then'
+               and lines[1] in timing and lines[2] == "fi" and lines[3] in full)
+    if not (plain or wrapper):
+        return ["full suite script must use a supported unconditional full-suite command or timing wrapper"]
+    # Execute both actual branches with recording runners; require full arguments
+    # and failure propagation, not merely a reachable-looking final line.
+    with tempfile.TemporaryDirectory(prefix="nt-helper-ci-runners-") as directory:
+        root = Path(directory)
+        log = root / "calls.json"
+        stub = (f"#!{sys.executable}\nimport json, os, sys\n"
+                "from pathlib import Path\n"
+                "with Path(os.environ['CALL_LOG']).open('a') as log: log.write(json.dumps(sys.argv) + '\\n')\n"
+                "sys.exit(int(os.environ['RUNNER_STATUS']))\n")
+        flutter = root / "flutter"
+        flutter.write_text(stub)
+        flutter.chmod(0o755)
+        runner = root / "scripts/ci_test_timing.py"
+        runner.parent.mkdir()
+        runner.write_text(stub)
+        for capture in ("false", "true"):
+            for status in (0, 23):
+                log.unlink(missing_ok=True)
+                run = subprocess.run(command + [script],
+                                     cwd=root, capture_output=True, text=True, timeout=5,
+                                     env=dict(os.environ, PATH=f"{root}:{os.environ['PATH']}",
+                                              CAPTURE_TEST_TIMING=capture,
+                                              CALL_LOG=str(log), RUNNER_STATUS=str(status)))
+                expected = ["scripts/ci_test_timing.py"] if wrapper and capture == "true" else [str(flutter), "test", "--no-pub"]
+                if (run.returncode != status or not log.exists()
+                        or [json.loads(line) for line in log.read_text().splitlines()] != [expected]):
+                    return [f"full suite did not execute/propagate status: timing={capture}, status={status}"]
+    return []
+
+
 def ci_gates(workflow):
     errors = []
     jobs = workflow["jobs"]
     aggregate = jobs["ci-success"]
     if set(jobs) != {"test", "ci-success"} or jobs["test"].get("runs-on") != "ubuntu-24.04":
         errors.append("keep analysis and the full suite together on hosted Ubuntu")
+    if jobs["test"].get("continue-on-error"):
+        errors.append("required dependency failures must not be softened")
     if aggregate.get("runs-on") != ["self-hosted", "Linux", "X64"]:
         errors.append("preserve the aggregate runner route")
     if workflow.get("concurrency") != {
@@ -30,8 +124,7 @@ def ci_gates(workflow):
         "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
     }:
         errors.append("cancel superseded PRs only; isolate main/manual commits")
-    if aggregate.get("if") != "always()" or aggregate.get("needs") != "test":
-        errors.append("aggregate must always inspect the complete test job")
+    errors.extend(aggregate_errors(aggregate, workflow))
     if workflow.get("permissions") != {"contents": "read"}:
         errors.append("CI permissions must remain read-only")
     triggers = workflow.get("on", workflow.get("true"))
@@ -66,8 +159,12 @@ def ci_gates(workflow):
     regression = next(step for step in steps if step.get("name") == "Regression suite")
     if regression.get("continue-on-error") or regression.get("if") != "${{ !cancelled() }}":
         errors.append("full suite must not be optional")
-    if regression["run"].splitlines()[-1] != "exec flutter test --no-pub":
-        errors.append("default suite must not have selection or exclusions")
+    if regression.get("env") != {
+        "CAPTURE_TEST_TIMING": "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}",
+    }:
+        errors.append("full suite requires the actual timing selector")
+    errors.extend(regression_script_errors(
+        regression["run"], effective_shell(workflow, jobs["test"], regression)))
     allowed_actions = {
         "actions/checkout@v7", "subosito/flutter-action@v2",
         "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
@@ -146,10 +243,86 @@ class CommonWorkflowGateTests(unittest.TestCase):
         self.assertFalse(step.get("continue-on-error", False))
         for result in ("success", "failure", "skipped", "cancelled", "", "neutral"):
             with self.subTest(result=result):
-                run = subprocess.run(["bash", "-c", step["run"]],
+                run = subprocess.run(bash_command(effective_shell(
+                    self.ci, self.ci["jobs"]["ci-success"], step)) + [step["run"]],
                                      env=dict(os.environ, TEST_RESULT=result),
                                      capture_output=True, text=True, timeout=5)
                 self.assertEqual(run.returncode == 0, result == "success")
+
+    def test_shell_semantics_and_inherited_bypass_mutants(self):
+        workflow = copy.deepcopy(self.ci)
+        workflow["jobs"]["test"]["continue-on-error"] = True
+        self.assertTrue(ci_gates(workflow))
+        workflow = copy.deepcopy(self.ci)
+        step = workflow["jobs"]["ci-success"]["steps"][0]
+        # This is only a valid aggregate under explicitly enabled pipefail.
+        step["run"] = 'if [ "$TEST_RESULT" != success ]; then false | true; fi'
+        self.assertTrue(aggregate_errors(workflow["jobs"]["ci-success"], workflow))
+        step["shell"] = "bash"
+        self.assertEqual(aggregate_errors(workflow["jobs"]["ci-success"], workflow), [])
+        for target in ("workflow", "test", "ci-success"):
+            with self.subTest(target=target):
+                workflow = copy.deepcopy(self.ci)
+                owner = workflow if target == "workflow" else workflow["jobs"][target]
+                owner["defaults"] = {"run": {"shell": "bash -c 'exit 0'"}}
+                self.assertTrue(ci_gates(workflow))
+
+    def test_aggregate_skip_and_dependency_bypass_mutants(self):
+        mutations = [
+            ("step", "if", "${{ false }}"),
+            ("step", "if", "success()"),
+            ("step", "continue-on-error", True),
+            ("step", "env", {"TEST_RESULT": "success"}),
+            ("step", "run", "exit 0"),
+            ("job", "continue-on-error", True),
+            ("job", "if", "${{ true }}"),
+            ("job", "needs", []),
+        ]
+        for target, key, value in mutations:
+            with self.subTest(target=target, key=key, value=value):
+                workflow = copy.deepcopy(self.ci)
+                job = workflow["jobs"]["ci-success"]
+                (job["steps"][0] if target == "step" else job)[key] = value
+                self.assertTrue(ci_gates(workflow))
+
+    def test_regression_control_flow_bypass_mutants(self):
+        original = next(s["run"] for s in self.ci["jobs"]["test"]["steps"]
+                        if s.get("name") == "Regression suite")
+        for script in (
+            "exit 0\n" + original,
+            "if true; then exit 0; fi\n" + original,
+            "if false; then\n" + original + "\nfi",
+            "true || {\n" + original + "\n}",
+            original.replace("exec flutter test --no-pub", "false && flutter test --no-pub\ntrue\nexec flutter test --no-pub"),
+            original.replace("exec python3 scripts/ci_test_timing.py", "exit 0"),
+            original.replace("exec python3", "python3"),
+        ):
+            with self.subTest(script=script):
+                workflow = copy.deepcopy(self.ci)
+                step = next(s for s in workflow["jobs"]["test"]["steps"]
+                            if s.get("name") == "Regression suite")
+                step["run"] = script
+                self.assertTrue(ci_gates(workflow))
+
+    def test_supported_full_suite_scripts_execute_both_paths_and_propagate_failure(self):
+        original = next(s["run"] for s in self.ci["jobs"]["test"]["steps"]
+                        if s.get("name") == "Regression suite")
+        for script in (original, "# full suite\n" + original + "\n# end\n",
+                       original.replace("exec flutter", "flutter"),
+                       "exec flutter test --no-pub\n", "flutter test --no-pub"):
+            with self.subTest(script=script):
+                for shell in (None, "bash"):
+                    self.assertEqual(regression_script_errors(script, shell), [])
+
+    def test_supported_unconditional_aggregate_styles(self):
+        for condition in (None, "always()", "${{ always() }}", True, "${{ true }}"):
+            with self.subTest(condition=condition):
+                workflow = copy.deepcopy(self.ci)
+                job = workflow["jobs"]["ci-success"]
+                job["needs"] = ["test"]
+                if condition is not None:
+                    job["steps"][0]["if"] = condition
+                self.assertEqual(ci_gates(workflow), [])
 
     def test_mutants_cannot_remove_condition_or_soften_ci_gates(self):
         for command in ("dart run tool/verify_dart_policies.dart", "flutter analyze --no-pub --fatal-infos"):

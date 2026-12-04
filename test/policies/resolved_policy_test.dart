@@ -17,6 +17,7 @@ const _widget = "import 'package:flutter_test/flutter_test.dart' as w;";
 void main() {
   late Directory fixtures;
   late AnalysisContextCollection collection;
+  late String dart;
   final sources = <String, String>{
     'flutter_direct': "import 'package:flutter/material.dart' as m; void renamed() { m.SnackBar(content: m.Text('Great!')); }",
     'direct':
@@ -49,6 +50,28 @@ void main() {
     'delay_tearoff': '$_async final wait = a.Future<void>.delayed;',
     'zero':
         '$_async Future<void> wait() async { await a.Future<void>.delayed(Duration.zero); await a.Future<void>.delayed(const Duration(microseconds: 0)); }',
+    'zero_alias':
+        '$_async const zero = Duration.zero; Future<void> wait() async { await a.Future<void>.delayed(zero); }',
+    'zero_prefixed':
+        "import 'dart:core' as c; $_async c.Future<void> wait() async { await a.Future<void>.delayed(c.Duration.zero); }",
+    'zero_static_copy':
+        '$_async class Times { static const zero = Duration.zero; } const copy = Times.zero; Future<void> wait() async { const local = copy; await a.Future<void>.delayed((local)); }',
+    'zero_constructor_copy':
+        '$_async const zero = Duration(microseconds: 0); const copy = zero; Future<void> wait() async { await a.Future<void>.delayed(copy); }',
+    'zero_run_async':
+        "$_async $_widget const zero = Duration.zero; void main() { w.testWidgets('test', (tester) async { await tester.runAsync(() async { await a.Future<void>.delayed((zero)); }); }); }",
+    'zero_fake':
+        '$_async $_fake const zero = Duration.zero; void main() { f.fakeAsync((time) { () async { await a.Future<void>.delayed(zero); }(); }); }',
+    'alias_fake_run_async':
+        "$_async $_fake $_widget const delay = Duration(milliseconds: 1); void main() { w.testWidgets('test', (tester) async { f.fakeAsync((time) { tester.runAsync(() async { await a.Future<void>.delayed(delay); }); }); }); }",
+    'positive_alias':
+        '$_async const delay = Duration(microseconds: 1); Future<void> wait() async { await a.Future<void>.delayed(delay); }',
+    'positive_prefixed':
+        "import 'dart:core' as c; $_async const delay = c.Duration(milliseconds: 1); c.Future<void> wait() async { await a.Future<void>.delayed(delay); }",
+    'unknown_duration':
+        '$_async Future<void> wait(Duration delay) async { await a.Future<void>.delayed(delay); }',
+    'mutable_zero':
+        '$_async var delay = Duration.zero; Future<void> wait() async { await a.Future<void>.delayed(delay); }',
     'fake':
         '$_async $_fake void main() { f.fakeAsync((time) { var done = false; () async { await a.Future<void>.delayed(const Duration(seconds: 1)); done = true; }(); time.elapse(const Duration(seconds: 1)); assert(done); }); }',
     'widget':
@@ -89,6 +112,7 @@ void main() {
         .parent
         .parent
         .path;
+    dart = '$sdk/bin/cache/dart-sdk/bin/dart';
     collection = AnalysisContextCollection(
       includedPaths: [fixtures.path],
       sdkPath: '$sdk/bin/cache/dart-sdk',
@@ -177,6 +201,11 @@ void main() {
   }
 
   for (final fixture in [
+    'positive_alias',
+    'positive_prefixed',
+    'unknown_duration',
+    'mutable_zero',
+    'alias_fake_run_async',
     'delay',
     'delay_parenthesized',
     'delay_tearoff',
@@ -191,11 +220,65 @@ void main() {
     });
   }
 
-  for (final fixture in ['zero', 'fake', 'widget', 'shadow_sleep']) {
+  for (final fixture in [
+    'zero',
+    'zero_alias',
+    'zero_prefixed',
+    'zero_static_copy',
+    'zero_constructor_copy',
+    'zero_run_async',
+    'zero_fake',
+    'fake',
+    'widget',
+    'shadow_sleep',
+  ]) {
     test('accepts fake time or unrelated symbols: $fixture', () async {
       final visitor = await inspect(fixture, isTest: true);
       expect(visitor.violations, isEmpty);
     });
+  }
+
+  for (final valid in [true, false]) {
+    test(
+      'actual CLI ${valid ? 'accepts zero constants' : 'rejects real waits'}',
+      () async {
+        final root = Directory('${fixtures.path}/cli-$valid')..createSync();
+        Directory('${root.path}/lib').createSync();
+        Directory('${root.path}/test/policies').createSync(recursive: true);
+        File('${root.path}/test/policies/legacy_feedback_references.json')
+            .writeAsStringSync('{}');
+        final names = valid
+            ? [
+                'zero_alias',
+                'zero_prefixed',
+                'zero_static_copy',
+                'zero_constructor_copy',
+                'zero_run_async',
+                'zero_fake',
+              ]
+            : [
+                'positive_alias',
+                'positive_prefixed',
+                'unknown_duration',
+                'alias_fake_run_async',
+                'blocking_fake',
+              ];
+        for (final name in names) {
+          File('${root.path}/test/${name}_test.dart')
+              .writeAsStringSync(sources[name]!);
+        }
+        final command = File('tool/verify_dart_policies.dart').absolute.path;
+        final run = await Process.run(dart, [
+          command,
+        ], workingDirectory: root.path);
+        expect(run.exitCode, valid ? 0 : 1, reason: '${run.stderr}');
+        if (!valid) {
+          for (final name in names) {
+            expect(run.stderr, contains('test/${name}_test.dart:'));
+          }
+        }
+      },
+    );
   }
 
   test('does not silently expand the legacy producer inventory', () {

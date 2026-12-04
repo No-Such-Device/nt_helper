@@ -60,10 +60,22 @@ class PolicyReferences extends RecursiveAstVisitor<void> {
   }
 
   bool _zero(Expression expression) {
+    if (expression is ParenthesizedExpression) {
+      return _zero(expression.expression);
+    }
+    Element? element;
+    if (expression is SimpleIdentifier) element = expression.element;
     if (expression is PrefixedIdentifier) {
-      return expression.identifier.element?.name == 'zero' &&
-          expression.identifier.element?.enclosingElement?.name == 'Duration' &&
-          _uri(expression.identifier.element) == 'dart:core';
+      element = expression.identifier.element;
+    }
+    if (expression is PropertyAccess) element = expression.propertyName.element;
+    if (element is PropertyAccessorElement) element = element.variable;
+    if (element is VariableElement && element.isConst) {
+      final value = element.computeConstantValue();
+      final type = value?.type?.element;
+      return type?.name == 'Duration' &&
+          _uri(type) == 'dart:core' &&
+          value?.getField('inMicroseconds')?.toIntValue() == 0;
     }
     if (expression is InstanceCreationExpression &&
         expression.constructorName.element?.enclosingElement.name ==
