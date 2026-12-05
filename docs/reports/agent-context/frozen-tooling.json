@@ -1,0 +1,20 @@
+{
+  "frozen_commit": "a6a3c666fe394374cd7bbece28404f5806390310",
+  "original_harness_sha256": "74fea51565247d765bd57d24293ae469fa45cdcf532193fa0beddf166fb0e639",
+  "original_sanitizer_tests_sha256": "ae76264962bf6e08b1231ffbf0975e9741aa8f2e558ae80a3fb44cc55e0e16bd",
+  "private_prompts_candidate_sources_allocation_map_imported": false,
+  "production_runtime_imports": false,
+  "selected_function_sha256": {
+    "_diff_lines": "df94ee682fbae8856ae21e2bfbbde6aecc4b3fbbe288442d6e99576f47cb6cca",
+    "decide": "d4b9cb8addbf3d430b4a2a92458c642dd504af749724c4384f70be5b5696de93",
+    "git": "dde219b0311b579cbaf828a91515cbdcce41a64c2094c51c3fc4101801c8779f",
+    "relative": "c749556ee7e1ad6339e53fd5d9a672ad47b0a22637e664d43fde0655e15c36f3",
+    "sanitize_diff": "2736ed6483464015fdb7e57b6bad2a2b94b34a3395b09aec4131af9c31e8b3fa",
+    "validate_diff": "631c27a9b512b0c3f743c7642caafd123c092cc2de223c15ee5ecce8ce990bfe"
+  },
+  "test_adaptations": [
+    "module import renamed",
+    "temporary directory uses system default",
+    "additional selected-function hash regression"
+  ]
+}

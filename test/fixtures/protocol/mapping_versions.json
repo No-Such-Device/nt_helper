@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "parameter_mapping_version": 8,
+  "performance_page_mapping_version": 5,
+  "provenance": {
+    "reference": "docs/SYSEX_REFERENCE.md",
+    "source_commit": "b60a22ac6e804f5dbd819018a67a2fba6bb5e340",
+    "source_sha256": "f9a2299d4958b3c49ec6b11923fcab047be9f3cac8fff0b0d7e49fb1345b7343"
+  }
+}

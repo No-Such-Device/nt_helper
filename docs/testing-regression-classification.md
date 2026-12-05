@@ -12,17 +12,14 @@ path.
 
 Classification used the Substrate `buildability-classifier` on complete
 individual test invocations. A test was tagged when the classifier's
-regression probability was at least **0.70**. This threshold was chosen to
-favor precision: CI should run only tests with strong evidence of regression
-value. Classifier scores are advisory; wire, race, persistence, migration,
-accessibility, layout, and platform-specific tests were retained when their
-source showed a distinct failure mode even if the score was below the cutoff.
+regression probability was at least **0.70**. That historical threshold favored
+precision. Advisory scores were supplemented by source review: wire, race,
+persistence, migration, accessibility, layout, and platform-specific tests were
+tagged when their source showed a distinct failure mode, including below-cutoff
+cases.
 
-The CI workflow runs only tagged tests:
+The tag records historical classification, not current test selection. The
+current CI command runs the complete default suite (`flutter test --no-pub`).
 
-```sh
-flutter test --no-pub --tags regression
-```
-
-The extraction helper used for repeatable source-grounded classification is
+The extraction helper used for source-grounded classification is
 `tool/extract_dart_tests.py`.

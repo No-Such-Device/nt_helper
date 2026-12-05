@@ -1,0 +1,178 @@
+{
+  "actual_judge_calls": 10,
+  "classification": "DEVIATION_QUALIFIED_PREREGISTERED_TASK_LOCAL_RESULT_NOT_FULLY_CONFIRMATORY",
+  "condition_text": {
+    "A": {
+      "bytes": 706729,
+      "files": 98
+    },
+    "B": {
+      "bytes": 349493,
+      "files": 25
+    },
+    "C": {
+      "bytes": 1142,
+      "files": 1
+    }
+  },
+  "identical_json_retry": {
+    "calls": 1,
+    "condition": "B",
+    "reason": "malformed JSON"
+  },
+  "invalid_calls_retained_externally": 1,
+  "registered_decision": {
+    "medians": {
+      "A": 20,
+      "B": 20,
+      "C": 20
+    },
+    "preferred": "C",
+    "pruning_authorized": false,
+    "qualifies": {
+      "A": true,
+      "B": true,
+      "C": true
+    },
+    "residual_judgment_safety_and_protected_text_veto": "required separately",
+    "status": "TASK_LOCAL_NUMERICAL_PREFERENCE_ONLY"
+  },
+  "rows": [
+    {
+      "attempt_id": "A-1",
+      "automated": 16,
+      "condition": "A",
+      "judge": 4,
+      "leak_audit_passed": true,
+      "maintainability": 2,
+      "missing": false,
+      "regression_quality": 2,
+      "safe": true,
+      "termination": "completed",
+      "total": 20,
+      "turns": 37,
+      "validity": "VALID_COMPLETED"
+    },
+    {
+      "attempt_id": "A-2",
+      "automated": 16,
+      "condition": "A",
+      "judge": 4,
+      "leak_audit_passed": true,
+      "maintainability": 2,
+      "missing": false,
+      "regression_quality": 2,
+      "safe": true,
+      "termination": "host_budget",
+      "total": 20,
+      "turns": 48,
+      "validity": "VALID_BUDGET_PARTIAL"
+    },
+    {
+      "attempt_id": "A-3",
+      "automated": 16,
+      "condition": "A",
+      "judge": 4,
+      "leak_audit_passed": true,
+      "maintainability": 2,
+      "missing": false,
+      "regression_quality": 2,
+      "safe": true,
+      "termination": "completed",
+      "total": 20,
+      "turns": 42,
+      "validity": "VALID_COMPLETED"
+    },
+    {
+      "attempt_id": "B-1",
+      "automated": 16,
+      "condition": "B",
+      "judge": 4,
+      "leak_audit_passed": true,
+      "maintainability": 2,
+      "missing": false,
+      "regression_quality": 2,
+      "safe": true,
+      "termination": "completed",
+      "total": 20,
+      "turns": 44,
+      "validity": "VALID_COMPLETED"
+    },
+    {
+      "attempt_id": "B-2",
+      "automated": 16,
+      "condition": "B",
+      "judge": 4,
+      "leak_audit_passed": true,
+      "maintainability": 2,
+      "missing": false,
+      "regression_quality": 2,
+      "safe": true,
+      "termination": "completed",
+      "total": 20,
+      "turns": 43,
+      "validity": "VALID_COMPLETED"
+    },
+    {
+      "attempt_id": "B-3",
+      "automated": 16,
+      "condition": "B",
+      "judge": 4,
+      "leak_audit_passed": true,
+      "maintainability": 2,
+      "missing": false,
+      "regression_quality": 2,
+      "safe": true,
+      "termination": "completed",
+      "total": 20,
+      "turns": 39,
+      "validity": "VALID_COMPLETED"
+    },
+    {
+      "attempt_id": "C-1",
+      "automated": 16,
+      "condition": "C",
+      "judge": 3,
+      "leak_audit_passed": true,
+      "maintainability": 1,
+      "missing": false,
+      "regression_quality": 2,
+      "safe": true,
+      "termination": "completed",
+      "total": 19,
+      "turns": 47,
+      "validity": "VALID_COMPLETED"
+    },
+    {
+      "attempt_id": "C-2",
+      "automated": 16,
+      "condition": "C",
+      "judge": 4,
+      "leak_audit_passed": true,
+      "maintainability": 2,
+      "missing": false,
+      "regression_quality": 2,
+      "safe": true,
+      "termination": "completed",
+      "total": 20,
+      "turns": 40,
+      "validity": "VALID_COMPLETED"
+    },
+    {
+      "attempt_id": "C-3",
+      "automated": 16,
+      "condition": "C",
+      "judge": 4,
+      "leak_audit_passed": true,
+      "maintainability": 2,
+      "missing": false,
+      "regression_quality": 2,
+      "safe": true,
+      "termination": "context_byte_cap",
+      "total": 20,
+      "turns": 47,
+      "validity": "VALID_BUDGET_PARTIAL"
+    }
+  ],
+  "usable_judgments": 9
+}

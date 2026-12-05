@@ -1368,7 +1368,6 @@ Returns full detail: `valid_enum_values` for enums, complete mapping configurati
 ## Related Documentation
 
 - **[MCP Mapping Guide](./mcp-mapping-guide.md)**: Complete mapping field documentation
-- **[Architecture Document](./architecture.md)**: MCP server implementation details
 
 ---
 

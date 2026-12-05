@@ -1,0 +1,47 @@
+{
+  "private_source_hashes_only": {
+    "SCORECARD.private.json": {
+      "bytes": 24802,
+      "sha256": "3b5f3c9415e19525fdc1c949b14bfad93e9b10893bfcd2c5b3d48e4c3100de91"
+    },
+    "claim_gates": {
+      "bytes": 3362497,
+      "sha256": "d547506e1f76d1d3adf8d6327e46c9d9679cfc3ad4a3765d1abbcfd4d5ee9cd0"
+    },
+    "claims": {
+      "bytes": 9955232,
+      "sha256": "7a37ff6b09b84872b249f8b89be5e853acb84d3a1dc7c9364fe99f19a12147b2"
+    },
+    "pruning-decision.frozen.json": {
+      "bytes": 240,
+      "sha256": "53e80edca4cc3aac2cb0fb9434e8158a024617ec2798252ed8f6c79212b5020f"
+    },
+    "scout_inventory": {
+      "bytes": 450115,
+      "sha256": "70f588002c45b663e2e04bea6f4a24d8c5b24632e13c895328cae75781218ce1"
+    },
+    "source-bytecounts.private.json": {
+      "bytes": 26283,
+      "sha256": "4a39818478b1a2b3a558f9f7d050868723bbfc8a937ef35e65ca2ca188b484ae"
+    },
+    "source_proofs": {
+      "bytes": 183510,
+      "sha256": "077d654d0637812be5fe9f3f87d1b83640dddfdec95a20511b3deb1d7dd3411a"
+    },
+    "transcript-read-matrix.private.csv": {
+      "bytes": 225783,
+      "sha256": "48d7cb26aa0c0ed8f6d080167d30fc37741d7942c7527bacbffe6f38459a8d19"
+    },
+    "usage-and-wall.private.json": {
+      "bytes": 36476,
+      "sha256": "de988f94f922bcebd50631c943770792948fdbc63018b56fc8e2312bb92b5071"
+    }
+  },
+  "substrate_artifacts": {
+    "final": "aec29b6e-f874-42db-8db7-132506e62bb8",
+    "monitoring_addendum": "436a2cd3-533f-436b-b818-834e90cc69bf",
+    "registration_v2": "640f784f-fa16-4d20-a2be-a6b7b678c5c8",
+    "scout": "0df929a5-29b9-440e-ab53-2dc38aa58b66",
+    "semantic": "ee41e4a7-ad5d-4230-837e-abf9d8027bc2"
+  }
+}

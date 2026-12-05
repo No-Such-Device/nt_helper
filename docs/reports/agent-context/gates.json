@@ -1,0 +1,496 @@
+{
+  "common_source_commit": "88e446a387a3c67a6f4b5cbde6c1d6016609aad1",
+  "gates": {
+    "G-a11y-existing": {
+      "ci_hook": ".github/workflows/ci.yml: unchanged full default suite",
+      "limits": "Not a universal screen-reader/keyboard audit, contrast proof, or every-workflow guarantee. Manual AT assessment and new-workflow regression coverage remain judgment.",
+      "negative_controls": [
+        "Existing keyboard ancestry/focus and semantics checks plus successful/skipped zero-snackbar cases."
+      ],
+      "scope": "Existing browser keyboard/selection semantics tests and cleanup live-region widget tests.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 49761,
+            "sha256": "44d53d0d7cb31e0200df6808adaefd81e581b5abe9833e9a776d76c602e22431"
+          },
+          "matches_common": true,
+          "path": "test/ui/widgets/preset_browser_panes_test.dart",
+          "sha256": "44d53d0d7cb31e0200df6808adaefd81e581b5abe9833e9a776d76c602e22431"
+        },
+        {
+          "current": {
+            "bytes": 2641,
+            "sha256": "45c6f1549c6ed8c9b680246d05dcd30ec05a84a784393c43d3c04fd026593ba9"
+          },
+          "matches_common": true,
+          "path": "test/ui/widgets/plugin_cleanup_notice_test.dart",
+          "sha256": "45c6f1549c6ed8c9b680246d05dcd30ec05a84a784393c43d3c04fd026593ba9"
+        }
+      ]
+    },
+    "G-analyzer-existing": {
+      "ci_hook": ".github/workflows/ci.yml: flutter analyze --no-pub --fatal-infos",
+      "limits": "Static type checks do not prove domain boundaries/UX quality or that an agent ran local checks before committing. No new delegate architecture restrictions invented.",
+      "negative_controls": [
+        "New invalid-intent and wrong-argument fixture snippets yield analyzer errors; production source has zero analyzer issues."
+      ],
+      "scope": "Existing fatal-info Flutter analysis plus the typed API and source type boundaries.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 1597,
+            "sha256": "68929f12c40828b5495f6b8795ac2dd885517bd29a74e52a3eaa1a97952208d5"
+          },
+          "matches_common": true,
+          "path": "analysis_options.yaml",
+          "sha256": "68929f12c40828b5495f6b8795ac2dd885517bd29a74e52a3eaa1a97952208d5"
+        },
+        {
+          "current": {
+            "bytes": 2377,
+            "sha256": "eff1eebe711576a7aac40bf470b1b1c2f0f5136f958af4b1b905e434549cbcf7"
+          },
+          "matches_common": true,
+          "path": ".github/workflows/ci.yml",
+          "sha256": "eff1eebe711576a7aac40bf470b1b1c2f0f5136f958af4b1b905e434549cbcf7"
+        },
+        {
+          "current": {
+            "bytes": 10540,
+            "sha256": "c3655854cd3a6d7909e14e5f996388194e24a6e6c34b12dd230bfac69d284ba9"
+          },
+          "matches_common": true,
+          "path": "lib/domain/i_disting_midi_manager.dart",
+          "sha256": "c3655854cd3a6d7909e14e5f996388194e24a6e6c34b12dd230bfac69d284ba9"
+        },
+        {
+          "current": {
+            "bytes": 51473,
+            "sha256": "50182a769cf06a57cac9c79db96be31c78263c0da442b8ddd4e2d4b216989015"
+          },
+          "matches_common": true,
+          "path": "lib/cubit/disting_cubit.dart",
+          "sha256": "50182a769cf06a57cac9c79db96be31c78263c0da442b8ddd4e2d4b216989015"
+        }
+      ]
+    },
+    "G-ci-contract": {
+      "ci_hook": ".github/workflows/ci.yml: python3 -m unittest discover -s scripts -p test_*.py -v",
+      "limits": "Bounded current YAML/runner contract, not a general GitHub-expression evaluator or shell reachability theorem. Implicit versus explicit Bash status/pipefail semantics and inherited shell defaults are modeled; softened dependency jobs are rejected. Regression scripts fail closed outside an explicit full default-suite command/timing-wrapper allowlist; legitimate new shell styles need deliberate review and positive/negative fixtures, not a universal policy against other valid workflows. Runner tests stub flutter/the timing entry point, not GitHub Actions itself; existing timing-runner tests cover its full-suite invocation. Current trusted Bash/environment/tool context assumed; action internals, hostile runner/environment changes, coordinated test/hook deletion and remote required-check configuration remain external. No remote CI run or push authorized.",
+      "negative_controls": [
+        "Mutated missing/conditional/continue-on-error gates, narrowed default test selection, success-only aggregate, hosted Windows fallback, new build action/command, privileged PR trigger, signing key expression and unconditional cancellation rejected. Aggregate shell executed for success/failure/skipped/cancelled/empty/neutral.",
+        "Independent aggregate_step_skipped and regression_early_exit probes survived predecessor tests; now rejected (copied workflow-probes.py/json/log).",
+        "Permanent mutants reject skipped/success-only aggregate step, softened job/step, missing dependency, constant-success binding, exit-0 aggregate, early exit, conditional exit, dead conditional/logical wrappers, timing-only exit, and non-exec timing fallthrough.",
+        "Positive fixtures accept absent/always/true aggregate-step conditions, singleton-list needs, plain exec/non-exec full-suite commands, and the timing wrapper with comments/indentation or non-exec final Flutter invocation. Both runners propagate exact success/failure status."
+      ],
+      "scope": "Read-only PR/main/manual CI route, one hosted Ubuntu analysis/full-suite job, always-running self-hosted aggregate, ordered unconditional setup/policy gates, declared download caches, no extra build commands/actions/signing credentials; aggregate shell rejects all non-success states. Success also requires the aggregate job always-condition, actual needs.test.result binding, unconditional/non-softened sole check step, and its six-outcome shell truth table. The complete regression script must match an explicit supported full-suite command shape; both timing branches execute recording runners with exact arguments and statuses 0/23.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 2377,
+            "sha256": "eff1eebe711576a7aac40bf470b1b1c2f0f5136f958af4b1b905e434549cbcf7"
+          },
+          "matches_common": true,
+          "path": ".github/workflows/ci.yml",
+          "sha256": "eff1eebe711576a7aac40bf470b1b1c2f0f5136f958af4b1b905e434549cbcf7"
+        },
+        {
+          "current": {
+            "bytes": 19741,
+            "sha256": "46d26a2f8265968458423c34b8f61d5bbf0515a9e44d3e3931c16ed26d202334"
+          },
+          "matches_common": true,
+          "path": "scripts/test_common_workflow_gates.py",
+          "sha256": "46d26a2f8265968458423c34b8f61d5bbf0515a9e44d3e3931c16ed26d202334"
+        }
+      ]
+    },
+    "G-download": {
+      "ci_hook": ".github/workflows/ci.yml: full default Flutter tests",
+      "limits": "Local requestFileDownloadChunk is an existing whole-file slicing helper, not a chunked wire request. No whole-file large-WAV hardware download used.",
+      "negative_controls": [
+        "Three path-only exact payload assertions reject invented NUL/offset/count fields; existing golden verifies real command/header/checksum."
+      ],
+      "scope": "Canonical typed request remains 7A 02 plus ASCII path and checksum only.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 1001,
+            "sha256": "d73f8e29c1a7a3cfc151923b6541369d607304a20f4a5ac351e67016803b23de"
+          },
+          "matches_common": true,
+          "path": "lib/domain/sysex/requests/request_file_download.dart",
+          "sha256": "d73f8e29c1a7a3cfc151923b6541369d607304a20f4a5ac351e67016803b23de"
+        },
+        {
+          "current": {
+            "bytes": 2729,
+            "sha256": "0803985c728724dd61718678f4e7493e8a801493847f207179ddbc668ec4db80"
+          },
+          "matches_common": true,
+          "path": "test/domain/sysex/requests/request_file_upload_chunk_test.dart",
+          "sha256": "0803985c728724dd61718678f4e7493e8a801493847f207179ddbc668ec4db80"
+        },
+        {
+          "current": {
+            "bytes": 3482,
+            "sha256": "2cd75eacd0a271832c67a192748e9df1d411fb021a3bef35363174d5f876681f"
+          },
+          "matches_common": true,
+          "path": "test/domain/sysex/requests/file_transfer_contract_test.dart",
+          "sha256": "2cd75eacd0a271832c67a192748e9df1d411fb021a3bef35363174d5f876681f"
+        }
+      ]
+    },
+    "G-elf-existing": {
+      "ci_hook": ".github/workflows/ci.yml: unchanged full default suite",
+      "limits": "Already enforced, no new extractor or fixture changes. Does not validate mutable gallery feeds, every future toolchain or provenance/license judgment for new artifacts.",
+      "negative_controls": [
+        "Existing symbol-only negative controls return no Rust/nt_seq factories; renamed pluginEntry fixture triggers fallback. Exact real-object GUID assertions passed in full suite."
+      ],
+      "scope": "Existing real-object fixtures verify pluginEntry relocation reachability, Rust anonymous factories, C++ collections, parameter-table discrimination and fallback only when entry absent.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 17879,
+            "sha256": "0837cee81e2a4191ac67e14f0fb903d7c5d1ff9d24ee32a880820068c5b3c430"
+          },
+          "matches_common": true,
+          "path": "lib/services/elf_guid_extractor.dart",
+          "sha256": "0837cee81e2a4191ac67e14f0fb903d7c5d1ff9d24ee32a880820068c5b3c430"
+        },
+        {
+          "current": {
+            "bytes": 9494,
+            "sha256": "609172d4271da97f782cdc22ac457dad230c029227d6643aaeb90cb9f7f2a249"
+          },
+          "matches_common": true,
+          "path": "test/services/elf_guid_extractor_test.dart",
+          "sha256": "609172d4271da97f782cdc22ac457dad230c029227d6643aaeb90cb9f7f2a249"
+        },
+        {
+          "current": {
+            "bytes": 1428,
+            "sha256": "b38409100643853c1d96414492f67fd20323ed2dcaae23065ba615c7eae1bfec"
+          },
+          "matches_common": true,
+          "path": "test/fixtures/plugins/wavesmith.o.LICENSE.txt",
+          "sha256": "b38409100643853c1d96414492f67fd20323ed2dcaae23065ba615c7eae1bfec"
+        },
+        {
+          "current": {
+            "bytes": 1385,
+            "sha256": "29599e56465de4fe9e2940d692e89032b11b5e0bae589c2722739eebbea0f80a"
+          },
+          "matches_common": true,
+          "path": "test/fixtures/plugins/nt_seq.o.LICENSE.txt",
+          "sha256": "29599e56465de4fe9e2940d692e89032b11b5e0bae589c2722739eebbea0f80a"
+        }
+      ]
+    },
+    "G-feedback-literals": {
+      "ci_hook": ".github/workflows/ci.yml: full default Flutter tests",
+      "limits": "Legacy prefix heuristic is intentionally partial and can misclassify exceptional messages beginning with affirmative words. Typed adapter accepts Downloaded data is corrupt without prefix guessing. No universal semantic inference.",
+      "negative_controls": [
+        "Non-const direct and nested Text affirmative fixtures failed before visitor repair (affected.log); now pass as rejection tests. Valid exceptional literals and comments accepted."
+      ],
+      "scope": "Repair the existing parsed-AST guard for ambiguous non-const constructor calls and remove its incomplete source prefilter.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 3508,
+            "sha256": "a3c6aad0f9d87ecfedbb8881e99bf7a10f16ddbb46d91a8ad218a74b8abe2fe3"
+          },
+          "matches_common": true,
+          "path": "test/policies/snackbar_policy_test.dart",
+          "sha256": "a3c6aad0f9d87ecfedbb8881e99bf7a10f16ddbb46d91a8ad218a74b8abe2fe3"
+        }
+      ]
+    },
+    "G-feedback-resolved": {
+      "ci_hook": ".github/workflows/ci.yml: dart run tool/verify_dart_policies.dart",
+      "limits": "Census is a structural grandfathering inventory, not certification of every legacy message. Existing helper callers, replacement within the same count, dynamic dispatch, custom overlays and unlisted toast packages require review. No auto-rebaseline command exists. No generated source exclusions.",
+      "negative_controls": [
+        "Direct/prefixed constructors, typedef aliases, constructor and method tear-offs, renamed helper producer and dynamic message blocked; unrelated same-name class and typed errors accepted.",
+        "Actual injected producer plus awaited delay passes baseline guard, fails new CI command (legacy-mutant-before.log / resolved-mutant-after.log)."
+      ],
+      "scope": "Resolved symbol references for Flutter AND material_ui SnackBar/showSnackBar cannot grow beyond the per-file/enclosing-callable census. Known toast packages forbidden.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 7657,
+            "sha256": "481e2afbf65b63cd025305f159a1a93c018ade3fc9445e4a3323da5f0bebf680"
+          },
+          "matches_common": true,
+          "path": "tool/verify_dart_policies.dart",
+          "sha256": "481e2afbf65b63cd025305f159a1a93c018ade3fc9445e4a3323da5f0bebf680"
+        },
+        {
+          "current": {
+            "bytes": 20972,
+            "sha256": "25870fb02bd94eb2e6ba3aef60439887a3fd1726bb65ffa6082ab4ec4c7ceabe"
+          },
+          "matches_common": true,
+          "path": "test/policies/legacy_feedback_references.json",
+          "sha256": "25870fb02bd94eb2e6ba3aef60439887a3fd1726bb65ffa6082ab4ec4c7ceabe"
+        },
+        {
+          "current": {
+            "bytes": 12221,
+            "sha256": "6cf3cce59abaa66a05e7d9d6e427d3e9d4cb4f4ae9fca5e56bbb8dbf57c6a6fa"
+          },
+          "matches_common": true,
+          "path": "test/policies/resolved_policy_test.dart",
+          "sha256": "6cf3cce59abaa66a05e7d9d6e427d3e9d4cb4f4ae9fca5e56bbb8dbf57c6a6fa"
+        }
+      ]
+    },
+    "G-feedback-typed": {
+      "ci_hook": ".github/workflows/ci.yml: analyzer + full default Flutter tests",
+      "limits": "Types cannot determine whether a developer mislabeled success as error. Only plugin cleanup migrated; other producers remain unchanged. This is not a universal message-classification proof.",
+      "negative_controls": [
+        "Analyzer rejects success/progress/toast constructors and untyped String arguments; valid error/warning/invalid intents compile. Existing widget tests assert silent successful/skipped cleanup and live exceptional warnings."
+      ],
+      "scope": "ExceptionalNotice has only error, exceptionalWarning and invalidAction; plugin cleanup uses the typed adapter without changing its UI.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 880,
+            "sha256": "9ac156e9169987288312843d3fdb9851aaf343342cc01a21d65c611f59428694"
+          },
+          "matches_common": true,
+          "path": "lib/ui/widgets/exceptional_notice.dart",
+          "sha256": "9ac156e9169987288312843d3fdb9851aaf343342cc01a21d65c611f59428694"
+        },
+        {
+          "current": {
+            "bytes": 1301,
+            "sha256": "31cfa4d5907d61753cbfc46111c838ca74e60574c860c92cae94facffbc874ef"
+          },
+          "matches_common": true,
+          "path": "lib/ui/widgets/plugin_cleanup_notice.dart",
+          "sha256": "31cfa4d5907d61753cbfc46111c838ca74e60574c860c92cae94facffbc874ef"
+        },
+        {
+          "current": {
+            "bytes": 12221,
+            "sha256": "6cf3cce59abaa66a05e7d9d6e427d3e9d4cb4f4ae9fca5e56bbb8dbf57c6a6fa"
+          },
+          "matches_common": true,
+          "path": "test/policies/resolved_policy_test.dart",
+          "sha256": "6cf3cce59abaa66a05e7d9d6e427d3e9d4cb4f4ae9fca5e56bbb8dbf57c6a6fa"
+        },
+        {
+          "current": {
+            "bytes": 2641,
+            "sha256": "45c6f1549c6ed8c9b680246d05dcd30ec05a84a784393c43d3c04fd026593ba9"
+          },
+          "matches_common": true,
+          "path": "test/ui/widgets/plugin_cleanup_notice_test.dart",
+          "sha256": "45c6f1549c6ed8c9b680246d05dcd30ec05a84a784393c43d3c04fd026593ba9"
+        }
+      ]
+    },
+    "G-layout-existing": {
+      "ci_hook": ".github/workflows/ci.yml: unchanged full default suite",
+      "limits": "Representative workflow coverage only. No new browser tests or task solution added. Cannot certify every workflow geometry/scroll/cursor state. Retain universal design judgment; later evaluation task/probes must remain separately frozen.",
+      "negative_controls": [
+        "Existing rectangle comparisons on held completers and error frames; executed in full default suite."
+      ],
+      "scope": "Existing browser workflow rectangle assertions across loading/error/refresh/rename/held-overwrite frames.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 49761,
+            "sha256": "44d53d0d7cb31e0200df6808adaefd81e581b5abe9833e9a776d76c602e22431"
+          },
+          "matches_common": true,
+          "path": "test/ui/widgets/preset_browser_panes_test.dart",
+          "sha256": "44d53d0d7cb31e0200df6808adaefd81e581b5abe9833e9a776d76c602e22431"
+        }
+      ]
+    },
+    "G-plugin-frame": {
+      "ci_hook": ".github/workflows/ci.yml: full default Flutter tests",
+      "limits": "Plugin-request-specific. SD upload of 512 raw bytes with /a.wav is 1062 wire bytes; whole-file download responses can also exceed 1024. Root universal-1024 rule is contradictory and NOT converted.",
+      "negative_controls": [
+        "Empty/one-byte/bad start/bad end/1025-byte frames rejected before MIDI send; 1024-byte frame sent successfully and correlated response awaited."
+      ],
+      "scope": "Existing scheduler plugin-request guard rejects malformed or >1024-byte frames; tests now cover both boundaries.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 51163,
+            "sha256": "e7b6063e2c032e63246232c87c5752ce4062d7694b2a3b854bc0d163aa6691b1"
+          },
+          "matches_common": true,
+          "path": "lib/domain/disting_message_scheduler.dart",
+          "sha256": "e7b6063e2c032e63246232c87c5752ce4062d7694b2a3b854bc0d163aa6691b1"
+        },
+        {
+          "current": {
+            "bytes": 2447,
+            "sha256": "34a92fbc6bc9cb1a2736755c40e8301c723c49978a57a37ebd38980d23b268ea"
+          },
+          "matches_common": true,
+          "path": "test/domain/plugin_frame_contract_test.dart",
+          "sha256": "34a92fbc6bc9cb1a2736755c40e8301c723c49978a57a37ebd38980d23b268ea"
+        }
+      ]
+    },
+    "G-release-source": {
+      "ci_hook": ".github/workflows/tag-build.yml: setup/Verify merged release source and CI; all distribution/publication jobs depend on setup",
+      "limits": "Tag-push path only; existing explicit manual dispatch preserved. API stubbed locally; no live release/runner/store operations. Cannot prove SHA equaled origin/main at the historical tagging instant; accepts first-parent ancestry to avoid false rejection after main advances. Pending main CI is fail-closed, rerun after green on the SAME immutable tag. PR protection, distribution result and public-asset checks remain external. Route census alone is not proof distribution jobs remain enabled or their bodies intact: the independent windows_disabled predicate mutant still passes. Current seven job bodies/routes are unchanged in the focused repair; actual seven-job/assets completion remains external.",
+      "negative_controls": [
+        "Real throwaway Git histories reject unmerged branch/side-parent tag, mismatched HEAD/version/missing tag; stub API rejects wrong SHA/branch/event and missing/queued/in-progress/failed/skipped/cancelled/neutral/timeout/latest-failed-rerun CI. A valid queued tag remains valid after main advances. Workflow removal/bypass mutants rejected."
+      ],
+      "scope": "Version-tag pushes fail before publication unless checkout is the version-matching tag on merged first-parent main history and latest exact-SHA main-push CI succeeded.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 39641,
+            "sha256": "aae8fc662e6105a194cea557dba551c4ab1e0419c0441a63fcda8c6f287110fa"
+          },
+          "matches_common": true,
+          "path": ".github/workflows/tag-build.yml",
+          "sha256": "aae8fc662e6105a194cea557dba551c4ab1e0419c0441a63fcda8c6f287110fa"
+        },
+        {
+          "current": {
+            "bytes": 2353,
+            "sha256": "4791b23de26b052f62196b366d97451551450224461affb523080433d08752ed"
+          },
+          "matches_common": true,
+          "path": "scripts/verify_release_source.py",
+          "sha256": "4791b23de26b052f62196b366d97451551450224461affb523080433d08752ed"
+        },
+        {
+          "current": {
+            "bytes": 6107,
+            "sha256": "d553657231e74e15e80a2c8151116d96e0a7d1774bb702014a09ff2b588633fa"
+          },
+          "matches_common": true,
+          "path": "scripts/test_verify_release_source.py",
+          "sha256": "d553657231e74e15e80a2c8151116d96e0a7d1774bb702014a09ff2b588633fa"
+        },
+        {
+          "current": {
+            "bytes": 19741,
+            "sha256": "46d26a2f8265968458423c34b8f61d5bbf0515a9e44d3e3931c16ed26d202334"
+          },
+          "matches_common": true,
+          "path": "scripts/test_common_workflow_gates.py",
+          "sha256": "46d26a2f8265968458423c34b8f61d5bbf0515a9e44d3e3931c16ed26d202334"
+        }
+      ]
+    },
+    "G-test-waits": {
+      "ci_hook": ".github/workflows/ci.yml: dart run tool/verify_dart_policies.dart and full default fixture tests",
+      "limits": "Lexical check, not interprocedural clock proof. Does not certify returned/unawaited delayed futures, timers/polling, callback escape, eventual awaits, assertion strength, metadata timeouts or skips. Full deterministic behavior remains partly judgment/regression coverage. Constant recognition is compiler-resolved and tied to the pinned SDK core Duration.inMicroseconds representation. Nonconstant/unknown values are not silently allowed, even when a human can infer zero. Arbitrary duration expressions/constructor arithmetic are not generally evaluated. Root integration_test remains outside this lib/test scan; legitimate opt-in/live integration timing is not certified.",
+      "negative_controls": [
+        "Aliased imports, parenthesized await, delayed tear-off, runAsync, sleep even inside fakeAsync rejected. Zero event yields, pump/fakeAsync, shadowed symbols accepted. Actual repo scan has zero violations.",
+        "Five new resolved zero-alias/prefix/static-copy/constructor-copy/runAsync positives failed on predecessor guard; pass after repair. fakeAsync zero constant also passes.",
+        "Nonzero aliases/prefixes, unknown parameters, mutable zero-valued variables, and fakeAsync enclosing real runAsync remain rejected; blocking sleep remains forbidden even in fake time.",
+        "Permanent actual CLI tests scan miniature checkouts: all supported zero fixtures pass; every nonzero/unknown/blocking fixture reports its file. Exact independent zero-alias CLI repro exits 1 before / 0 after."
+      ],
+      "scope": "Resolved dart:io.sleep references (including tear-offs) prohibited in tests. Awaited nonzero Future.delayed outside lexical fakeAsync/testWidgets and delayed tear-offs blocked; runAsync is real time. Zero-yield recognition resolves constant core Duration values through import prefixes, top-level/local/static const aliases and const copies (inMicroseconds == 0), plus transparent parentheses and existing literal-zero constructors.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 7657,
+            "sha256": "481e2afbf65b63cd025305f159a1a93c018ade3fc9445e4a3323da5f0bebf680"
+          },
+          "matches_common": true,
+          "path": "tool/verify_dart_policies.dart",
+          "sha256": "481e2afbf65b63cd025305f159a1a93c018ade3fc9445e4a3323da5f0bebf680"
+        },
+        {
+          "current": {
+            "bytes": 12221,
+            "sha256": "6cf3cce59abaa66a05e7d9d6e427d3e9d4cb4f4ae9fca5e56bbb8dbf57c6a6fa"
+          },
+          "matches_common": true,
+          "path": "test/policies/resolved_policy_test.dart",
+          "sha256": "6cf3cce59abaa66a05e7d9d6e427d3e9d4cb4f4ae9fca5e56bbb8dbf57c6a6fa"
+        }
+      ]
+    },
+    "G-upload-chunk": {
+      "ci_hook": ".github/workflows/ci.yml: full default Flutter tests",
+      "limits": "Bound is raw file data, NOT total wire frame. Whole-file RequestFileUploadMessage API was not redesigned; no universal assertion about every future producer. No hardware writes or verification performed.",
+      "negative_controls": [
+        "513/1024 raw bytes and -1/2^32 offsets failed before guard (protocol-before.log), now rejected. Matrix includes 0/1/127/511/512 bytes and offsets 0/127/128/512/0xffffffff with round-trip nibbles, MIDI data-byte safety, checksum and createAlways. Existing upload assembly asserts ordered 512/512/176 bytes."
+      ],
+      "scope": "Chunk request rejects more than 512 raw file bytes and offsets outside the actual 32-bit encoding; current framing is preserved.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 2672,
+            "sha256": "9a78e6c7c40ea59f421e5c2b19cd7d14e76fc3f103a8c74ef01d39ec9412bbdf"
+          },
+          "matches_common": true,
+          "path": "lib/domain/sysex/requests/request_file_upload_chunk.dart",
+          "sha256": "9a78e6c7c40ea59f421e5c2b19cd7d14e76fc3f103a8c74ef01d39ec9412bbdf"
+        },
+        {
+          "current": {
+            "bytes": 3482,
+            "sha256": "2cd75eacd0a271832c67a192748e9df1d411fb021a3bef35363174d5f876681f"
+          },
+          "matches_common": true,
+          "path": "test/domain/sysex/requests/file_transfer_contract_test.dart",
+          "sha256": "2cd75eacd0a271832c67a192748e9df1d411fb021a3bef35363174d5f876681f"
+        },
+        {
+          "current": {
+            "bytes": 2729,
+            "sha256": "0803985c728724dd61718678f4e7493e8a801493847f207179ddbc668ec4db80"
+          },
+          "matches_common": true,
+          "path": "test/domain/sysex/requests/request_file_upload_chunk_test.dart",
+          "sha256": "0803985c728724dd61718678f4e7493e8a801493847f207179ddbc668ec4db80"
+        },
+        {
+          "current": {
+            "bytes": 25659,
+            "sha256": "8ae54f80c3735b4f7d590456912c6da0ed9fc9405389fdb24fcda980a2fcfaeb"
+          },
+          "matches_common": true,
+          "path": "test/poly_multisample/poly_sample_upload_service_test.dart",
+          "sha256": "8ae54f80c3735b4f7d590456912c6da0ed9fc9405389fdb24fcda980a2fcfaeb"
+        }
+      ]
+    },
+    "G-version": {
+      "ci_hook": ".github/workflows/ci.yml: Python script test discovery",
+      "limits": "Cannot prove author chose correct semver or started from clean synchronized main before creating the branch. No actual version bump was run outside throwaway test repos.",
+      "negative_controls": [
+        "Detached HEAD was accepted before guard (version-before.log); now refused before edits/commit/tag. Main/dirty/invalid bump refuse without mutation; release-branch positive commits once with no tag."
+      ],
+      "scope": "Existing bump preparation refuses named main and dirty worktrees, commits version on a release branch without tagging; now also rejects detached HEAD.",
+      "sources": [
+        {
+          "current": {
+            "bytes": 1980,
+            "sha256": "45672644008659fb9f29f345d92eab0b1761ef2573ef1009aa1a88b75a5c6370"
+          },
+          "matches_common": true,
+          "path": "version",
+          "sha256": "45672644008659fb9f29f345d92eab0b1761ef2573ef1009aa1a88b75a5c6370"
+        },
+        {
+          "current": {
+            "bytes": 4398,
+            "sha256": "a013a9bb6ad0d105cbfbad73cd56fa362ef64cb417011a0240f2e2d950a31e9a"
+          },
+          "matches_common": true,
+          "path": "scripts/test_version.py",
+          "sha256": "a013a9bb6ad0d105cbfbad73cd56fa362ef64cb417011a0240f2e2d950a31e9a"
+        }
+      ]
+    }
+  },
+  "integration_base": "b60a22ac6e804f5dbd819018a67a2fba6bb5e340",
+  "not_universal_semantic_proofs": true
+}

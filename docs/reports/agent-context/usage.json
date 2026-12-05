@@ -1,0 +1,101 @@
+{
+  "observability": "Actual captured request/tool counts and SDK authoritative usage. Coder costs are SDK price estimates, not subscription charges/invoices. Judge provider-reported cost includes invalid response/retry. Repeated/cached input is counted per request, not unique text. Reasoning is a subset of output, never added twice. Host execution wall excludes setup and grade; setup/queue/monitoring time is not normalized. HTTP/TLS wire bytes and immutable weights unavailable.",
+  "per_condition": {
+    "A": {
+      "coder_costs_are_estimates_not_invoices": true,
+      "coder_usage": {
+        "cacheRead": 5984768,
+        "cacheWrite": 0,
+        "input": 322421,
+        "output": 34284,
+        "reasoning": 9957,
+        "reported_or_estimated_cost_usd": 1.5861588,
+        "totalTokens": 6341473
+      },
+      "coding_wall_seconds_median": 372.60124015808105,
+      "coding_wall_seconds_sum": 1167.6167330741882,
+      "context_serialized_bytes": 34065508,
+      "judge_actual_calls_including_invalid": 3,
+      "judge_frozen_host_wall_seconds": 7.122388124465942,
+      "judge_usage_including_invalid": {
+        "all_costs_from_provider": true,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 158183,
+        "output": 1251,
+        "reasoning": 0,
+        "reported_or_estimated_cost_usd": 0.00815935,
+        "totalTokens": 159434
+      },
+      "provider_payload_serialized_bytes": 32171991,
+      "requests": 127,
+      "returned_tool_bytes": 861572,
+      "tool_calls": 132,
+      "trusted_grade_wall_seconds": 235.82035112380981
+    },
+    "B": {
+      "coder_costs_are_estimates_not_invoices": true,
+      "coder_usage": {
+        "cacheRead": 6330368,
+        "cacheWrite": 0,
+        "input": 299549,
+        "output": 39162,
+        "reasoning": 12672,
+        "reported_or_estimated_cost_usd": 1.6237548,
+        "totalTokens": 6669079
+      },
+      "coding_wall_seconds_median": 415.2239270210266,
+      "coding_wall_seconds_sum": 1294.0515966415405,
+      "context_serialized_bytes": 35884048,
+      "judge_actual_calls_including_invalid": 4,
+      "judge_frozen_host_wall_seconds": 8.675196170806885,
+      "judge_usage_including_invalid": {
+        "all_costs_from_provider": true,
+        "cacheRead": 53289,
+        "cacheWrite": 0,
+        "input": 161269,
+        "output": 1896,
+        "reasoning": 0,
+        "reported_or_estimated_cost_usd": 0.00897554,
+        "totalTokens": 216454
+      },
+      "provider_payload_serialized_bytes": 34015688,
+      "requests": 126,
+      "returned_tool_bytes": 925483,
+      "tool_calls": 130,
+      "trusted_grade_wall_seconds": 225.67949199676514
+    },
+    "C": {
+      "coder_costs_are_estimates_not_invoices": true,
+      "coder_usage": {
+        "cacheRead": 7136768,
+        "cacheWrite": 0,
+        "input": 322903,
+        "output": 46185,
+        "reasoning": 12931,
+        "reported_or_estimated_cost_usd": 1.8213328,
+        "totalTokens": 7505856
+      },
+      "coding_wall_seconds_median": 378.5394790172577,
+      "coding_wall_seconds_sum": 1377.3487002849579,
+      "context_serialized_bytes": 40957385,
+      "judge_actual_calls_including_invalid": 3,
+      "judge_frozen_host_wall_seconds": 8.577330827713013,
+      "judge_usage_including_invalid": {
+        "all_costs_from_provider": true,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 162351,
+        "output": 1660,
+        "reasoning": 0,
+        "reported_or_estimated_cost_usd": 0.00844955,
+        "totalTokens": 164011
+      },
+      "provider_payload_serialized_bytes": 38811881,
+      "requests": 134,
+      "returned_tool_bytes": 954122,
+      "tool_calls": 144,
+      "trusted_grade_wall_seconds": 243.30584025382996
+    }
+  }
+}

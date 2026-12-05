@@ -1,0 +1,936 @@
+{
+  "D-algorithm-ops": {
+    "current": {
+      "bytes": 41212,
+      "sha256": "870ac3f3c1bde596aaa449a4600fe0f82ef5f2d53cac12f371d571accf457d81"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_algorithm_ops.dart",
+    "ranges": [
+      [
+        1,
+        24,
+        "40d029552f3289c1230a78da931afa1bd58363ba97c304ce3da1e8075b90641b"
+      ]
+    ],
+    "source_sha256": "870ac3f3c1bde596aaa449a4600fe0f82ef5f2d53cac12f371d571accf457d81"
+  },
+  "D-algorithm_library": {
+    "current": {
+      "bytes": 10700,
+      "sha256": "4ea58274f6db7136aade3b1dc81ffd944b6d576afde06b00949e02b1e276abb7"
+    },
+    "matches_source": false,
+    "path": "lib/cubit/disting_cubit_algorithm_library_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "ef3e5a9d28eecfef07a763cdeb6f0cf22bcf78a191f410f0939bd4e1253d11d8"
+      ],
+      [
+        324,
+        401,
+        "3b63172b847d630b980627b0cc74ef43af2de1c2983356feada9795ce5d9f6fe"
+      ]
+    ],
+    "source_sha256": "40c98aef2506a9c378e1e94d23ed2ae21aa89287489db99da4fb768293303f2d"
+  },
+  "D-ci": {
+    "current": {
+      "bytes": 2377,
+      "sha256": "eff1eebe711576a7aac40bf470b1b1c2f0f5136f958af4b1b905e434549cbcf7"
+    },
+    "matches_source": false,
+    "path": ".github/workflows/ci.yml",
+    "ranges": [
+      [
+        1,
+        71,
+        "3dbe00c7377570119df9b51ea680610aae024ba1ca9f8b332b8defc7ceaa98e7"
+      ]
+    ],
+    "source_sha256": "3dbe00c7377570119df9b51ea680610aae024ba1ca9f8b332b8defc7ceaa98e7"
+  },
+  "D-ci-timing": {
+    "current": {
+      "bytes": 7856,
+      "sha256": "ba737b43b3d2f489f05435826932f21aa77055a44b63cd858198960493c7169f"
+    },
+    "matches_source": true,
+    "path": "scripts/ci_test_timing.py",
+    "ranges": [
+      [
+        10,
+        16,
+        "e7e32341a43e392dc10222dadf88cc836824f76d458f37c3c56763ec389929b1"
+      ],
+      [
+        36,
+        64,
+        "65d2bf4bcb5d2f587d3eab1c94ed62428fdc992240bc2d4ccb68cbce9c6770ba"
+      ],
+      [
+        184,
+        203,
+        "980f07361b259db594ed53b8ab31732545e59e3e20e8bcb6a81e4cc333bb87d7"
+      ]
+    ],
+    "source_sha256": "ba737b43b3d2f489f05435826932f21aa77055a44b63cd858198960493c7169f"
+  },
+  "D-connection": {
+    "current": {
+      "bytes": 65287,
+      "sha256": "2d8a9f7bcb10766ebf8cd5f68d840f1ed756cbb459f143888d9bdc7c529ab09f"
+    },
+    "matches_source": false,
+    "path": "lib/cubit/disting_cubit_connection_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "a6df98019ef3e427a9ac292f2db246281f60954f26e8b7e1faa3a0ea13794d9b"
+      ],
+      [
+        99,
+        105,
+        "b33d36886e519aa5d622d2f51fd4c52d48104c451943dc74f7a7685155c2a2d1"
+      ],
+      [
+        1002,
+        1056,
+        "7c2d9214c2a86904d2ddb952a55ce3a12978c436da15e32b6cdec8c43d9039ff"
+      ],
+      [
+        1603,
+        1669,
+        "d3b74f8c750f56b276c3c056bd458e8b50e7f65818720c94415137daabbfd37d"
+      ]
+    ],
+    "source_sha256": "1e93e888f523d26d42f276eadd8d59e27c4174b90e3770d3b665f82a899795b1"
+  },
+  "D-cubit": {
+    "current": {
+      "bytes": 51473,
+      "sha256": "50182a769cf06a57cac9c79db96be31c78263c0da442b8ddd4e2d4b216989015"
+    },
+    "matches_source": false,
+    "path": "lib/cubit/disting_cubit.dart",
+    "ranges": [
+      [
+        14,
+        18,
+        "4d8eb2edb5b3c17a3341431566383fdb74f806ee70fdc25318d41a47fac0af9e"
+      ],
+      [
+        67,
+        104,
+        "9b7546c32834a89ea24660a4d3bb0a25c2ce4c6ebb1fdf81ca2e446a3fb2013a"
+      ],
+      [
+        106,
+        110,
+        "48a6ce0d6f19b5ced428d44c390889ffacbe7af0c5613bceb559c41b47440b05"
+      ],
+      [
+        145,
+        217,
+        "a4d5eda38f096857775ea3a4ceb21cdafcd935b1fd3fc2365a608596b99a9334"
+      ]
+    ],
+    "source_sha256": "7fd7d4cfdbdceaa7dd715f47d2608de3267befac7e66f07be1e226913a2a8f9f"
+  },
+  "D-discovery": {
+    "current": {
+      "bytes": 23857,
+      "sha256": "8e373be43f6d5d1485625f5a2da6a43d5203c069e5a3149b0b237023e024ba6e"
+    },
+    "matches_source": true,
+    "path": "lib/core/routing/connection_discovery_service.dart",
+    "ranges": [
+      [
+        16,
+        63,
+        "48f36e89ef7bce0882efea98081bcbda1df0e534673beacfa5b702e3f4592ea1"
+      ],
+      [
+        74,
+        111,
+        "1f3cc4751d6ea33bd16e862896f38722f8f4753bf379126aa2ffe97385e927ff"
+      ]
+    ],
+    "source_sha256": "8e373be43f6d5d1485625f5a2da6a43d5203c069e5a3149b0b237023e024ba6e"
+  },
+  "D-drift": {
+    "current": {
+      "bytes": 7615,
+      "sha256": "5b6a5844f8398f19dc0857531ecbfa17a0ba0af98629caa70c643d27ae789b92"
+    },
+    "matches_source": true,
+    "path": "lib/db/database.dart",
+    "ranges": [
+      [
+        1,
+        74,
+        "1882b5e44177f381e91f420995c1e91e66dc67ea33a4854c8d51963a6477921c"
+      ]
+    ],
+    "source_sha256": "5b6a5844f8398f19dc0857531ecbfa17a0ba0af98629caa70c643d27ae789b92"
+  },
+  "D-elf": {
+    "current": {
+      "bytes": 17879,
+      "sha256": "0837cee81e2a4191ac67e14f0fb903d7c5d1ff9d24ee32a880820068c5b3c430"
+    },
+    "matches_source": true,
+    "path": "lib/services/elf_guid_extractor.dart",
+    "ranges": [
+      [
+        168,
+        242,
+        "9c45b7741f5740b54d77f25ced5ed85b333dfe0530bae41e330568405a4eade7"
+      ],
+      [
+        245,
+        305,
+        "03d6661b86dba48bc9a3a833d2786fd525639570b9349080d1bf245aaa875cfb"
+      ],
+      [
+        319,
+        344,
+        "e4caed593d8ea85878447cadfbe41dbaf492096af60fcf9f6b70082f8747927e"
+      ],
+      [
+        384,
+        437,
+        "2b4ea16323f56b553e6beb3134a526f8de3b984d0f08084535876a4cb2b641e7"
+      ]
+    ],
+    "source_sha256": "0837cee81e2a4191ac67e14f0fb903d7c5d1ff9d24ee32a880820068c5b3c430"
+  },
+  "D-elf-tests": {
+    "current": {
+      "bytes": 9494,
+      "sha256": "609172d4271da97f782cdc22ac457dad230c029227d6643aaeb90cb9f7f2a249"
+    },
+    "matches_source": true,
+    "path": "test/services/elf_guid_extractor_test.dart",
+    "ranges": [
+      [
+        91,
+        194,
+        "1f536d8430cdbac8dc4d71adabc4cafcfe03f3bedb539d518faf547d052b8390"
+      ]
+    ],
+    "source_sha256": "609172d4271da97f782cdc22ac457dad230c029227d6643aaeb90cb9f7f2a249"
+  },
+  "D-fvm": {
+    "current": {
+      "bytes": 25,
+      "sha256": "6f77bde6b946efa667ffeb82c3f49e5accb2c8083d81157f0ae31a55da46e47b"
+    },
+    "matches_source": true,
+    "path": ".fvmrc",
+    "ranges": [
+      [
+        1,
+        3,
+        "6f77bde6b946efa667ffeb82c3f49e5accb2c8083d81157f0ae31a55da46e47b"
+      ]
+    ],
+    "source_sha256": "6f77bde6b946efa667ffeb82c3f49e5accb2c8083d81157f0ae31a55da46e47b"
+  },
+  "D-gallery-lookup": {
+    "current": {
+      "bytes": 62817,
+      "sha256": "a04381a43cae967722f35e5a066135df82417a2ea461cf595d76ddc6b4834475"
+    },
+    "matches_source": false,
+    "path": "lib/services/gallery_service.dart",
+    "ranges": [
+      [
+        361,
+        372,
+        "7b471ea958b55436d7d31f9f8c61328ec87a317e3d832660c701e397d93e082e"
+      ],
+      [
+        396,
+        410,
+        "7727c59129a51cafd67b37c434d9631e7acf9950f99e45bfa7b7bb48a175e252"
+      ],
+      [
+        561,
+        595,
+        "f1982fbc6d3e3067f045285dd264025315529db126fa7993de8e29698b36606c"
+      ]
+    ],
+    "source_sha256": "b26314900338a828ebf643c69132f3388a3eab800b16e0ba6efc5fc40e644fc3"
+  },
+  "D-gallery-model": {
+    "current": {
+      "bytes": 12937,
+      "sha256": "3541a3eec1d50ecc71e1e415d2015a340eded20271c217aae34d1cfac5425409"
+    },
+    "matches_source": true,
+    "path": "lib/models/gallery_models.dart",
+    "ranges": [
+      [
+        430,
+        449,
+        "0d1e1a3841d5c096c4e1a0619924212c6d2d22e050e026cfd5f653cd3a239611"
+      ]
+    ],
+    "source_sha256": "3541a3eec1d50ecc71e1e415d2015a340eded20271c217aae34d1cfac5425409"
+  },
+  "D-hardware_commands": {
+    "current": {
+      "bytes": 1365,
+      "sha256": "9191d29266fc6e76594573001ed510b34d715f61e21c76ef59bf64c160982752"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_hardware_commands_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "9261ca34b1e899d9e1aa94ea23337e91e3938edd1f8c6ba5ae7286e815121207"
+      ],
+      [
+        1,
+        46,
+        "9191d29266fc6e76594573001ed510b34d715f61e21c76ef59bf64c160982752"
+      ]
+    ],
+    "source_sha256": "9191d29266fc6e76594573001ed510b34d715f61e21c76ef59bf64c160982752"
+  },
+  "D-interface": {
+    "current": {
+      "bytes": 10540,
+      "sha256": "c3655854cd3a6d7909e14e5f996388194e24a6e6c34b12dd230bfac69d284ba9"
+    },
+    "matches_source": false,
+    "path": "lib/domain/i_disting_midi_manager.dart",
+    "ranges": [
+      [
+        77,
+        162,
+        "7d9f0600679504c9b6fcaec181891900b551c00a8eb5d97222b05397a6364f3b"
+      ],
+      [
+        185,
+        212,
+        "674a2f11b28df0cdbe17200f09a99bed520527680846aea15bc421e6f31eba33"
+      ]
+    ],
+    "source_sha256": "0839f7a80a67bec3f0aaf8c04a86aa5b47d6bb5de2efeba4970dfe17fb10cfe6"
+  },
+  "D-lints": {
+    "current": {
+      "bytes": 1597,
+      "sha256": "68929f12c40828b5495f6b8795ac2dd885517bd29a74e52a3eaa1a97952208d5"
+    },
+    "matches_source": true,
+    "path": "analysis_options.yaml",
+    "ranges": [
+      [
+        10,
+        27,
+        "7ad66cd99a3eeaf8313f0d2ac7f9d36ab8b3c5d7fac23b1a3a30709770f9867b"
+      ]
+    ],
+    "source_sha256": "68929f12c40828b5495f6b8795ac2dd885517bd29a74e52a3eaa1a97952208d5"
+  },
+  "D-live": {
+    "current": {
+      "bytes": 57020,
+      "sha256": "ac2d8a6ac716ceef15d6db773abd60c6f5818ebc2fc5952515dcd02259795b9c"
+    },
+    "matches_source": false,
+    "path": "lib/domain/disting_midi_manager.dart",
+    "ranges": [
+      [
+        91,
+        106,
+        "1909b2b2944dfe6ad95d2cfda11d5c98d754f389d224235b8d14a1d92bd47608"
+      ]
+    ],
+    "source_sha256": "7a518998dba188a420d76d65d4d808c745d28ff636f46f07f46c9147363135c9"
+  },
+  "D-lua_reload": {
+    "current": {
+      "bytes": 3451,
+      "sha256": "591e0bd3c7a2be8d699a7eaeff55fba46c8439ff47b9f5985e7ad981a0deb6cf"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_lua_reload_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "046efe4211ce2ec267f5e2468ecf9a1c3524bfa63669aee6343cc0bf474cd31c"
+      ],
+      [
+        13,
+        101,
+        "3ac88dacf7c3ad2d0bea17f5d574bad47b88f70b8fa7bb4f69a27571f852e1a3"
+      ]
+    ],
+    "source_sha256": "591e0bd3c7a2be8d699a7eaeff55fba46c8439ff47b9f5985e7ad981a0deb6cf"
+  },
+  "D-mapping": {
+    "current": {
+      "bytes": 16395,
+      "sha256": "2e5ddaacbf069d5da7f48a969083e96bab794f277c6b6a375382e9011c945ec4"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_mapping_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "a3bbe0c1405b3d33a6b0d2b69099716ed4ca8399bc88cdfb385c1e9e78953ae0"
+      ],
+      [
+        93,
+        156,
+        "f9ccd4466ae1e882891d12e5632406c1a8038a002c70c0839048f0ed51c43555"
+      ],
+      [
+        376,
+        443,
+        "de2da0c8248f94ca311ceed0d6127f84298c50e915a1c64610d1254f757cca43"
+      ]
+    ],
+    "source_sha256": "2e5ddaacbf069d5da7f48a969083e96bab794f277c6b6a375382e9011c945ec4"
+  },
+  "D-mcp": {
+    "current": {
+      "bytes": 29832,
+      "sha256": "93f71f106cf9956eb0fdc943d9c9e0f46c24e286dfc6fe1b51a7e7bc119b7de0"
+    },
+    "matches_source": true,
+    "path": "lib/services/mcp_server_service.dart",
+    "ranges": [
+      [
+        64,
+        80,
+        "5a0da46aa88104c31aa73e48c076c70f02c6bb6fc735af0aedd99d498b094ace"
+      ],
+      [
+        568,
+        584,
+        "bb998b717cb1955a91e9e08d638719c08b32eb7ef5e1c8889ee882acdd23c91b"
+      ]
+    ],
+    "source_sha256": "93f71f106cf9956eb0fdc943d9c9e0f46c24e286dfc6fe1b51a7e7bc119b7de0"
+  },
+  "D-mock": {
+    "current": {
+      "bytes": 40833,
+      "sha256": "0c3d29436195df6534b1d6bc54e033112e83df0307bac30c248e710bf4366cb7"
+    },
+    "matches_source": true,
+    "path": "lib/domain/mock_disting_midi_manager.dart",
+    "ranges": [
+      [
+        19,
+        30,
+        "340af484a1fec5fc956dae4c8690a94baf414cfc846e2e25c7a4bb437af9fd97"
+      ]
+    ],
+    "source_sha256": "0c3d29436195df6534b1d6bc54e033112e83df0307bac30c248e710bf4366cb7"
+  },
+  "D-monitoring": {
+    "current": {
+      "bytes": 5758,
+      "sha256": "c6b1e2317e76c42b7f2fcdd6e12426cadf69f1bfa5f1edbc4481489ef534cefa"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_monitoring_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "6bf8f1c4d4080e2e56021e88d3eaab15ce6de2612e6fcc754d5c1ba1cdcf46d1"
+      ],
+      [
+        1,
+        103,
+        "1641a865607286b815245af06df0d9b6098b48799af2f9d2eb9812ae4c6093c7"
+      ]
+    ],
+    "source_sha256": "c6b1e2317e76c42b7f2fcdd6e12426cadf69f1bfa5f1edbc4481489ef534cefa"
+  },
+  "D-offline": {
+    "current": {
+      "bytes": 40435,
+      "sha256": "6067c8dfac124ff0629da8a6a9e0dc2ae25f87d490133190405a2d381b96dc0d"
+    },
+    "matches_source": true,
+    "path": "lib/domain/offline_disting_midi_manager.dart",
+    "ranges": [
+      [
+        25,
+        38,
+        "16aedc9113abe1d15568c5aabf4dbddc0341dc5fc37f2c9a742ec46f5738166b"
+      ]
+    ],
+    "source_sha256": "6067c8dfac124ff0629da8a6a9e0dc2ae25f87d490133190405a2d381b96dc0d"
+  },
+  "D-offline_demo": {
+    "current": {
+      "bytes": 8390,
+      "sha256": "c2e45a936d0c77efbc20df2f28d74ed361a04d57d755ba2faa2d6d0093104ff4"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_offline_demo_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "5b2705c226009808902648254732554a3cfbc9c20ac1e5a0ed38ba21682ec11d"
+      ],
+      [
+        1,
+        150,
+        "03e63147f0b572af854ff599e57d6c6fde1e3da34a18bfb36bc141a2b5984877"
+      ]
+    ],
+    "source_sha256": "c2e45a936d0c77efbc20df2f28d74ed361a04d57d755ba2faa2d6d0093104ff4"
+  },
+  "D-parameter_fetch": {
+    "current": {
+      "bytes": 28170,
+      "sha256": "5b2050a70785d4943d9ac772d056c953ca8ee3f0003204bf566d2e4637df1067"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_parameter_fetch_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "a1da62b84b20c567ea3fe7465c2719b6b477906b3de338f39bcd2b8823d74ad7"
+      ],
+      [
+        99,
+        157,
+        "5bd3895fcaa1dfbb7c79730dfe9ef08650fb6f075fcde23d8c1749f7660fc4cd"
+      ],
+      [
+        240,
+        285,
+        "ad7db7e2b3925879f5abdc8c50b8c7a9d9cefac8967fd334794d3dd95e01c1b6"
+      ]
+    ],
+    "source_sha256": "5b2050a70785d4943d9ac772d056c953ca8ee3f0003204bf566d2e4637df1067"
+  },
+  "D-parameter_refresh": {
+    "current": {
+      "bytes": 12054,
+      "sha256": "39a15e5bba5f6123270da179dafd9266c375bed326519b41c0d9be522c443967"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_parameter_refresh_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "eb4bfc693aa479fab4483d7747683f60432e832d8ba8406e7955dc2803bb585c"
+      ],
+      [
+        164,
+        218,
+        "c17a02fee99c82c3fd81347d489c7e4ca2ea85cd8db881bd9f30e67e666a8570"
+      ]
+    ],
+    "source_sha256": "39a15e5bba5f6123270da179dafd9266c375bed326519b41c0d9be522c443967"
+  },
+  "D-parameter_string": {
+    "current": {
+      "bytes": 7507,
+      "sha256": "3af865cbbf92e5a44abab49c45edd1e2a35424987abd22d03d7fd838ca4665ba"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_parameter_string_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "c9f76345a97b3c73a2d70d7f77ca1a4de78a15c836368b8b125a5307a70fad5a"
+      ],
+      [
+        109,
+        195,
+        "7c74ceb767ab91bc3d5419bb38592ef8368376a82650d3eaf601c915b2589c64"
+      ]
+    ],
+    "source_sha256": "3af865cbbf92e5a44abab49c45edd1e2a35424987abd22d03d7fd838ca4665ba"
+  },
+  "D-parameter_value": {
+    "current": {
+      "bytes": 5471,
+      "sha256": "97a04122c415d1d2c612819a5d7062cac2e94c99606c81bac7e4b91e43493b8b"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_parameter_value_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "3fdb66e3818a31d44a5ea2039e6138270751b83aaf1c0fec79d9a66a863e4400"
+      ],
+      [
+        8,
+        43,
+        "56200d9d9cc4c7f68a63fe576551e157855ff1977a7435adbc4892e8ae263eea"
+      ],
+      [
+        130,
+        153,
+        "79724a08ff0634e291a7909a243d04cc314400e171312f9d1bb9f4331ebdea1e"
+      ]
+    ],
+    "source_sha256": "97a04122c415d1d2c612819a5d7062cac2e94c99606c81bac7e4b91e43493b8b"
+  },
+  "D-plugin": {
+    "current": {
+      "bytes": 25356,
+      "sha256": "c977bfe50e3220df19cba45d4494840ffa9af0331e66a1356a3c1987889fa90f"
+    },
+    "matches_source": false,
+    "path": "lib/cubit/disting_cubit_plugin_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "092c15a7babfa188ef7f917e77c33dddd1cc1520d7a22705caa76382c1842eb1"
+      ],
+      [
+        177,
+        276,
+        "c2c65d869e22ef69075b783a00e8b2af7855954773e008b89004c8b9b4133e5c"
+      ]
+    ],
+    "source_sha256": "288939eb8c70cd5931b204487012eb6390bccc90c711830f54741be332830ce6"
+  },
+  "D-plugin_smoke_test": {
+    "current": {
+      "bytes": 27940,
+      "sha256": "c77f133c965e368c27f68ff9dd6cdec05b7697defde1340f12e9be95ee2378b7"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_plugin_smoke_test_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "d9070033c657dccf4c858305e9ff3fd88df8a08bfa27c373f172fa9fec75fb69"
+      ],
+      [
+        25,
+        119,
+        "d560e9496d5fb9d8f7f9f2882bb4da364978e54eb31da9da2bcc0430f209c1f0"
+      ],
+      [
+        187,
+        209,
+        "68b73996a7a0b18bb0142903767b4f0ec2b773e52db8a71ca47ddab557619586"
+      ],
+      [
+        574,
+        707,
+        "4c71107685c179002634ce124f7f94e3f47340c49515c49a88902b1e3f733883"
+      ]
+    ],
+    "source_sha256": "c77f133c965e368c27f68ff9dd6cdec05b7697defde1340f12e9be95ee2378b7"
+  },
+  "D-plugin_verify": {
+    "current": {
+      "bytes": 11574,
+      "sha256": "c7cfb6400b4083b2facdc098024889e4113642875ae59d59ed69ede1f89e52f3"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_plugin_verify_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "c4ab9d29abcc52077f1f1ff7e1bc2bdcef38e58524ca6c9bbb57ab9d1f057b48"
+      ],
+      [
+        36,
+        147,
+        "b387ff26248d92a37d511014a5e83283f657037c212c1da33d37f844e54444e0"
+      ]
+    ],
+    "source_sha256": "c7cfb6400b4083b2facdc098024889e4113642875ae59d59ed69ede1f89e52f3"
+  },
+  "D-preset-ops": {
+    "current": {
+      "bytes": 6506,
+      "sha256": "b61f12f906c441f3499529b88ca0731b7c54b453ed36381dbde3dbdbffa48497"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_preset_ops.dart",
+    "ranges": [
+      [
+        1,
+        15,
+        "b4c1758782e4f2f18da0001c0a651b274d0092a2b13b2a68d29363e69460daf6"
+      ]
+    ],
+    "source_sha256": "b61f12f906c441f3499529b88ca0731b7c54b453ed36381dbde3dbdbffa48497"
+  },
+  "D-profile": {
+    "current": {
+      "bytes": 6242,
+      "sha256": "72ef071d245411b932d3ef959976bd4b18a01a4848af9232bf0c81288cb342e4"
+    },
+    "matches_source": true,
+    "path": "lib/models/device_io_profile.dart",
+    "ranges": [
+      [
+        13,
+        36,
+        "f22af87dae41bbd916dd5bbfb313ee8b982df1138444943cfdfd5dc77c21b382"
+      ],
+      [
+        76,
+        100,
+        "81d8907145147eb9e486c3c2632497ee301b0d287e43819a33344f7970507ee5"
+      ]
+    ],
+    "source_sha256": "72ef071d245411b932d3ef959976bd4b18a01a4848af9232bf0c81288cb342e4"
+  },
+  "D-refresh": {
+    "current": {
+      "bytes": 1450,
+      "sha256": "651f7b1fd05ce78cb88d4128bbc3021add1572bf916fe04b7157de08a4e538dc"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_refresh_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "7249f3f583dc9415d64d3ad00d145393f3a81544a414c8e26008360fc20ddf41"
+      ],
+      [
+        1,
+        44,
+        "651f7b1fd05ce78cb88d4128bbc3021add1572bf916fe04b7157de08a4e538dc"
+      ]
+    ],
+    "source_sha256": "651f7b1fd05ce78cb88d4128bbc3021add1572bf916fe04b7157de08a4e538dc"
+  },
+  "D-routing": {
+    "current": {
+      "bytes": 30992,
+      "sha256": "3518ac1442829baa8c8887a3fa118676713f14d7d9259b618ab94901ad5a18d0"
+    },
+    "matches_source": true,
+    "path": "lib/core/routing/algorithm_routing.dart",
+    "ranges": [
+      [
+        44,
+        82,
+        "fbb4b198066789b5c87089fdea4a01e6a88ddbafcbfec111707c395b535e5b59"
+      ],
+      [
+        399,
+        460,
+        "63ba1cdc7aade7b5f2e92fd296aa3b7e82725a21d681da1c3b5c8e34ff85b762"
+      ]
+    ],
+    "source_sha256": "3518ac1442829baa8c8887a3fa118676713f14d7d9259b618ab94901ad5a18d0"
+  },
+  "D-sd_card": {
+    "current": {
+      "bytes": 2123,
+      "sha256": "7e58e76614f5dcea20d26eb47a5af73744b4d613c365a6f3b649a42f2e0f1fc2"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_sd_card_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "cde2844841b70457df4e43d4380e3d1ba45110df89634a8db460efa2a98bbb3a"
+      ],
+      [
+        1,
+        76,
+        "7e58e76614f5dcea20d26eb47a5af73744b4d613c365a6f3b649a42f2e0f1fc2"
+      ]
+    ],
+    "source_sha256": "7e58e76614f5dcea20d26eb47a5af73744b4d613c365a6f3b649a42f2e0f1fc2"
+  },
+  "D-slot-ops": {
+    "current": {
+      "bytes": 7251,
+      "sha256": "9b45a704227988157419d5d560e800e2f8aeda798c7f4704c71ae91361b3f85f"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_slot_ops.dart",
+    "ranges": [
+      [
+        1,
+        18,
+        "fa3d72bbd9dbe483b4b751e0ef33bbbbb97bcf13009f96cd7c8505339ee862a8"
+      ]
+    ],
+    "source_sha256": "9b45a704227988157419d5d560e800e2f8aeda798c7f4704c71ae91361b3f85f"
+  },
+  "D-slot_maintenance": {
+    "current": {
+      "bytes": 11906,
+      "sha256": "d86f165a4eedb72f10d4eed4018964efe6d9846d081bd5a1d1dba8ef32c02f48"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_slot_maintenance_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "5cc0c21950accb3c5a68afadb999e256bfc078feee6437d3532f507652100829"
+      ],
+      [
+        25,
+        68,
+        "fb559d6d9a8516c4c228987210f5f629249c43c66383b791561418a6235e064f"
+      ],
+      [
+        97,
+        147,
+        "8bfbba51a45fcc71c8b731cc0709775b4324170ba5c9328f1cc87e6432ea574f"
+      ],
+      [
+        301,
+        370,
+        "3974821d20c3b45813584e8f79531514cee1f1bd309b8e87637ecf168bb3237e"
+      ]
+    ],
+    "source_sha256": "d86f165a4eedb72f10d4eed4018964efe6d9846d081bd5a1d1dba8ef32c02f48"
+  },
+  "D-slot_state": {
+    "current": {
+      "bytes": 10494,
+      "sha256": "5534a62e1bd34a3be142c5bfdbda8277a7d6422915d5b0cf3c7b01bded9d03e4"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_slot_state_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "250dd44b27611b6811f2f1a090261ceecc9e7dca1d24220e44285d442800e1a6"
+      ],
+      [
+        47,
+        85,
+        "e0703a325cb0270f11332e23a8b8dd69aa892f0a21d61c6ea08566bc8317c2d7"
+      ],
+      [
+        243,
+        300,
+        "6e4e0140bd564e97f11dda8d4889924e54789de5e7b84fa6f8191cfc049f68c2"
+      ]
+    ],
+    "source_sha256": "5534a62e1bd34a3be142c5bfdbda8277a7d6422915d5b0cf3c7b01bded9d03e4"
+  },
+  "D-state_helpers": {
+    "current": {
+      "bytes": 9778,
+      "sha256": "dc9ac222408a13e452129f5439e4b86a461d82de7e695878b9044e485678e1cf"
+    },
+    "matches_source": true,
+    "path": "lib/cubit/disting_cubit_state_helpers_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "73b0ea2520e59804febc229d9c0c6784041816236f107ba6b11c64fcd20bd634"
+      ],
+      [
+        208,
+        273,
+        "5ae30b965a1a757a8900d394d74e8784cc16ec63704cde13ecd4d2bfa5547068"
+      ]
+    ],
+    "source_sha256": "dc9ac222408a13e452129f5439e4b86a461d82de7e695878b9044e485678e1cf"
+  },
+  "D-state_refresh": {
+    "current": {
+      "bytes": 4664,
+      "sha256": "c14b6f16b5421abaabc99941522153aa82b3cd5e7e0ccbfbb00d186dd3dde783"
+    },
+    "matches_source": false,
+    "path": "lib/cubit/disting_cubit_state_refresh_delegate.dart",
+    "ranges": [
+      [
+        1,
+        26,
+        "b2d17142fbea20e847227c6c3c90dc7d6b11a999ae1994f66d9090d31bb34be2"
+      ],
+      [
+        9,
+        100,
+        "62b677975bfb102ac93f29b7debbabab59036793ea80a9d4189605aa5f4a519e"
+      ]
+    ],
+    "source_sha256": "7943a4ed8b40ffe4fb283156e167dd467dd51ced62b99080a6004c60682e7345"
+  },
+  "D-timing": {
+    "current": {
+      "bytes": 8600,
+      "sha256": "cb3b157a2696e4487414fc1a7215e38a8a962acc1c6befaa41253ee37015a9dc"
+    },
+    "matches_source": true,
+    "path": "scripts/audit_test_timing.py",
+    "ranges": [
+      [
+        17,
+        64,
+        "08834c28b22069a56f3bb52da326b19e51e4cd50298665d7c2719a43b90b66d4"
+      ],
+      [
+        105,
+        163,
+        "5dea039c43c1d0d5b876fc12d4a5c7ba130aa1f9869f2b291cb7ea43f66fae6b"
+      ]
+    ],
+    "source_sha256": "cb3b157a2696e4487414fc1a7215e38a8a962acc1c6befaa41253ee37015a9dc"
+  },
+  "D-version": {
+    "current": {
+      "bytes": 1980,
+      "sha256": "45672644008659fb9f29f345d92eab0b1761ef2573ef1009aa1a88b75a5c6370"
+    },
+    "matches_source": false,
+    "path": "version",
+    "ranges": [
+      [
+        1,
+        62,
+        "41ca4db823f84346e402f4ceb5fe27a79f8b6c8442f7de0f3241b7715b20186a"
+      ]
+    ],
+    "source_sha256": "2244a76f70e3086bab00016866f28c4b8d04992c4971c8faef9994af48a093c7"
+  },
+  "D-version-tests": {
+    "current": {
+      "bytes": 4398,
+      "sha256": "a013a9bb6ad0d105cbfbad73cd56fa362ef64cb417011a0240f2e2d950a31e9a"
+    },
+    "matches_source": false,
+    "path": "scripts/test_version.py",
+    "ranges": [
+      [
+        46,
+        75,
+        "ee579d6849c6aa8f777bab663c66e26a1ff46c5c2eb7667cc4b81c3e43253f8c"
+      ]
+    ],
+    "source_sha256": "592c30701dac3887de19110fcd05e38725331422aa96b05b1dcd15fdaa1e3c0e"
+  }
+}

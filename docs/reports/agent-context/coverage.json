@@ -1,0 +1,25 @@
+{
+  "bounded_gate_atoms": 4,
+  "classification_counts": {
+    "irreducible_judgment": 771,
+    "mechanically_enforceable": 2273,
+    "nonclaim": 1208,
+    "restates_code_types": 1207,
+    "unresolved_compound": 1811
+  },
+  "classification_is_not_delete_permission": true,
+  "direct_source_verified_factual_atoms_in_prior_review": 98,
+  "not_exhaustive_atomic_verified": true,
+  "original_leaf_ids_preserved_externally": 7144,
+  "original_parents": 6965,
+  "prior_whole_parent_fact_proposals": 33,
+  "production_dispositions": {
+    "bounded-gate-backed-atom": 4,
+    "retained-or-outside-pr": 6025,
+    "retired-context-not-equivalence-proof": 1200,
+    "source-backed-factual-subset": 41
+  },
+  "retired_context_not_equivalence_proof_is_explicitly_partial": true,
+  "review_rows": 7270,
+  "unresolved_compound_parents": 1811
+}

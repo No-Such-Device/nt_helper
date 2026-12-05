@@ -1,0 +1,1776 @@
+{
+  "files": [
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 4345,
+        "executable": false,
+        "sha256": "13722957277ed4960061a2d254a0ed7d86f95693e88b40d1c68307e7fdc98287"
+      },
+      "integration_before": null,
+      "path": ".agents/skills/tdd/SKILL.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 1481,
+        "executable": false,
+        "sha256": "3ceb807fdf4a47d6a93d4d9a891e5ba6d362a6247bd08adc451feebfc17361ef"
+      },
+      "integration_before": null,
+      "path": ".agents/skills/tdd/mocking.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 387,
+        "executable": false,
+        "sha256": "54fced22dd1911b7094c3fe7979b7c1a40d40be307482c4adf7dc0588f27d6cc"
+      },
+      "integration_before": null,
+      "path": ".agents/skills/tdd/refactoring.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 1640,
+        "executable": false,
+        "sha256": "e12182f5c4c6a844b7c6ab4b8d2623b642aaaae5460fe58ed087efd4f3d5fb8a"
+      },
+      "integration_before": null,
+      "path": ".agents/skills/tdd/tests.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 2395,
+        "executable": false,
+        "sha256": "36db6fe6a4f593c13eebfe1067b2dad9a6af7b625c8a0fa388605c67d80de176"
+      },
+      "integration_before": null,
+      "path": ".claude/commands/queue.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 1369,
+        "executable": false,
+        "sha256": "23311b115ecf43c308a9af5c0ec74fc925c64e106986b9fe2390582eebbb5861"
+      },
+      "integration_before": null,
+      "path": ".claude/commands/ship.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 1848,
+        "executable": false,
+        "sha256": "216daa9856404f2872cbed3f0fa7c9f66f0a0af4730dd9cbcd94032816ccae07"
+      },
+      "integration_before": {
+        "bytes": 1848,
+        "sha256": "216daa9856404f2872cbed3f0fa7c9f66f0a0af4730dd9cbcd94032816ccae07"
+      },
+      "path": ".github/AGENTS.md",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "agent-auto-scoped",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 7757,
+        "executable": false,
+        "sha256": "43843f329002b410c328a431db03f59b9f95ba9341ea502092b908be3041d114"
+      },
+      "integration_before": null,
+      "path": ".pi/skills/disting-nt-cpp-plugin-writer/GUID-CONVENTION.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 5320,
+        "executable": false,
+        "sha256": "e808e86fb13306b150613d7bc6b3357ae85800c5cbecce0af2268ef6a8b760df"
+      },
+      "integration_before": null,
+      "path": ".pi/skills/disting-nt-cpp-plugin-writer/README.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 5923,
+        "executable": false,
+        "sha256": "fb5e7b22bab5ec57227357637988b80b76b9e3d35a5d6eae41b684296e33851c"
+      },
+      "integration_before": null,
+      "path": ".pi/skills/disting-nt-cpp-plugin-writer/SKILL.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 27043,
+        "executable": false,
+        "sha256": "2f123891dee3d6e8e4d06d668ba8202c6e34d31652fc587885821e8d816c81b7"
+      },
+      "integration_before": null,
+      "path": ".pi/skills/disting-nt-cpp-plugin-writer/examples.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 12661,
+        "executable": false,
+        "sha256": "70520fee71bb04ffd4fab9d29ff44cdcbe4e4a89ab9e350132e654ab604e5599"
+      },
+      "integration_before": null,
+      "path": ".pi/skills/disting-nt-cpp-plugin-writer/quick-start.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 49461,
+        "executable": false,
+        "sha256": "245457d849650823b892b905ec239089d9070096c323e03dd70cca467869004c"
+      },
+      "integration_before": null,
+      "path": ".pi/skills/disting-nt-cpp-plugin-writer/reference.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 2470,
+        "executable": false,
+        "sha256": "e00e4711663dd059c8ccd830c89e27d0735eb68bc823143e47606ff93a32c30f"
+      },
+      "integration_before": null,
+      "path": ".pi/skills/disting-nt-cpp-plugin-writer/templates/Makefile",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 9841,
+        "executable": false,
+        "sha256": "2648e71340954d71309e461cf11f00408fd73cf8d4570a53d10c7d8d0fe7df12"
+      },
+      "integration_before": null,
+      "path": ".pi/skills/disting-nt-cpp-plugin-writer/templates/advanced-plugin.cpp",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 1162,
+        "executable": false,
+        "sha256": "a13020c29fac426eef04580afeaf0c0562b28be0cb46d309650f18eefc66c6d9"
+      },
+      "integration_before": null,
+      "path": ".pi/skills/disting-nt-cpp-plugin-writer/templates/release.yaml",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 4287,
+        "executable": false,
+        "sha256": "c51532ad052691d202e51cfb58c18e4e0310a4daf3ab3f2bec5dc85f3684645a"
+      },
+      "integration_before": null,
+      "path": ".pi/skills/disting-nt-cpp-plugin-writer/templates/simple-plugin.cpp",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 17386,
+        "executable": false,
+        "sha256": "8427bbf72d405f4a96844cad7ae7f507b3ed2b5a467ae3e64e2c75f16dd6c324"
+      },
+      "integration_before": null,
+      "path": ".pi/skills/disting-nt-cpp-plugin-writer/testing.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 6351,
+        "executable": false,
+        "sha256": "00497869976a903c83f509a59d4b6a501d409fa711eb8e1f89945921e1983b65"
+      },
+      "integration_before": null,
+      "path": ".pi/skills/flutter-apply-architecture-best-practices/SKILL.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 2723,
+        "executable": false,
+        "sha256": "49fcbe043199c8831cf5d69a53effcf52383a709c1a245cd57d4d0db6f299df7"
+      },
+      "integration_before": null,
+      "path": ".scratch/routing-layout-identity/issues/01-layout-identity.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "user-scratch-protected",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 972,
+        "executable": false,
+        "sha256": "6e30fa3df598f893fbf109e0844e9f67d68e48d52f6d1a83fe685313c4114719"
+      },
+      "integration_before": null,
+      "path": ".scratch/routing-layout-identity/map.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "user-scratch-protected",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 2522,
+        "executable": false,
+        "sha256": "2340024619a9db6e73d6d3928c7c2c2580dba79ba76172bcf8dcc8a7e41ae47b"
+      },
+      "integration_before": null,
+      "path": ".scratch/routing-layout-load/issues/01-load-lifetime.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "user-scratch-protected",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 1047,
+        "executable": false,
+        "sha256": "d7a8ec6d8ae62f9c2afc9f98d234546d4d2f4a0d7e48fc0c28013706ea56c6b3"
+      },
+      "integration_before": null,
+      "path": ".scratch/routing-layout-load/map.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "user-scratch-protected",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 3801,
+        "executable": false,
+        "sha256": "c47f8fdb55d1b232e5061eda82b01ede6c71d20ec9e8ada3293c6ab8c942497c"
+      },
+      "integration_before": null,
+      "path": ".scratch/routing-mutation-outcomes/issues/01-mutation-outcomes.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "user-scratch-protected",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 1041,
+        "executable": false,
+        "sha256": "a358a7daf9d5cbdae44564b32e80c3e34029f5738579b41b91fafbc747f4abc5"
+      },
+      "integration_before": null,
+      "path": ".scratch/routing-mutation-outcomes/map.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "user-scratch-protected",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 2524,
+        "executable": false,
+        "sha256": "11bb2cbb4f3f0098ac10141db47b49c3bd7bea6f914429abfc5fd189e7338443"
+      },
+      "integration_before": null,
+      "path": ".scratch/routing-viewer-state/issues/01-viewer-state.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "user-scratch-protected",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "outside-pr-preserved",
+      "experimental_A": {
+        "bytes": 973,
+        "executable": false,
+        "sha256": "31bf94908d10caffdd8de7eaa8c6faa6b8aca9dd60c3a6c65fdb72f26fad502d"
+      },
+      "integration_before": null,
+      "path": ".scratch/routing-viewer-state/map.md",
+      "production_after": null,
+      "reason": "Ignored skills/commands or protected user scratch: absent from isolated delivery checkout; originals untouched elsewhere. Not a Git deletion.",
+      "scope": "user-scratch-protected",
+      "tracked_at_scout": false
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 634,
+        "executable": false,
+        "sha256": "0362415e8b57a7ed632bfb0e506a73ac846b93f91e8ed3ce67fa6e1d4b0a170b"
+      },
+      "integration_before": {
+        "bytes": 634,
+        "sha256": "0362415e8b57a7ed632bfb0e506a73ac846b93f91e8ed3ce67fa6e1d4b0a170b"
+      },
+      "path": ".substrate.toml",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "agent-opt-in-or-harness-discovery",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "minimal-root",
+      "experimental_A": {
+        "bytes": 14942,
+        "executable": false,
+        "sha256": "4ceb4feba8261230b5b3b7ad6a359254c40f56b4e10df6976b8d195604186e0e"
+      },
+      "integration_before": {
+        "bytes": 14942,
+        "sha256": "4ceb4feba8261230b5b3b7ad6a359254c40f56b4e10df6976b8d195604186e0e"
+      },
+      "path": "AGENTS.md",
+      "production_after": {
+        "bytes": 1142,
+        "sha256": "2f0a1e9349903ef4f4ca66de6c186c9783b8e066c95a14b4869a2e1c90ef89c5"
+      },
+      "reason": "Exact frozen C; no operational adjustment.",
+      "scope": "agent-auto-scoped",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 771,
+        "executable": false,
+        "sha256": "e7e7d50769e9abe465c6757811e038fd46d53f9fd2dc27f182c0f05c24fc579b"
+      },
+      "integration_before": {
+        "bytes": 771,
+        "sha256": "e7e7d50769e9abe465c6757811e038fd46d53f9fd2dc27f182c0f05c24fc579b"
+      },
+      "path": "CONTEXT.md",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 5590,
+        "executable": false,
+        "sha256": "c9ece66882bad599fd1875f55bda7fb8f293a18e96197655a0b7cda833586d49"
+      },
+      "integration_before": {
+        "bytes": 5590,
+        "sha256": "c9ece66882bad599fd1875f55bda7fb8f293a18e96197655a0b7cda833586d49"
+      },
+      "path": "README.md",
+      "production_after": {
+        "bytes": 5590,
+        "sha256": "c9ece66882bad599fd1875f55bda7fb8f293a18e96197655a0b7cda833586d49"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 32628,
+        "executable": false,
+        "sha256": "f9a2299d4958b3c49ec6b11923fcab047be9f3cac8fff0b0d7e49fb1345b7343"
+      },
+      "integration_before": {
+        "bytes": 32628,
+        "sha256": "f9a2299d4958b3c49ec6b11923fcab047be9f3cac8fff0b0d7e49fb1345b7343"
+      },
+      "path": "docs/SYSEX_REFERENCE.md",
+      "production_after": {
+        "bytes": 32878,
+        "sha256": "aa8803d9c94ff1c36af8aca3d33de88a375743fb152825a6759360d892db25e8"
+      },
+      "reason": "Human protocol reference retained; two version facts now originate in validated JSON and a generator. No whole-file Markdown authority in Dart tests.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 1031,
+        "executable": false,
+        "sha256": "c0b85f1375c9def7df23f6f464616bcf578debe739bef7140c70a761327d771c"
+      },
+      "integration_before": {
+        "bytes": 1031,
+        "sha256": "c0b85f1375c9def7df23f6f464616bcf578debe739bef7140c70a761327d771c"
+      },
+      "path": "docs/a11y/00-summary.md",
+      "production_after": {
+        "bytes": 1031,
+        "sha256": "c0b85f1375c9def7df23f6f464616bcf578debe739bef7140c70a761327d771c"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 1829,
+        "executable": false,
+        "sha256": "78859c2fcd0294c533a7360cea8568dc9ce9d338ef6ba4875329bf859ae102ec"
+      },
+      "integration_before": {
+        "bytes": 1829,
+        "sha256": "78859c2fcd0294c533a7360cea8568dc9ce9d338ef6ba4875329bf859ae102ec"
+      },
+      "path": "docs/a11y/blind-coverage-checklist.md",
+      "production_after": {
+        "bytes": 1829,
+        "sha256": "78859c2fcd0294c533a7360cea8568dc9ce9d338ef6ba4875329bf859ae102ec"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 26350,
+        "executable": false,
+        "sha256": "f964f194b360ef4dc2d21ff88efa4b713251961b57be828dc44c09831fa2b704"
+      },
+      "integration_before": {
+        "bytes": 26350,
+        "sha256": "f964f194b360ef4dc2d21ff88efa4b713251961b57be828dc44c09831fa2b704"
+      },
+      "path": "docs/a11y/keyboard-navigation-scheme.md",
+      "production_after": {
+        "bytes": 26350,
+        "sha256": "f964f194b360ef4dc2d21ff88efa4b713251961b57be828dc44c09831fa2b704"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 490,
+        "executable": false,
+        "sha256": "fca381ab101a7191a26dbb7f7d6bd7232745a1e3279e7dcce2fc3023eb9efb52"
+      },
+      "integration_before": {
+        "bytes": 490,
+        "sha256": "fca381ab101a7191a26dbb7f7d6bd7232745a1e3279e7dcce2fc3023eb9efb52"
+      },
+      "path": "docs/adr/0001-use-codex-local-auth-for-openai-subscription-chat.md",
+      "production_after": {
+        "bytes": 490,
+        "sha256": "fca381ab101a7191a26dbb7f7d6bd7232745a1e3279e7dcce2fc3023eb9efb52"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 1506,
+        "executable": false,
+        "sha256": "e099e95ffd6e506070c830cb077de18c64e2c112d5aa34ba69049019c9208a23"
+      },
+      "integration_before": {
+        "bytes": 1506,
+        "sha256": "e099e95ffd6e506070c830cb077de18c64e2c112d5aa34ba69049019c9208a23"
+      },
+      "path": "docs/adr/0002-preserve-midi-learn-and-mapping-editor-boundaries.md",
+      "production_after": {
+        "bytes": 1506,
+        "sha256": "e099e95ffd6e506070c830cb077de18c64e2c112d5aa34ba69049019c9208a23"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 1985,
+        "executable": false,
+        "sha256": "d68dd5c09f6e2376a1eafe28ae5f1a966eaedcdee83796032fa2ff34cdf3d90a"
+      },
+      "integration_before": {
+        "bytes": 1985,
+        "sha256": "d68dd5c09f6e2376a1eafe28ae5f1a966eaedcdee83796032fa2ff34cdf3d90a"
+      },
+      "path": "docs/architecture.md",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 5445,
+        "executable": false,
+        "sha256": "915780d9553a5706917eeb68b8845bf545f33d9acda2ee2f3c86a6b8ac76de5f"
+      },
+      "integration_before": {
+        "bytes": 5445,
+        "sha256": "915780d9553a5706917eeb68b8845bf545f33d9acda2ee2f3c86a6b8ac76de5f"
+      },
+      "path": "docs/architecture/coding-standards.md",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 5189,
+        "executable": false,
+        "sha256": "dcd87657ce741be954a6aa9016f948954fefc808c966e6a463fcb853b42b411c"
+      },
+      "integration_before": {
+        "bytes": 5189,
+        "sha256": "dcd87657ce741be954a6aa9016f948954fefc808c966e6a463fcb853b42b411c"
+      },
+      "path": "docs/architecture/cv-modulation-routing.md",
+      "production_after": {
+        "bytes": 5189,
+        "sha256": "dcd87657ce741be954a6aa9016f948954fefc808c966e6a463fcb853b42b411c"
+      },
+      "reason": "Human product contract: mapping meaning, safety limits and provenance; not generic agent architecture guidance.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 6008,
+        "executable": false,
+        "sha256": "e9611da513ebbc8f8c6c5b90f89a10a000513c69cdcc527cfbc3dc610a9ce808"
+      },
+      "integration_before": {
+        "bytes": 6008,
+        "sha256": "e9611da513ebbc8f8c6c5b90f89a10a000513c69cdcc527cfbc3dc610a9ce808"
+      },
+      "path": "docs/architecture/ntx8cv-routing.md",
+      "production_after": {
+        "bytes": 6008,
+        "sha256": "e9611da513ebbc8f8c6c5b90f89a10a000513c69cdcc527cfbc3dc610a9ce808"
+      },
+      "reason": "Human supported-hardware scope, reference sources and unverified live acceptance; not an instruction entrypoint.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 10878,
+        "executable": false,
+        "sha256": "0721080bb30a31299320a65e22066ad7c5a8854e2f5db7cf6db98c96e2dcad3b"
+      },
+      "integration_before": {
+        "bytes": 10878,
+        "sha256": "0721080bb30a31299320a65e22066ad7c5a8854e2f5db7cf6db98c96e2dcad3b"
+      },
+      "path": "docs/architecture/preset-browser.md",
+      "production_after": {
+        "bytes": 10878,
+        "sha256": "0721080bb30a31299320a65e22066ad7c5a8854e2f5db7cf6db98c96e2dcad3b"
+      },
+      "reason": "Human interaction/transport contract and unverified hardware acceptance; not an instruction entrypoint.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 7171,
+        "executable": false,
+        "sha256": "2eb5d90142832713933119539ace9b186ab2e7f7084f230a81e681f7815aa269"
+      },
+      "integration_before": {
+        "bytes": 7171,
+        "sha256": "2eb5d90142832713933119539ace9b186ab2e7f7084f230a81e681f7815aa269"
+      },
+      "path": "docs/architecture/step-sequencer-controller-plan.md",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 31042,
+        "executable": false,
+        "sha256": "92cf26a918e4ef5fe77e56f0c9fa132f787977b47a2320d6dc6bcf02a86617cf"
+      },
+      "integration_before": {
+        "bytes": 31042,
+        "sha256": "92cf26a918e4ef5fe77e56f0c9fa132f787977b47a2320d6dc6bcf02a86617cf"
+      },
+      "path": "docs/architecture/workspace-index.md",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 7875,
+        "executable": false,
+        "sha256": "8062e2c2d5900771fc6e14f4ad60e45d03847e45b6982b922a092c8d2429a4bb"
+      },
+      "integration_before": {
+        "bytes": 7875,
+        "sha256": "8062e2c2d5900771fc6e14f4ad60e45d03847e45b6982b922a092c8d2429a4bb"
+      },
+      "path": "docs/chat-agent-runtime-options.md",
+      "production_after": {
+        "bytes": 7875,
+        "sha256": "8062e2c2d5900771fc6e14f4ad60e45d03847e45b6982b922a092c8d2429a4bb"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 5412,
+        "executable": false,
+        "sha256": "f9af168f4b92082570a7059b75b8844df894648692e18089d0a8774d6bb1d457"
+      },
+      "integration_before": {
+        "bytes": 5412,
+        "sha256": "f9af168f4b92082570a7059b75b8844df894648692e18089d0a8774d6bb1d457"
+      },
+      "path": "docs/chat-conversation-picker-review.md",
+      "production_after": {
+        "bytes": 5412,
+        "sha256": "f9af168f4b92082570a7059b75b8844df894648692e18089d0a8774d6bb1d457"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 3933,
+        "executable": false,
+        "sha256": "a6c32064c8397c1611029b354b02f6be94554394e9f48a43b4dd89d92d8e6c91"
+      },
+      "integration_before": {
+        "bytes": 3933,
+        "sha256": "a6c32064c8397c1611029b354b02f6be94554394e9f48a43b4dd89d92d8e6c91"
+      },
+      "path": "docs/chat-providers.md",
+      "production_after": {
+        "bytes": 3933,
+        "sha256": "a6c32064c8397c1611029b354b02f6be94554394e9f48a43b4dd89d92d8e6c91"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 6338,
+        "executable": false,
+        "sha256": "4832a6834ae8dd525242a07c7a1d22331f294c4c673e6ecf36136b5ae91d43dc"
+      },
+      "integration_before": {
+        "bytes": 6338,
+        "sha256": "4832a6834ae8dd525242a07c7a1d22331f294c4c673e6ecf36136b5ae91d43dc"
+      },
+      "path": "docs/dev-windows-runner-access.md",
+      "production_after": {
+        "bytes": 6338,
+        "sha256": "4832a6834ae8dd525242a07c7a1d22331f294c4c673e6ecf36136b5ae91d43dc"
+      },
+      "reason": "Human operations reference: persistent guest prerequisites and safe shutdown; no credentials copied into this audit.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 4966,
+        "executable": false,
+        "sha256": "96cc314b525b5594220799fabb7c34a0b29cda358cbf4876d96a164525d8e3fa"
+      },
+      "integration_before": {
+        "bytes": 4966,
+        "sha256": "96cc314b525b5594220799fabb7c34a0b29cda358cbf4876d96a164525d8e3fa"
+      },
+      "path": "docs/developer-feedback.md",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 13506,
+        "executable": false,
+        "sha256": "5d03a4ffe57acedc42951a84aaf8c4546b198a0574d5b166d02a33f6e8345465"
+      },
+      "integration_before": {
+        "bytes": 13506,
+        "sha256": "5d03a4ffe57acedc42951a84aaf8c4546b198a0574d5b166d02a33f6e8345465"
+      },
+      "path": "docs/disting-nt-menu-map.md",
+      "production_after": {
+        "bytes": 13506,
+        "sha256": "5d03a4ffe57acedc42951a84aaf8c4546b198a0574d5b166d02a33f6e8345465"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 6769,
+        "executable": false,
+        "sha256": "e144d38cc76015e29af7ebd18cc5f7d1f29f9312e25ac54cedc35596a5f2858a"
+      },
+      "integration_before": {
+        "bytes": 6769,
+        "sha256": "e144d38cc76015e29af7ebd18cc5f7d1f29f9312e25ac54cedc35596a5f2858a"
+      },
+      "path": "docs/evidence/algorithm-section-header/agent-verification.md",
+      "production_after": {
+        "bytes": 6769,
+        "sha256": "e144d38cc76015e29af7ebd18cc5f7d1f29f9312e25ac54cedc35596a5f2858a"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 1194,
+        "executable": false,
+        "sha256": "0a740345d5965fcaa64d4a6e17169cd16e88796abbd676140fd8206b9dc20c5c"
+      },
+      "integration_before": {
+        "bytes": 1194,
+        "sha256": "0a740345d5965fcaa64d4a6e17169cd16e88796abbd676140fd8206b9dc20c5c"
+      },
+      "path": "docs/evidence/chat-conversations/README.md",
+      "production_after": {
+        "bytes": 1194,
+        "sha256": "0a740345d5965fcaa64d4a6e17169cd16e88796abbd676140fd8206b9dc20c5c"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 1045,
+        "executable": false,
+        "sha256": "a071e46ef148ded14c7c41b4232109ad695fda49092391ccfc177a628c85f807"
+      },
+      "integration_before": {
+        "bytes": 1045,
+        "sha256": "a071e46ef148ded14c7c41b4232109ad695fda49092391ccfc177a628c85f807"
+      },
+      "path": "docs/evidence/chat-providers/README.md",
+      "production_after": {
+        "bytes": 1045,
+        "sha256": "a071e46ef148ded14c7c41b4232109ad695fda49092391ccfc177a628c85f807"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 1725,
+        "executable": false,
+        "sha256": "0ed191947fae99c6c090b00995c4f9bbc593875d4ce739bb842ed221c7a24735"
+      },
+      "integration_before": {
+        "bytes": 1725,
+        "sha256": "0ed191947fae99c6c090b00995c4f9bbc593875d4ce739bb842ed221c7a24735"
+      },
+      "path": "docs/evidence/firmware-back/README.md",
+      "production_after": {
+        "bytes": 1725,
+        "sha256": "0ed191947fae99c6c090b00995c4f9bbc593875d4ce739bb842ed221c7a24735"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 2759,
+        "executable": false,
+        "sha256": "241594ae5ef2039d9750fc6d9ae812140bdfe02516e198e8b64a8923927955c7"
+      },
+      "integration_before": {
+        "bytes": 2759,
+        "sha256": "241594ae5ef2039d9750fc6d9ae812140bdfe02516e198e8b64a8923927955c7"
+      },
+      "path": "docs/evidence/patch-helper/README.md",
+      "production_after": {
+        "bytes": 2759,
+        "sha256": "241594ae5ef2039d9750fc6d9ae812140bdfe02516e198e8b64a8923927955c7"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 15023,
+        "executable": false,
+        "sha256": "a29f02a76322f616a0a84d70bf4fdae53784e3060f2d0c0bc7aea30f63789935"
+      },
+      "integration_before": {
+        "bytes": 15023,
+        "sha256": "a29f02a76322f616a0a84d70bf4fdae53784e3060f2d0c0bc7aea30f63789935"
+      },
+      "path": "docs/flutter-3.50-upgrade.md",
+      "production_after": {
+        "bytes": 15023,
+        "sha256": "a29f02a76322f616a0a84d70bf4fdae53784e3060f2d0c0bc7aea30f63789935"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 22097,
+        "executable": false,
+        "sha256": "e1365e48ad255971066cfcd0c9e877204c0bbfed8236cdca490b7a485959290d"
+      },
+      "integration_before": {
+        "bytes": 22097,
+        "sha256": "e1365e48ad255971066cfcd0c9e877204c0bbfed8236cdca490b7a485959290d"
+      },
+      "path": "docs/genkit-chat-migration.md",
+      "production_after": {
+        "bytes": 22097,
+        "sha256": "e1365e48ad255971066cfcd0c9e877204c0bbfed8236cdca490b7a485959290d"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 5050,
+        "executable": false,
+        "sha256": "dfd431ec2399a15266353d34d2be6038928f0589879e57fb3ac668c4a15e8c2b"
+      },
+      "integration_before": {
+        "bytes": 5050,
+        "sha256": "dfd431ec2399a15266353d34d2be6038928f0589879e57fb3ac668c4a15e8c2b"
+      },
+      "path": "docs/investigations/android-camera-integration-notes.md",
+      "production_after": {
+        "bytes": 5050,
+        "sha256": "dfd431ec2399a15266353d34d2be6038928f0589879e57fb3ac668c4a15e8c2b"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 3512,
+        "executable": false,
+        "sha256": "88f55b0039aeb144cccfb0bc3edfad9180f17b208e7c52bf728743a6d8d6f4f3"
+      },
+      "integration_before": {
+        "bytes": 3512,
+        "sha256": "88f55b0039aeb144cccfb0bc3edfad9180f17b208e7c52bf728743a6d8d6f4f3"
+      },
+      "path": "docs/investigations/android-uvc-real-frames-solution.md",
+      "production_after": {
+        "bytes": 3512,
+        "sha256": "88f55b0039aeb144cccfb0bc3edfad9180f17b208e7c52bf728743a6d8d6f4f3"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 2794,
+        "executable": false,
+        "sha256": "495d441ea9c0325fe6cda897cdf2b555efae00108c95b787ec18af138ef7f1ad"
+      },
+      "integration_before": {
+        "bytes": 2794,
+        "sha256": "495d441ea9c0325fe6cda897cdf2b555efae00108c95b787ec18af138ef7f1ad"
+      },
+      "path": "docs/investigations/android-uvc-simplest-solution.md",
+      "production_after": {
+        "bytes": 2794,
+        "sha256": "495d441ea9c0325fe6cda897cdf2b555efae00108c95b787ec18af138ef7f1ad"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 4591,
+        "executable": false,
+        "sha256": "afd1d8e8bf684da80b633b142e89bb9982c523bfc8596c391561c4d98fc28f49"
+      },
+      "integration_before": {
+        "bytes": 4591,
+        "sha256": "afd1d8e8bf684da80b633b142e89bb9982c523bfc8596c391561c4d98fc28f49"
+      },
+      "path": "docs/investigations/android-video-uvc-investigation.md",
+      "production_after": {
+        "bytes": 4591,
+        "sha256": "afd1d8e8bf684da80b633b142e89bb9982c523bfc8596c391561c4d98fc28f49"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 11251,
+        "executable": false,
+        "sha256": "a9909c11222bb99b6f92f8b01154ecadd293f72dced6315e05a5dde0322a8117"
+      },
+      "integration_before": {
+        "bytes": 11251,
+        "sha256": "a9909c11222bb99b6f92f8b01154ecadd293f72dced6315e05a5dde0322a8117"
+      },
+      "path": "docs/investigations/parameter-flag-analysis-report.md",
+      "production_after": {
+        "bytes": 11251,
+        "sha256": "a9909c11222bb99b6f92f8b01154ecadd293f72dced6315e05a5dde0322a8117"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 4922,
+        "executable": false,
+        "sha256": "43d9b1471e546ba97845972da249079160c724e1006f867a44a26a56288f92b1"
+      },
+      "integration_before": {
+        "bytes": 4922,
+        "sha256": "43d9b1471e546ba97845972da249079160c724e1006f867a44a26a56288f92b1"
+      },
+      "path": "docs/investigations/parameter-flag-findings.md",
+      "production_after": {
+        "bytes": 4922,
+        "sha256": "43d9b1471e546ba97845972da249079160c724e1006f867a44a26a56288f92b1"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 4129,
+        "executable": false,
+        "sha256": "f001db6a61ac011e76853c28baa1b0c5127743570da36ee4d6be94e44822946f"
+      },
+      "integration_before": {
+        "bytes": 4129,
+        "sha256": "f001db6a61ac011e76853c28baa1b0c5127743570da36ee4d6be94e44822946f"
+      },
+      "path": "docs/investigations/preset-browser-focus-and-frame-continuity.md",
+      "production_after": {
+        "bytes": 4129,
+        "sha256": "f001db6a61ac011e76853c28baa1b0c5127743570da36ee4d6be94e44822946f"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 7876,
+        "executable": false,
+        "sha256": "e4965ee705a572867228fa1830db241002fd4b6207b52dbae1ad4d1ce676f896"
+      },
+      "integration_before": {
+        "bytes": 7876,
+        "sha256": "e4965ee705a572867228fa1830db241002fd4b6207b52dbae1ad4d1ce676f896"
+      },
+      "path": "docs/investigations/preset-browser-rename-consistency.md",
+      "production_after": {
+        "bytes": 7876,
+        "sha256": "e4965ee705a572867228fa1830db241002fd4b6207b52dbae1ad4d1ce676f896"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 9035,
+        "executable": false,
+        "sha256": "456a58d2fc99505d2e3a841e862cbb9d637814a8a35aedbe6934d832ec00ad83"
+      },
+      "integration_before": {
+        "bytes": 9035,
+        "sha256": "456a58d2fc99505d2e3a841e862cbb9d637814a8a35aedbe6934d832ec00ad83"
+      },
+      "path": "docs/investigations/preset-browser-review-cleanup.md",
+      "production_after": {
+        "bytes": 9035,
+        "sha256": "456a58d2fc99505d2e3a841e862cbb9d637814a8a35aedbe6934d832ec00ad83"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 2785,
+        "executable": false,
+        "sha256": "55c037eb8e405e94784987365dd1f8d10d9ee70ae5b13d9494cfb3c067e77c02"
+      },
+      "integration_before": {
+        "bytes": 2785,
+        "sha256": "55c037eb8e405e94784987365dd1f8d10d9ee70ae5b13d9494cfb3c067e77c02"
+      },
+      "path": "docs/investigations/snackbar-policy-audit.md",
+      "production_after": {
+        "bytes": 2785,
+        "sha256": "55c037eb8e405e94784987365dd1f8d10d9ee70ae5b13d9494cfb3c067e77c02"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 8435,
+        "executable": false,
+        "sha256": "556251715a22cd99765dfccd60ad2fabc29338abfb8f4e639940d49b0bc5b192"
+      },
+      "integration_before": {
+        "bytes": 8435,
+        "sha256": "556251715a22cd99765dfccd60ad2fabc29338abfb8f4e639940d49b0bc5b192"
+      },
+      "path": "docs/ipad-initial-sdp-development.md",
+      "production_after": {
+        "bytes": 8435,
+        "sha256": "556251715a22cd99765dfccd60ad2fabc29338abfb8f4e639940d49b0bc5b192"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 26569,
+        "executable": false,
+        "sha256": "261a08d3de4be80dfe5a99a20a512659bf1dd575d96147291608bbc8aa1d71db"
+      },
+      "integration_before": {
+        "bytes": 26569,
+        "sha256": "261a08d3de4be80dfe5a99a20a512659bf1dd575d96147291608bbc8aa1d71db"
+      },
+      "path": "docs/lua-algorithm-controllers.md",
+      "production_after": {
+        "bytes": 26569,
+        "sha256": "261a08d3de4be80dfe5a99a20a512659bf1dd575d96147291608bbc8aa1d71db"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 1684,
+        "executable": false,
+        "sha256": "636fff34181df16360220c2644b6ce0d0077feff38b4fcfd270d82024ae7323e"
+      },
+      "integration_before": {
+        "bytes": 1684,
+        "sha256": "636fff34181df16360220c2644b6ce0d0077feff38b4fcfd270d82024ae7323e"
+      },
+      "path": "docs/macos-store-release-policy.md",
+      "production_after": {
+        "bytes": 1684,
+        "sha256": "636fff34181df16360220c2644b6ce0d0077feff38b4fcfd270d82024ae7323e"
+      },
+      "reason": "Human store/entitlement constraints; unverified security/distribution policy is not a deletion candidate.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "agent-directives-stripped",
+      "experimental_A": {
+        "bytes": 5922,
+        "executable": false,
+        "sha256": "ae3d00b4be5b3f019299bd8267914a35fde9b0184e26f8859407f2ff0a6bb31e"
+      },
+      "integration_before": {
+        "bytes": 5922,
+        "sha256": "ae3d00b4be5b3f019299bd8267914a35fde9b0184e26f8859407f2ff0a6bb31e"
+      },
+      "path": "docs/macos-testflight-setup.md",
+      "production_after": {
+        "bytes": 5953,
+        "sha256": "e626037e78558f930747bd06855965a43608a939fd6c46941eee3b2b4135bd39"
+      },
+      "reason": "Remove links to deleted instruction maps or stale tagged-only CI directive; preserve human API/classification content.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "agent-directives-stripped",
+      "experimental_A": {
+        "bytes": 51111,
+        "executable": false,
+        "sha256": "daf4ca936c9205b82fe163ee6f2d919f3388d5a43481cdd45577f067855941ba"
+      },
+      "integration_before": {
+        "bytes": 51706,
+        "sha256": "c8af63820b6d18543a40b8391cac8f55fe388a300b155d74b65d73cc60bdbdfb"
+      },
+      "path": "docs/mcp-api-guide.md",
+      "production_after": {
+        "bytes": 51622,
+        "sha256": "527a27db8bca2cc308d87cc4867a8169d5695edf767c7742f7158d4a42960f8b"
+      },
+      "reason": "Remove links to deleted instruction maps or stale tagged-only CI directive; preserve human API/classification content.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "agent-directives-stripped",
+      "experimental_A": {
+        "bytes": 17357,
+        "executable": false,
+        "sha256": "58bfc0a60033bd0e0a8e5f83f51875dae0cec8fc7d112a4179f47483218108f9"
+      },
+      "integration_before": {
+        "bytes": 17357,
+        "sha256": "58bfc0a60033bd0e0a8e5f83f51875dae0cec8fc7d112a4179f47483218108f9"
+      },
+      "path": "docs/mcp-mapping-guide.md",
+      "production_after": {
+        "bytes": 17274,
+        "sha256": "78f4531f958b1f964e87c12fb2096f41a224d364cf18e8a7dd1489c07f78c08d"
+      },
+      "reason": "Remove links to deleted instruction maps or stale tagged-only CI directive; preserve human API/classification content.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 1561,
+        "executable": false,
+        "sha256": "c0f850734ea355616c2ccada2622e057dd5538ffac1e02228340df06b8217053"
+      },
+      "integration_before": {
+        "bytes": 1561,
+        "sha256": "c0f850734ea355616c2ccada2622e057dd5538ffac1e02228340df06b8217053"
+      },
+      "path": "docs/mcp-memory-connected-validation.md",
+      "production_after": {
+        "bytes": 1561,
+        "sha256": "c0f850734ea355616c2ccada2622e057dd5538ffac1e02228340df06b8217053"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 10062,
+        "executable": false,
+        "sha256": "d6e43c9588ccf3215f8710e9aa36807d2d3a62d49b314be428990a8decc56e4c"
+      },
+      "integration_before": {
+        "bytes": 10062,
+        "sha256": "d6e43c9588ccf3215f8710e9aa36807d2d3a62d49b314be428990a8decc56e4c"
+      },
+      "path": "docs/mcp-remote-control-tutorial.md",
+      "production_after": {
+        "bytes": 10062,
+        "sha256": "d6e43c9588ccf3215f8710e9aa36807d2d3a62d49b314be428990a8decc56e4c"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 7856,
+        "executable": false,
+        "sha256": "99d60fdee8943357b59af9a819a360c4786b9c5ef98769ff0e77bb6cea34b0ac"
+      },
+      "integration_before": {
+        "bytes": 7856,
+        "sha256": "99d60fdee8943357b59af9a819a360c4786b9c5ef98769ff0e77bb6cea34b0ac"
+      },
+      "path": "docs/metadata-collection-process.md",
+      "production_after": {
+        "bytes": 7856,
+        "sha256": "99d60fdee8943357b59af9a819a360c4786b9c5ef98769ff0e77bb6cea34b0ac"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 6005,
+        "executable": false,
+        "sha256": "2d7fd17fa684f3572fcd0a80729b1d6ba43ae25a5e27b0117c3823fff78d7c15"
+      },
+      "integration_before": {
+        "bytes": 6005,
+        "sha256": "2d7fd17fa684f3572fcd0a80729b1d6ba43ae25a5e27b0117c3823fff78d7c15"
+      },
+      "path": "docs/nt-settings.md",
+      "production_after": {
+        "bytes": 6005,
+        "sha256": "2d7fd17fa684f3572fcd0a80729b1d6ba43ae25a5e27b0117c3823fff78d7c15"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 4712,
+        "executable": false,
+        "sha256": "595002d1022750674384a32575935c1931e2f6817921334247a1361b1fd85122"
+      },
+      "integration_before": {
+        "bytes": 4712,
+        "sha256": "595002d1022750674384a32575935c1931e2f6817921334247a1361b1fd85122"
+      },
+      "path": "docs/ntx_8cv_hardware_validation.md",
+      "production_after": {
+        "bytes": 4712,
+        "sha256": "595002d1022750674384a32575935c1931e2f6817921334247a1361b1fd85122"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 1873,
+        "executable": false,
+        "sha256": "6aaa954c8c8d7c093c2dae663c686541b7c2991612e055b08bccce33eaedf197"
+      },
+      "integration_before": {
+        "bytes": 1873,
+        "sha256": "6aaa954c8c8d7c093c2dae663c686541b7c2991612e055b08bccce33eaedf197"
+      },
+      "path": "docs/ntx_8cv_protocol.md",
+      "production_after": {
+        "bytes": 1873,
+        "sha256": "6aaa954c8c8d7c093c2dae663c686541b7c2991612e055b08bccce33eaedf197"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 11006,
+        "executable": false,
+        "sha256": "ceb4a4a906af60acf1a69382acdd2a0d58801d913232f2c7b37daf51165375c1"
+      },
+      "integration_before": {
+        "bytes": 11006,
+        "sha256": "ceb4a4a906af60acf1a69382acdd2a0d58801d913232f2c7b37daf51165375c1"
+      },
+      "path": "docs/patch-helper-integration.md",
+      "production_after": {
+        "bytes": 11006,
+        "sha256": "ceb4a4a906af60acf1a69382acdd2a0d58801d913232f2c7b37daf51165375c1"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 2514,
+        "executable": false,
+        "sha256": "1922a1d5d3e093463252639162d8dcb243689db681081ce313a0441c60c7c6e9"
+      },
+      "integration_before": {
+        "bytes": 2514,
+        "sha256": "1922a1d5d3e093463252639162d8dcb243689db681081ce313a0441c60c7c6e9"
+      },
+      "path": "docs/releases/2.63.3.md",
+      "production_after": {
+        "bytes": 2514,
+        "sha256": "1922a1d5d3e093463252639162d8dcb243689db681081ce313a0441c60c7c6e9"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "release-history-protected",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 1860,
+        "executable": false,
+        "sha256": "6b114c2ffbca52e6460c37dc525b5f6846415ec3c78acc6747c4e2dce4660834"
+      },
+      "integration_before": {
+        "bytes": 1860,
+        "sha256": "6b114c2ffbca52e6460c37dc525b5f6846415ec3c78acc6747c4e2dce4660834"
+      },
+      "path": "docs/releases/2.64.0.md",
+      "production_after": {
+        "bytes": 1860,
+        "sha256": "6b114c2ffbca52e6460c37dc525b5f6846415ec3c78acc6747c4e2dce4660834"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "release-history-protected",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 2117,
+        "executable": false,
+        "sha256": "3285a580c85bc11620004283ef640fc062d3e41f4eeac82e6be0b0dcd6ae58fa"
+      },
+      "integration_before": {
+        "bytes": 2117,
+        "sha256": "3285a580c85bc11620004283ef640fc062d3e41f4eeac82e6be0b0dcd6ae58fa"
+      },
+      "path": "docs/releases/2.64.1.md",
+      "production_after": {
+        "bytes": 2117,
+        "sha256": "3285a580c85bc11620004283ef640fc062d3e41f4eeac82e6be0b0dcd6ae58fa"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "release-history-protected",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 2534,
+        "executable": false,
+        "sha256": "f1b88b1bbd6446db6ef9bef9a9bbb43caeed1e88781214d0be4084673dff7c08"
+      },
+      "integration_before": {
+        "bytes": 2534,
+        "sha256": "f1b88b1bbd6446db6ef9bef9a9bbb43caeed1e88781214d0be4084673dff7c08"
+      },
+      "path": "docs/releases/2.65.0.md",
+      "production_after": {
+        "bytes": 2534,
+        "sha256": "f1b88b1bbd6446db6ef9bef9a9bbb43caeed1e88781214d0be4084673dff7c08"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "release-history-protected",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 2406,
+        "executable": false,
+        "sha256": "a7a2ecdac74ea4787f509725f2097c57d118b2e3856772fe82e760db64f003d5"
+      },
+      "integration_before": {
+        "bytes": 2406,
+        "sha256": "a7a2ecdac74ea4787f509725f2097c57d118b2e3856772fe82e760db64f003d5"
+      },
+      "path": "docs/releases/2.66.0.md",
+      "production_after": {
+        "bytes": 2406,
+        "sha256": "a7a2ecdac74ea4787f509725f2097c57d118b2e3856772fe82e760db64f003d5"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "release-history-protected",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 581,
+        "executable": false,
+        "sha256": "4b9c87136010ba1cd056721a050ccb30954cb892de95c5db994305c43f4254e4"
+      },
+      "integration_before": {
+        "bytes": 581,
+        "sha256": "4b9c87136010ba1cd056721a050ccb30954cb892de95c5db994305c43f4254e4"
+      },
+      "path": "docs/releases/2.67.1.md",
+      "production_after": {
+        "bytes": 581,
+        "sha256": "4b9c87136010ba1cd056721a050ccb30954cb892de95c5db994305c43f4254e4"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "release-history-protected",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 366,
+        "executable": false,
+        "sha256": "7216c63473b5050cd441b16a0823ddab9f36c88965bac356ffa6cafb277c0eb5"
+      },
+      "integration_before": {
+        "bytes": 366,
+        "sha256": "7216c63473b5050cd441b16a0823ddab9f36c88965bac356ffa6cafb277c0eb5"
+      },
+      "path": "docs/releases/2.68.0.md",
+      "production_after": {
+        "bytes": 366,
+        "sha256": "7216c63473b5050cd441b16a0823ddab9f36c88965bac356ffa6cafb277c0eb5"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "release-history-protected",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 2765,
+        "executable": false,
+        "sha256": "ad9cb1c3ff89d1e97a0eaadca9a5d20dcebaeeba9cbf4d4bf6a1ce2f55f1fe7b"
+      },
+      "integration_before": {
+        "bytes": 2765,
+        "sha256": "ad9cb1c3ff89d1e97a0eaadca9a5d20dcebaeeba9cbf4d4bf6a1ce2f55f1fe7b"
+      },
+      "path": "docs/reports/pr184-test-timing.md",
+      "production_after": {
+        "bytes": 2765,
+        "sha256": "ad9cb1c3ff89d1e97a0eaadca9a5d20dcebaeeba9cbf4d4bf6a1ce2f55f1fe7b"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "agent-directives-stripped",
+      "experimental_A": {
+        "bytes": 1222,
+        "executable": false,
+        "sha256": "3e4ab1effa4b51e9f3a34bbe84562d7ba7d675cc5c3f07412bd19517f9520f2f"
+      },
+      "integration_before": {
+        "bytes": 1222,
+        "sha256": "3e4ab1effa4b51e9f3a34bbe84562d7ba7d675cc5c3f07412bd19517f9520f2f"
+      },
+      "path": "docs/testing-regression-classification.md",
+      "production_after": {
+        "bytes": 1214,
+        "sha256": "f0d891220899163cceaea3935d026f07371e765e0d4c19e09c1cb219cf3cd61c"
+      },
+      "reason": "Remove links to deleted instruction maps or stale tagged-only CI directive; preserve human API/classification content.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 8241,
+        "executable": false,
+        "sha256": "ce81e066f5b108952869841dba033c02664aa87727e5a7dea10e005f53e41aab"
+      },
+      "integration_before": {
+        "bytes": 8241,
+        "sha256": "ce81e066f5b108952869841dba033c02664aa87727e5a7dea10e005f53e41aab"
+      },
+      "path": "docs/windows-startup-storage-verification.md",
+      "production_after": {
+        "bytes": 8241,
+        "sha256": "ce81e066f5b108952869841dba033c02664aa87727e5a7dea10e005f53e41aab"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 2045,
+        "executable": false,
+        "sha256": "768141918e5f2fad1d3df5a8300a8c7a81b37e2ba8dc79e3f605e65b2518dbde"
+      },
+      "integration_before": {
+        "bytes": 2045,
+        "sha256": "768141918e5f2fad1d3df5a8300a8c7a81b37e2ba8dc79e3f605e65b2518dbde"
+      },
+      "path": "hardware_test/README.md",
+      "production_after": {
+        "bytes": 2045,
+        "sha256": "768141918e5f2fad1d3df5a8300a8c7a81b37e2ba8dc79e3f605e65b2518dbde"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 336,
+        "executable": false,
+        "sha256": "a985b626c4f7546a8ba392d135e9226c3547c8e2b46895f5f2bdf40d7b14ef9f"
+      },
+      "integration_before": {
+        "bytes": 336,
+        "sha256": "a985b626c4f7546a8ba392d135e9226c3547c8e2b46895f5f2bdf40d7b14ef9f"
+      },
+      "path": "ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md",
+      "production_after": {
+        "bytes": 336,
+        "sha256": "a985b626c4f7546a8ba392d135e9226c3547c8e2b46895f5f2bdf40d7b14ef9f"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 1540,
+        "executable": false,
+        "sha256": "23506dcb7a1d533000b7801d4b8e47ea212186fa2bbb748189f180273b45be23"
+      },
+      "integration_before": {
+        "bytes": 1540,
+        "sha256": "23506dcb7a1d533000b7801d4b8e47ea212186fa2bbb748189f180273b45be23"
+      },
+      "path": "specs/README.md",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 3559,
+        "executable": false,
+        "sha256": "4ebe63ccc2449d8a2953e3158bda7df202ba12d9a35c1c23f1a5e3dcd1c24c17"
+      },
+      "integration_before": {
+        "bytes": 3559,
+        "sha256": "4ebe63ccc2449d8a2953e3158bda7df202ba12d9a35c1c23f1a5e3dcd1c24c17"
+      },
+      "path": "specs/conventions.md",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 23035,
+        "executable": false,
+        "sha256": "e9e37eab6d6a0142a767b9444f0335f1550726d9b7076c4b86de9fa97ded3a2a"
+      },
+      "integration_before": {
+        "bytes": 23035,
+        "sha256": "e9e37eab6d6a0142a767b9444f0335f1550726d9b7076c4b86de9fa97ded3a2a"
+      },
+      "path": "specs/specification-aware-offline-metadata/plan.md",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 11431,
+        "executable": false,
+        "sha256": "5f7fc4183142fa824c6af1367789f5fe2747a117cfb1fb4c4ea5b84b913576d6"
+      },
+      "integration_before": {
+        "bytes": 11431,
+        "sha256": "5f7fc4183142fa824c6af1367789f5fe2747a117cfb1fb4c4ea5b84b913576d6"
+      },
+      "path": "specs/specification-aware-offline-metadata/spec.md",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "dual-human-agent-reference",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "removed-tracked-agent-context",
+      "experimental_A": {
+        "bytes": 2074,
+        "executable": false,
+        "sha256": "ead4da18232489ddab6bab7f4a3f470cda219627a9d5f78d88fbf10750e90546"
+      },
+      "integration_before": {
+        "bytes": 2074,
+        "sha256": "ead4da18232489ddab6bab7f4a3f470cda219627a9d5f78d88fbf10750e90546"
+      },
+      "path": "test/AGENTS.md",
+      "production_after": null,
+      "reason": "Agent execution instructions, generic source restatement or superseded implementation program; not a new human archive.",
+      "scope": "agent-auto-scoped",
+      "tracked_at_scout": true
+    },
+    {
+      "action": "human-reference-kept",
+      "experimental_A": {
+        "bytes": 3144,
+        "executable": false,
+        "sha256": "040e67a83d11b4ab0aa6a9973b2878111b28931c37f4f7dd1e5a8198f3cf354f"
+      },
+      "integration_before": {
+        "bytes": 3144,
+        "sha256": "040e67a83d11b4ab0aa6a9973b2878111b28931c37f4f7dd1e5a8198f3cf354f"
+      },
+      "path": "tools/capture_parameter_flags.md",
+      "production_after": {
+        "bytes": 3144,
+        "sha256": "040e67a83d11b4ab0aa6a9973b2878111b28931c37f4f7dd1e5a8198f3cf354f"
+      },
+      "reason": "Human product/API/setup, legal, history or evidence reference; not made worthless by lack of observed agent reads.",
+      "scope": "human-reference-not-auto-loaded",
+      "tracked_at_scout": true
+    }
+  ],
+  "integration_base": "b60a22ac6e804f5dbd819018a67a2fba6bb5e340",
+  "local_ignored_originals_modified": false,
+  "original_physical_bytes": 12661612,
+  "original_physical_files": 696,
+  "production_is_literal_experimental_C": false,
+  "protected_external_originals_not_imported": true,
+  "schema_version": 1
+}

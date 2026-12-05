@@ -613,4 +613,3 @@ This parameter is controlled by:
 ## See Also
 
 - [MCP API Guide](./mcp-api-guide.md) - Overview of all MCP tools
-- [Architecture Documentation](./architecture.md) - Technical architecture details

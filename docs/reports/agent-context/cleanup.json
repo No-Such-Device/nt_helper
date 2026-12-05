@@ -1,0 +1,26 @@
+{
+  "action_counts": {
+    "agent-directives-stripped": 4,
+    "human-reference-kept": 54,
+    "minimal-root": 1,
+    "outside-pr-preserved": 26,
+    "removed-tracked-agent-context": 13
+  },
+  "retired_agent_context_before": {
+    "bytes": 110443,
+    "files": 14
+  },
+  "root_after": {
+    "bytes": 1142,
+    "sha256": "2f0a1e9349903ef4f4ca66de6c186c9783b8e066c95a14b4869a2e1c90ef89c5"
+  },
+  "scope": "Original treatment paths only; generated evidence and source/test code counted separately in Git diff.",
+  "tracked_primary_after": {
+    "bytes": 421247,
+    "files": 59
+  },
+  "tracked_primary_before": {
+    "bytes": 530442,
+    "files": 72
+  }
+}

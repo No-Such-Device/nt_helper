@@ -127,8 +127,8 @@ The workflow update created these files:
 The macOS TestFlight build runs automatically when the verified version tag is
 pushed. Prepare the version on a release branch with `./version`, merge its PR
 after CI passes, then verify merged `main` before creating and pushing the exact
-tag. Follow [the release procedure](../AGENTS.md#release); the script does not
-create tags or bypass branch protection.
+tag. The [release workflow](../.github/workflows/tag-build.yml) owns tagged
+distribution; the script does not create tags or bypass branch protection.
 
 ### Manual (workflow dispatch)
 1. Go to Actions → "Multi-Platform Build"

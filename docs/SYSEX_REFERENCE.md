@@ -1119,7 +1119,12 @@ F7
 | `count` | Number of raw bytes in this chunk (64-bit encoded) |
 | `data` | File content encoded as hex nibble pairs (2 nibbles per byte) |
 
-**Chunking:** Files are sent in 512-byte chunks. Each chunk gets an ACK response:
+**Chunking:** Files are sent in chunks of up to 512 raw file bytes. Nibble
+encoding expands each byte to two wire bytes: a full chunk for `/a.wav` is
+1,062 wire bytes, including framing and checksum. The 1,024-byte limit in the
+plug-in request scheduler is not a limit on this file-transfer frame.
+
+Each chunk gets an ACK response:
 ```
 F0 00 21 27 6D <id> 7A 00 04 F7
 ```
