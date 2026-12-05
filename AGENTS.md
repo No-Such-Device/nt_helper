@@ -30,44 +30,11 @@ authorized third-party fix.
 
 ## Architecture
 
-- **State:** Cubit pattern with delegate decomposition (`lib/cubit/disting_cubit.dart`)
-- **MIDI:** Interface-based with mock/offline/live implementations (`lib/domain/i_disting_midi_manager.dart`)
-- **Database:** Drift ORM (`lib/db/database.dart`)
-- **MCP:** Model Context Protocol server (`lib/services/mcp_server_service.dart`)
-
 ### DistingCubit Delegates
 
 The main cubit is decomposed into delegates and mixins for maintainability.
 
 **Rule of thumb**: keep `lib/cubit/disting_cubit.dart` as an orchestration/facade layer. Add new non-trivial behavior in a delegate or an existing ops mixin.
-
-| File | Type | Purpose |
-|------|------|---------|
-| `*_connection_delegate.dart` | Delegate | MIDI device connection |
-| `*_parameter_fetch_delegate.dart` | Delegate | Parameter loading with retry |
-| `*_parameter_refresh_delegate.dart` | Delegate | Live parameter polling |
-| `*_parameter_value_delegate.dart` | Delegate | Parameter value writes + verification |
-| `*_parameter_string_delegate.dart` | Delegate | Parameter value-string reads/writes |
-| `*_mapping_delegate.dart` | Delegate | CV/MIDI/i2c/performance mappings |
-| `*_slot_state_delegate.dart` | Delegate | Slot state updates + routing refresh |
-| `*_slot_maintenance_delegate.dart` | Delegate | Slot repair/refresh/reset helpers |
-| `*_state_refresh_delegate.dart` | Delegate | Refresh state from MIDI manager |
-| `*_state_helpers_delegate.dart` | Delegate | Routing + offline metadata helpers |
-| `*_algorithm_library_delegate.dart` | Delegate | Algorithm library refresh/rescan |
-| `*_plugin_delegate.dart` | Delegate | Plugin installation |
-| `*_plugin_verify_delegate.dart` | Delegate | Live-only plugin install with rescan verification (MCP `install_plugin`) |
-| `*_plugin_smoke_test_delegate.dart` | Delegate | Live-only plug-in smoke test with confirmed slot removal and no preset save (MCP `smoke_test_plugin`) |
-| `*_sd_card_delegate.dart` | Delegate | SD card preset listing/scanning |
-| `*_lua_reload_delegate.dart` | Delegate | Lua reload with state preservation |
-| `*_offline_demo_delegate.dart` | Delegate | Demo/offline mode |
-| `*_hardware_commands_delegate.dart` | Delegate | Screenshot/display/reboot/remount |
-| `*_monitoring_delegate.dart` | Delegate | CPU monitoring + USB video |
-| `*_refresh_delegate.dart` | Delegate | Refresh/cancelSync orchestration |
-| `*_algorithm_ops.dart` | Mixin | Algorithm operations |
-| `*_preset_ops.dart` | Mixin | Preset operations |
-| `*_slot_ops.dart` | Mixin | Slot operations |
-
-All use `part of 'disting_cubit.dart'` for private access. See `docs/architecture/coding-standards.md` for pattern details and guardrails.
 
 ## Routing System
 
@@ -108,16 +75,6 @@ GUIDs of a plug-in `.o` for install checks, the gallery and SD-card scans.
   algorithms to entries by those feed GUIDs, so an entry whose GUIDs differ
   from its artifact's goes unrecognised on the device; check the artifact
   with `ElfGuidExtractor` before trusting the feed.
-
-## Key Files
-
-| Area | Path |
-|------|------|
-| State | `lib/cubit/disting_cubit.dart` (+ delegates/mixins) |
-| Routing | `lib/core/routing/algorithm_routing.dart` |
-| Main UI | `lib/ui/synchronized_screen.dart` |
-| Routing UI | `lib/ui/widgets/routing/routing_editor_widget.dart` |
-| Metadata | `lib/services/algorithm_metadata_service.dart` |
 
 ## Graphify Codebase Graph
 
@@ -241,11 +198,6 @@ If a Windows build fails, inspect the exact failed step, repair the persistent
 guest prerequisite, and rerun the failed job. Do not move/delete the release tag
 or create another version merely to retry it.
 
-## MCP Docs
-
-- [MCP API Guide](./docs/mcp-api-guide.md) — 4-tool API (search, new, edit, show)
-- [MCP Mapping Guide](./docs/mcp-mapping-guide.md) — CV, MIDI, i2c mappings
-
 ## Layout Stability
 
 Layout stability is mandatory. Loading, sync, validation, error, and pending-edit
@@ -267,7 +219,6 @@ Use Conventional Commit subjects; changelog and semver tooling depend on them.
 
 ## Rules
 
-- Zero tolerance for `flutter analyze` errors
 - Never add debug logging unless explicitly asked
 - Do not restart the app if already running — disrupts MCP/debugger connections
 - SysEx messages must be at most 1024 bytes. SD-card file upload (`7A 04`)
