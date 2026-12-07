@@ -30,6 +30,7 @@
     "test/ui/widgets/packed_mapping_data_editor_test.dart": 25,
     "test/ui/widgets/parameter_spreadsheet_view_test.dart": 15,
     "test/ui/widgets/preset_browser_panes_test.dart": 20,
+    "test/ui/widgets/preset_large_download_test.dart": 20,
     "test/ui/widgets/routing/cv_modulation_views_test.dart": 20,
     "test/ui/widgets/routing/ntx8cv_routing_views_test.dart": 15,
     "test/ui/widgets/step_sequencer_controller_toggle_test.dart": 35
