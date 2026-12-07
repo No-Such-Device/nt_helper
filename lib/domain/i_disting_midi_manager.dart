@@ -253,7 +253,10 @@ abstract class IDistingMidiManager {
 
   // SD Card Operations
   Future<DirectoryListing?> requestDirectoryListing(String path);
-  Future<Uint8List?> requestFileDownload(String path);
+  Future<Uint8List?> requestFileDownload(
+    String path, {
+    DistingRequestCancellation? cancellation,
+  });
 
   /// Compatibility helper only.
   ///

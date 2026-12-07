@@ -1151,8 +1151,10 @@ class OfflineDistingMidiManager
       throw UnsupportedError('Not available in offline mode');
 
   @override
-  Future<Uint8List?> requestFileDownload(String path) =>
-      throw UnsupportedError('Not available in offline mode');
+  Future<Uint8List?> requestFileDownload(
+    String path, {
+    DistingRequestCancellation? cancellation,
+  }) => throw UnsupportedError('Not available in offline mode');
 
   @override
   Future<Uint8List?> requestFileDownloadChunk(

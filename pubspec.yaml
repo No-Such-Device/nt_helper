@@ -132,6 +132,8 @@ dev_dependencies:
   fake_async: ^1.3.3
 
 dependency_overrides:
+  flutter_midi_command_darwin:
+    path: third_party/flutter_midi_command_darwin
   # Use forked dart_midi with fix for Linux shutdown hang (closes ALSA port before killing isolate)
   midi:
     git:

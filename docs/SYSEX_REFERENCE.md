@@ -1204,6 +1204,24 @@ The Disting NT protocol does not define offset/count fields for operation
 `0x02`. Do not send chunked download requests; the canonical tools and manual
 define this operation as a whole-file download.
 
+NT Helper checks a fresh listing before each read. It accepts files up to
+50 MiB and requires the listed byte count, valid nibble pairs, and a received
+`F7`. The macOS and iOS plug-in forwards download fragments of up to 4,096
+bytes. Dart allocates one buffer for the listed file size and discards it on
+failure.
+
+A read allows 10 seconds for the reply header or between payload fragments.
+The overall limit is the smaller of five minutes and 10 seconds plus
+`ceil((2 * fileSize + 10) / 2500)` seconds. This allows for the DIN MIDI rate
+of 3,125 wire bytes per second on smaller files. Larger files may require a
+faster link. If the reply has started, cancellation and failure discard its
+trailing bytes until a new message begins. If the reply never starts, the
+scheduler blocks new SD requests until the late reply drains. The device
+protocol provides no request ID for attributing a late reply.
+
+The [Darwin download test](../scripts/test-sd-download-darwin.sh) exercises
+both File Browser Export reads with synthetic presets up to 256 KiB.
+
 ---
 
 ### Operation `0x03` — File Delete

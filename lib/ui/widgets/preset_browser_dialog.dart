@@ -15,6 +15,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/cubit/preset_browser_cubit.dart';
+import 'package:nt_helper/domain/disting_request_control.dart';
 import 'package:nt_helper/interfaces/impl/preset_file_system_impl.dart';
 import 'package:nt_helper/models/package_analysis.dart';
 import 'package:nt_helper/models/sd_card_file_system.dart';
@@ -372,6 +373,8 @@ class _PresetBrowserDialogState extends State<PresetBrowserDialog>
                                         );
                                   }
 
+                                  final cancellation =
+                                      DistingRequestCancellation();
                                   await showDialog<void>(
                                     context: context,
                                     builder: (dialogContext) =>
@@ -380,7 +383,9 @@ class _PresetBrowserDialogState extends State<PresetBrowserDialog>
                                           fileSystem: PresetFileSystemImpl(
                                             widget.distingCubit
                                                 .requireDisting(),
+                                            cancellation: cancellation,
                                           ),
+                                          onCancel: cancellation.cancel,
                                           pluginPaths: pluginPaths,
                                         ),
                                   );

@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:nt_helper/domain/sd_card_operation.dart';
 import 'package:nt_helper/models/sd_card_file_system.dart';
 import 'package:nt_helper/domain/sysex/responses/sysex_response.dart';
@@ -43,5 +44,57 @@ class FileChunkResponse extends SysexResponse {
     }
 
     return FileChunk(offset: 0, data: Uint8List.fromList(fileBytes));
+  }
+}
+
+/// Decodes the payload after a matched SD download header, up to the listed size.
+final class FileDownloadDecoder {
+  FileDownloadDecoder(this.expectedBytes);
+
+  final int expectedBytes;
+  Uint8List? _data;
+  int nibbleCount = 0;
+  int _highNibble = 0;
+  SdCardDownloadException? _error;
+
+  int get receivedBytes => nibbleCount ~/ 2;
+  String get byteCount =>
+      'expected $expectedBytes bytes, received $receivedBytes';
+
+  void addNibble(int value) {
+    if (_error != null) return;
+    nibbleCount++;
+    if (nibbleCount > expectedBytes * 2) {
+      _error = SdCardDownloadException(
+        'SD download exceeded its listed size of $expectedBytes bytes.',
+      );
+      _data = null;
+      return;
+    }
+    if (value > 0x0f) {
+      _error = const SdCardDownloadException(
+        'Invalid SD download nibble encoding.',
+      );
+      _data = null;
+      return;
+    }
+    if (nibbleCount.isOdd) {
+      _highNibble = value;
+    } else {
+      final data = _data ??= Uint8List(expectedBytes);
+      data[receivedBytes - 1] = (_highNibble << 4) | value;
+    }
+  }
+
+  SdCardDownloadException interrupted(String reason) =>
+      _error ??
+      SdCardDownloadException('Incomplete SD download ($reason): $byteCount.');
+
+  FileChunk finish() {
+    if (_error case final error?) throw error;
+    if (receivedBytes != expectedBytes || nibbleCount.isOdd) {
+      throw interrupted('early terminator');
+    }
+    return FileChunk(offset: 0, data: _data ?? Uint8List(0));
   }
 }

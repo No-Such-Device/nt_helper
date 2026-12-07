@@ -52,3 +52,15 @@ class SdCardOperationException implements Exception {
   @override
   String toString() => 'SD ${operation.name} failed: $message';
 }
+
+/// Failure of a whole-file download whose size came from the SD listing.
+final class SdCardDownloadException implements Exception {
+  const SdCardDownloadException(this.message);
+
+  static const maxFileBytes = 50 * 1024 * 1024;
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

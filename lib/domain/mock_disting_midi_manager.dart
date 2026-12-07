@@ -1310,8 +1310,10 @@ class MockDistingMidiManager implements IDistingMidiManager {
       throw UnsupportedError('Not supported in mock');
 
   @override
-  Future<Uint8List?> requestFileDownload(String path) =>
-      throw UnsupportedError('Not supported in mock');
+  Future<Uint8List?> requestFileDownload(
+    String path, {
+    DistingRequestCancellation? cancellation,
+  }) => throw UnsupportedError('Not supported in mock');
 
   @override
   Future<Uint8List?> requestFileDownloadChunk(

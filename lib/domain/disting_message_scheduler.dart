@@ -11,6 +11,7 @@
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
@@ -22,6 +23,7 @@ import 'package:nt_helper/domain/disting_request_control.dart';
 import 'package:nt_helper/domain/request_key.dart';
 import 'package:nt_helper/domain/sd_card_operation.dart';
 import 'package:nt_helper/domain/sysex/response_factory.dart';
+import 'package:nt_helper/domain/sysex/responses/file_chunk_response.dart';
 import 'package:nt_helper/domain/sysex/responses/parameter_pages_response.dart';
 import 'package:nt_helper/domain/sysex/sysex_parser.dart';
 
@@ -77,6 +79,7 @@ class _ScheduledRequest {
     required this.retryDelay,
     required this.attributionPolicy,
     required this.replayPolicy,
+    this.downloadBytes,
     this.rawResponseMatcher,
     this.preflight,
   });
@@ -91,6 +94,7 @@ class _ScheduledRequest {
   final Duration retryDelay;
   final ResponseAttributionPolicy attributionPolicy;
   final RequestReplayPolicy replayPolicy;
+  final int? downloadBytes;
   final bool Function(Uint8List)? rawResponseMatcher;
   final void Function()? preflight;
 
@@ -100,6 +104,7 @@ class _ScheduledRequest {
   int matchingResponseCount = 0;
   bool attributionStarted = false;
   Timer? timeoutTimer;
+  Timer? downloadDeadline;
   void Function()? removeCancellationListener;
 
   /// Stopwatch to measure round-trip time from send to response
@@ -114,6 +119,7 @@ class _ScheduledRequest {
 
   void dispose() {
     timeoutTimer?.cancel();
+    downloadDeadline?.cancel();
     removeCancellationListener?.call();
     removeCancellationListener = null;
   }
@@ -270,6 +276,15 @@ final class _StrictResponseAttribution {
 
     _responseDebt.removeAt(debtIndex);
     return true;
+  }
+
+  void drainDownloadReply(int sysExId) {
+    final index = _responseDebt.indexWhere(
+      (debt) =>
+          debt.key.sysExId == sysExId &&
+          debt.key.sdCardOperation == SdCardOperation.fileDownload,
+    );
+    if (index != -1) _responseDebt.removeAt(index);
   }
 
   bool _tracksResponseDebt(_ScheduledRequest request) =>
@@ -578,9 +593,11 @@ class DistingMessageScheduler {
   // Track if device connection is suspected broken (to skip risky disconnect)
   bool _deviceConnectionSuspectedBroken = false;
 
-  // SysEx buffering for handling split messages (common on Windows)
+  static const _maxBufferedSysExBytes = 1024 * 1024;
   final List<int> _sysExBuffer = [];
   bool _isBufferingSysEx = false;
+  bool _drainingDownload = false;
+  FileDownloadDecoder? _downloadFrame;
 
   // ---------------------------------------------------------------------------
   // Public API
@@ -722,8 +739,7 @@ class DistingMessageScheduler {
   void _resetInternalState() {
     if (_disposed) return;
     // Clear any partial SysEx data
-    _sysExBuffer.clear();
-    _isBufferingSysEx = false;
+    _resetSysExFrame();
 
     // Reset consecutive timeout counter
     _consecutiveTimeouts = 0;
@@ -845,8 +861,11 @@ class DistingMessageScheduler {
       return;
     }
 
-    _sysExBuffer.clear();
-    _isBufferingSysEx = false;
+    if (_downloadFrame case final frame?) {
+      _finishDownloadFrame(frame.interrupted('receive interrupted'));
+      return;
+    }
+    _resetSysExFrame();
     request.timeoutTimer?.cancel();
     request.stopwatch.stop();
     if (request.replayPolicy == RequestReplayPolicy.never) {
@@ -870,6 +889,18 @@ class DistingMessageScheduler {
 
   void _handleSubscriptionDone() {
     _subscriptionActive = false;
+    final request = _currentRequest;
+    if (request == null || request.downloadBytes == null) return;
+    if (_downloadFrame case final frame?) {
+      _finishDownloadFrame(frame.interrupted('MIDI disconnected'));
+      return;
+    }
+    _resetSysExFrame();
+    _demux.discardActive();
+    request.completer.completeError(
+      const SdCardDownloadException('MIDI disconnected during SD download.'),
+    );
+    _finishCurrentRequest();
   }
 
   /// Adds a passive observer that receives attributable parsed Disting NT SysEx
@@ -917,6 +948,7 @@ class DistingMessageScheduler {
     DistingRequestCancellation? cancellation,
     RequestReplayPolicy replayPolicy = RequestReplayPolicy.allow,
     void Function()? preflight,
+    int? downloadBytes,
     bool Function(Uint8List)? rawResponseMatcher,
   }) {
     if (_disposed) {
@@ -937,6 +969,7 @@ class DistingMessageScheduler {
       attributionPolicy: attributionPolicy,
       replayPolicy: replayPolicy,
       preflight: preflight,
+      downloadBytes: downloadBytes,
       rawResponseMatcher: rawResponseMatcher,
     );
 
@@ -968,13 +1001,19 @@ class DistingMessageScheduler {
     _nextProcessTimer = null;
     _retryTimer?.cancel();
     _retryTimer = null;
-    _sysExBuffer.clear();
-    _isBufferingSysEx = false;
-    _demux.clear();
     final current = _currentRequest;
+    final download = _downloadFrame;
+    if (download != null && current != null) {
+      _strictAttribution.markResponse(current);
+    }
+    _resetSysExFrame();
+    _demux.clear();
     _finishResponseAttribution(current);
     if (current != null && !current.completer.isCompleted) {
-      current.completer.completeError(StateError('Scheduler disposed'));
+      current.completer.completeError(
+        download?.interrupted('MIDI connection closed') ??
+            StateError('Scheduler disposed'),
+      );
     }
     current?.dispose();
     _currentRequest = null;
@@ -1098,7 +1137,16 @@ class DistingMessageScheduler {
     } else {
       // Wait for response
       _state = _SchedulerState.waitingForResponse;
-      request.startTimeout(() => _onTimeout());
+      request.startTimeout(_onTimeout);
+      if (request.downloadBytes case final bytes?) {
+        // DIN's theoretical rate is 3,125 wire bytes/s. Allow 20% headroom
+        // and device startup time. Larger files need a faster transport.
+        final seconds = math.min(300, 10 + (2 * bytes + 10 + 2499) ~/ 2500);
+        request.downloadDeadline = Timer(
+          Duration(seconds: seconds),
+          _onTimeout,
+        );
+      }
     }
   }
 
@@ -1110,10 +1158,10 @@ class DistingMessageScheduler {
       _retryTimer?.cancel();
       _retryTimer = null;
       request.stopwatch.stop();
-      if (_isBufferingSysEx) {
-        _sysExBuffer.clear();
-        _isBufferingSysEx = false;
+      if (_downloadFrame != null) {
+        _strictAttribution.markResponse(request);
       }
+      _resetSysExFrame();
       if (request.attributionStarted) {
         _demux.discardActive();
       } else {
@@ -1177,10 +1225,14 @@ class DistingMessageScheduler {
         parsed.payload[0] != 0;
     if (isSdCardError) {
       request.completer.completeError(
-        SdCardOperationException.fromPayload(
-          operation: sdCardOperation,
-          payload: parsed.payload,
-        ),
+        request.downloadBytes != null && parsed.payload.first != 1
+            ? const SdCardDownloadException(
+                'Invalid SD download response status.',
+              )
+            : SdCardOperationException.fromPayload(
+                operation: sdCardOperation,
+                payload: parsed.payload,
+              ),
       );
       _finishCurrentRequest();
       return;
@@ -1246,15 +1298,27 @@ class DistingMessageScheduler {
     if (_disposed) return;
     final request = _currentRequest;
 
-    // Clear any partial SysEx buffer on timeout to prevent stale data
-    if (_isBufferingSysEx) {
-      _sysExBuffer.clear();
-      _isBufferingSysEx = false;
+    if (_downloadFrame case final frame?) {
+      _finishDownloadFrame(frame.interrupted('timed out'));
+      return;
     }
+    _resetSysExFrame();
 
     // Guard against race conditions where response arrived just before timeout
     if (request == null || request.completer.isCompleted) {
       _consecutiveTimeouts = 0;
+      _finishCurrentRequest();
+      return;
+    }
+
+    if (request.downloadBytes case final bytes?) {
+      _recordTimeout(request.key.messageType);
+      _demux.discardActive();
+      request.completer.completeError(
+        SdCardDownloadException(
+          'SD download timed out waiting for a reply ($bytes bytes expected).',
+        ),
+      );
       _finishCurrentRequest();
       return;
     }
@@ -1399,34 +1463,6 @@ class DistingMessageScheduler {
   // Incoming message handling
   // ---------------------------------------------------------------------------
 
-  /// Extracts SysEx messages (F0...F7) from a raw MIDI packet.
-  /// Returns an empty list if no valid SysEx is found.
-  /// This handles cases where rogue MIDI messages (Program Change, Pitchwheel)
-  /// are prepended to or mixed with SysEx data by the MIDI library.
-  List<Uint8List> _extractSysExMessages(Uint8List raw) {
-    final messages = <Uint8List>[];
-    int searchStart = 0;
-
-    while (searchStart < raw.length) {
-      final startIndex = raw.indexOf(0xF0, searchStart);
-      if (startIndex == -1) break;
-
-      final endIndex = raw.indexOf(0xF7, startIndex);
-      if (endIndex == -1) break;
-
-      // Per MIDI spec, a new F0 cancels any in-progress SysEx.
-      int actualStart = startIndex;
-      for (int i = startIndex + 1; i < endIndex; i++) {
-        if (raw[i] == 0xF0) actualStart = i;
-      }
-
-      messages.add(raw.sublist(actualStart, endIndex + 1));
-      searchStart = endIndex + 1;
-    }
-
-    return messages;
-  }
-
   void _handleIncomingPacket(dynamic packet) {
     if (_disposed) return;
     _totalPacketsReceived++;
@@ -1444,91 +1480,151 @@ class DistingMessageScheduler {
   }
 
   void _handleIncoming(Uint8List raw) {
-    // Handle SysEx buffering for split messages (common on Windows with large SysEx)
-    final hasF0 = raw.contains(0xF0);
-    final hasF7 = raw.contains(0xF7);
-
-    // If we're currently buffering a SysEx message
-    if (_isBufferingSysEx) {
-      if (hasF0 && (!hasF7 || raw.indexOf(0xF0) < raw.indexOf(0xF7))) {
-        // New F0 arrives before any F7 — interrupts our buffered SysEx.
-        // Discard buffer and fall through to process this packet normally.
-        _sysExBuffer.clear();
-        _isBufferingSysEx = false;
-      } else if (raw.isNotEmpty && raw[0] >= 0x80 && raw[0] != 0xF7 && !hasF0) {
-        // Non-SysEx status byte (CC, Note, etc.) — dispatch CCs, skip rest
-        _dispatchCcMessages(raw);
-        _nonSysexPacketsReceived++;
-        return;
-      } else {
-        // SysEx continuation data (data bytes < 0x80, or F7 terminator)
-        _sysExBuffer.addAll(raw);
-        if (hasF7) {
-          _isBufferingSysEx = false;
-          final completeMessage = Uint8List.fromList(_sysExBuffer);
-          _sysExBuffer.clear();
-          _sysexPacketsReceived++;
-          _processExtractedSysEx(_extractSysExMessages(completeMessage));
-
-          // Check for a trailing F0 (start of next split SysEx)
-          final lastF7 = completeMessage.lastIndexOf(0xF7);
-          if (lastF7 < completeMessage.length - 1) {
-            final trailing = completeMessage.sublist(lastF7 + 1);
-            if (trailing.contains(0xF0)) {
-              final trailingF0 = trailing.indexOf(0xF0);
-              _sysExBuffer.addAll(trailing.sublist(trailingF0));
-              _isBufferingSysEx = true;
-            }
-          }
-          return;
-        }
-        return;
-      }
-    }
-
-    // Check if this starts a new SysEx that might be split
-    if (hasF0 && !hasF7) {
-      // Dispatch any CC messages that precede the SysEx start
-      final f0Index = raw.indexOf(0xF0);
-      if (f0Index > 0) {
-        _dispatchCcMessages(Uint8List.sublistView(raw, 0, f0Index));
-      }
-      // Start of a split SysEx message
-      _isBufferingSysEx = true;
-      _sysExBuffer.clear();
-      _sysExBuffer.addAll(raw.sublist(f0Index));
-      return;
-    }
-
-    // Extract SysEx messages from packet, filtering out any rogue MIDI bytes.
-    // Some plugins/algorithms send Program Change or Pitchwheel messages that
-    // may be combined with SysEx responses by the MIDI library.
-    final sysexMessages = _extractSysExMessages(raw);
-    if (sysexMessages.isEmpty) {
+    // Other transports can deliver channel messages as separate events while
+    // an ordinary SysEx is split. Preserve that behavior outside SD downloads.
+    if (_isBufferingSysEx &&
+        _downloadFrame == null &&
+        !_drainingDownload &&
+        raw.isNotEmpty &&
+        raw.first >= 0x80 &&
+        raw.first < 0xf0 &&
+        !raw.contains(0xf0) &&
+        !raw.contains(0xf7)) {
       _dispatchCcMessages(raw);
       _nonSysexPacketsReceived++;
       return;
     }
 
-    _sysexPacketsReceived++;
-
-    // Dispatch CC messages from any non-SysEx bytes in the packet.
-    // CC bytes may precede or follow the SysEx data.
-    _dispatchCcMessages(raw);
-
-    // Check for trailing split SysEx start after the last complete message
-    final lastMsgEnd = raw.lastIndexOf(0xF7);
-    if (lastMsgEnd < raw.length - 1) {
-      final trailing = raw.sublist(lastMsgEnd + 1);
-      if (trailing.contains(0xF0)) {
-        final trailingF0 = trailing.indexOf(0xF0);
+    final previousFrame = _downloadFrame;
+    final previousProgress = previousFrame?.nibbleCount;
+    var hasSysEx = _isBufferingSysEx;
+    var ordinaryStart = 0;
+    for (var i = 0; i < raw.length; i++) {
+      final byte = raw[i];
+      if (byte == 0xf0) {
+        if (i > ordinaryStart) {
+          _dispatchCcMessages(Uint8List.sublistView(raw, ordinaryStart, i));
+        }
+        _abortSysExFrame();
         _isBufferingSysEx = true;
-        _sysExBuffer.clear();
-        _sysExBuffer.addAll(trailing.sublist(trailingF0));
+        _sysExBuffer.add(byte);
+        hasSysEx = true;
+      } else if (!_isBufferingSysEx || byte >= 0xf8) {
+        continue;
+      } else if (byte == 0xf7) {
+        _completeSysExFrame();
+      } else if (byte >= 0x80) {
+        _abortSysExFrame();
+        ordinaryStart = i;
+        continue;
+      } else {
+        _receiveSysExData(byte);
+      }
+      ordinaryStart = i + 1;
+    }
+    if (ordinaryStart < raw.length) {
+      _dispatchCcMessages(Uint8List.sublistView(raw, ordinaryStart));
+    }
+    if (hasSysEx) {
+      _sysexPacketsReceived++;
+    } else {
+      _nonSysexPacketsReceived++;
+    }
+    if (_downloadFrame case final frame?) {
+      if (!identical(previousFrame, frame) ||
+          previousProgress != frame.nibbleCount) {
+        _currentRequest?.startTimeout(_onTimeout);
       }
     }
+  }
 
-    _processExtractedSysEx(sysexMessages);
+  void _receiveSysExData(int byte) {
+    if (_downloadFrame case final frame?) {
+      frame.addNibble(byte);
+      return;
+    }
+    if (_drainingDownload) return;
+    if (_sysExBuffer.length == _maxBufferedSysExBytes - 1) {
+      _resetSysExFrame();
+      return;
+    }
+    _sysExBuffer.add(byte);
+    if (_sysExBuffer.length != 9 ||
+        _sysExBuffer[1] != kExpertSleepersManufacturerId[0] ||
+        _sysExBuffer[2] != kExpertSleepersManufacturerId[1] ||
+        _sysExBuffer[3] != kExpertSleepersManufacturerId[2] ||
+        _sysExBuffer[4] != kDistingNTPrefix ||
+        _sysExBuffer[5] != _sysExId ||
+        _sysExBuffer[6] !=
+            DistingNTRespMessageType.respDirectoryListing.value ||
+        _sysExBuffer[7] != 0 ||
+        _sysExBuffer[8] != SdCardOperation.fileDownload.code) {
+      return;
+    }
+
+    if (_currentRequest?.downloadBytes case final bytes?) {
+      _downloadFrame = FileDownloadDecoder(bytes);
+    } else if (_currentRequest?.key.sdCardOperation ==
+            SdCardOperation.fileDownload ||
+        _currentRequest?.rawResponseMatcher != null) {
+      return;
+    } else {
+      _drainingDownload = true;
+    }
+    _sysExBuffer.clear();
+  }
+
+  void _completeSysExFrame() {
+    if (_downloadFrame != null) {
+      _finishDownloadFrame();
+    } else if (_drainingDownload) {
+      _strictAttribution.drainDownloadReply(_sysExId);
+      _resetSysExFrame();
+    } else {
+      _sysExBuffer.add(0xf7);
+      final complete = Uint8List.fromList(_sysExBuffer);
+      _resetSysExFrame();
+      _dispatchSysEx(complete);
+    }
+  }
+
+  void _abortSysExFrame() {
+    if (_downloadFrame case final frame?) {
+      _finishDownloadFrame(frame.interrupted('missing terminator'));
+    } else {
+      _resetSysExFrame();
+    }
+  }
+
+  void _resetSysExFrame() {
+    _sysExBuffer.clear();
+    _isBufferingSysEx = false;
+    _drainingDownload = false;
+    _downloadFrame = null;
+  }
+
+  void _finishDownloadFrame([SdCardDownloadException? error]) {
+    final frame = _downloadFrame!;
+    final request = _currentRequest!;
+    _resetSysExFrame();
+    // The matching reply header has arrived. Trailing data cannot become a
+    // second reply without a new F0, even when we discard before its F7.
+    _strictAttribution.markResponse(request);
+    _demux.discardActive();
+    request.stopwatch.stop();
+    _consecutiveTimeouts = 0;
+    try {
+      if (error != null) throw error;
+      final chunk = frame.finish();
+      _recordRtt(
+        request.stopwatch.elapsed,
+        DistingNTRespMessageType.respDirectoryListing,
+      );
+      request.completer.complete(chunk);
+    } on SdCardDownloadException catch (failure) {
+      request.completer.completeError(failure);
+    }
+    _finishCurrentRequest();
   }
 
   void _dispatchCcMessages(Uint8List raw) {
@@ -1545,12 +1641,6 @@ class DistingMessageScheduler {
           i += 2;
         }
       }
-    }
-  }
-
-  void _processExtractedSysEx(List<Uint8List> sysexMessages) {
-    for (final sysex in sysexMessages) {
-      _dispatchSysEx(sysex);
     }
   }
 

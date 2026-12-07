@@ -367,6 +367,7 @@ class DistingMidiManager
     ResponseExpectation responseExpectation = ResponseExpectation.required,
     void Function()? preflight,
     DistingRequestCancellation? cancellation,
+    int? downloadBytes,
   }) {
     _sdRequestsPending++;
     _markSdCardUsed();
@@ -386,6 +387,7 @@ class DistingMidiManager
       replayPolicy: RequestReplayPolicy.never,
       preflight: preflight,
       cancellation: cancellation,
+      downloadBytes: downloadBytes,
     );
     return request.whenComplete(() {
       _sdRequestsPending--;
@@ -1630,7 +1632,13 @@ class DistingMidiManager
   }
 
   @override
-  Future<DirectoryListing?> requestDirectoryListing(String path) async {
+  Future<DirectoryListing?> requestDirectoryListing(String path) =>
+      _requestDirectoryListing(path);
+
+  Future<DirectoryListing?> _requestDirectoryListing(
+    String path, {
+    DistingRequestCancellation? cancellation,
+  }) async {
     await _checkSdCardSupport();
     // SD card operations require absolute paths (see installFileToPath
     // in disting_cubit_plugin_delegate.dart for the same normalization).
@@ -1643,6 +1651,7 @@ class DistingMidiManager
     return _sendSdRequest<DirectoryListing>(
       packet,
       SdCardOperation.directoryListing,
+      cancellation: cancellation,
     );
   }
 
@@ -1655,27 +1664,49 @@ class DistingMidiManager
   }
 
   @override
-  Future<Uint8List?> requestFileDownload(String path) async {
-    fileActivity.requireAvailable(path);
-    await _checkSdCardSupport();
-    final absolutePath = path.startsWith('/') ? path : '/$path';
-    final parent = p.posix.dirname(absolutePath);
-    final name = p.posix.basename(absolutePath);
-    final listing = await requestDirectoryListing(parent);
-    if (listing == null) return null;
-    DirectoryEntry? entry;
-    for (final candidate in listing.entries) {
-      if (!candidate.isDirectory &&
-          candidate.name.replaceAll(RegExp(r'/+$'), '') == name) {
-        entry = candidate;
-        break;
-      }
+  Future<Uint8List?> requestFileDownload(
+    String path, {
+    DistingRequestCancellation? cancellation,
+  }) async {
+    if (cancellation?.isCancelled ?? false) {
+      throw const DistingRequestCancelledException();
     }
+    fileActivity.requireAvailable(path);
+    final absolutePath = path.startsWith('/') ? path : '/$path';
+    final packet = RequestFileDownloadMessage(
+      sysExId: sysExId,
+      path: absolutePath,
+    ).encode();
+    if (packet.length > 1024) {
+      throw const SdCardDownloadException('SD download path is too long.');
+    }
+    final listing = await _requestDirectoryListing(
+      p.posix.dirname(absolutePath),
+      cancellation: cancellation,
+    );
+    if (listing == null) {
+      throw const SdCardDownloadException('SD directory listing unavailable.');
+    }
+    final name = p.posix.basename(absolutePath);
+    final entry = listing.entries
+        .where((entry) => !entry.isDirectory && entry.name == name)
+        .firstOrNull;
     if (entry == null) return null;
 
-    final bytes = await _requestFileDownload(absolutePath);
-    if (bytes == null || bytes.length != entry.size) return null;
-    return bytes;
+    final size = entry.size;
+    if (size < 0 || size > SdCardDownloadException.maxFileBytes) {
+      throw const SdCardDownloadException(
+        'SD download exceeds the supported file size of 50 MiB.',
+      );
+    }
+    final chunk = await _sendSdRequest<FileChunk>(
+      packet,
+      SdCardOperation.fileDownload,
+      preflight: () => fileActivity.requireAvailable(absolutePath),
+      cancellation: cancellation,
+      downloadBytes: size,
+    );
+    return chunk?.data;
   }
 
   @override
@@ -1701,44 +1732,6 @@ class DistingMidiManager
     final end = position + count;
     if (position > bytes.length || end > bytes.length) return null;
     return Uint8List.fromList(bytes.sublist(position, end));
-  }
-
-  Future<Uint8List?> _requestFileDownload(String path) async {
-    await _checkSdCardSupport();
-    // SD card operations require absolute paths (see installFileToPath
-    // in disting_cubit_plugin_delegate.dart for the same normalization).
-    // Without a leading '/' the firmware can't locate the file and
-    // responds with a directory listing of the root instead of file bytes.
-    final absolutePath = path.startsWith('/') ? path : '/$path';
-    final message = RequestFileDownloadMessage(
-      sysExId: sysExId,
-      path: absolutePath,
-    );
-    final packet = message.encode();
-
-    // File downloads return the entire file in a single response.
-    // The NT reuses message type 0x7A for both directory listings and
-    // file download responses, differentiated by the operation byte
-    // (1 = listing, 2 = file download — see response_factory.dart).
-    //
-    // Preserve the existing null result for malformed download responses.
-    // Wrong-operation directory listings are now rejected by RequestKey before
-    // they can be parsed as a FileChunk.
-    try {
-      final chunk = await _sendSdRequest<FileChunk>(
-        packet,
-        SdCardOperation.fileDownload,
-        preflight: () => fileActivity.requireAvailable(absolutePath),
-      );
-      return chunk?.data;
-    } on AmbiguousResponseAttributionException {
-      rethrow;
-    } on SdCardFileBusyException {
-      rethrow;
-    } on StateError {
-      // Firmware returned a malformed response. Treat it as not found.
-      return null;
-    }
   }
 
   @override
