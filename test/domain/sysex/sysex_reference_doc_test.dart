@@ -25,5 +25,12 @@ void main() {
     expect(reference, contains('F0 00 21 27 6D <id> 59 <kind> F7'));
     expect(reference, contains('e72aad88eb88c3c00bcde7480cb9f987334f13c1'));
     expect(reference, contains('whether firmware before 1.21 answers `59`'));
+    expect(reference, isNot(contains('Not sent by `nt_helper` yet')));
+    expect(
+      reference,
+      contains(
+        'F0 00 21 27 6D <id> 5A 01 01 <bus, 1-based> <name ASCII...> 00 F7',
+      ),
+    );
   });
 }

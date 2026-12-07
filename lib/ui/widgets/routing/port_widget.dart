@@ -33,6 +33,10 @@ enum PortStyle {
 class PortWidget extends StatefulWidget {
   /// The text label for the port
   final String label;
+
+  /// A fuller name for screen readers and the label's tooltip, such as a
+  /// physical jack's custom bus name ("Kick, Input 1").
+  final String? description;
   final PortInteractionKind interactionKind;
   final GlobalKey? anchorKey;
 
@@ -106,6 +110,7 @@ class PortWidget extends StatefulWidget {
   const PortWidget({
     super.key,
     required this.label,
+    this.description,
     this.interactionKind = PortInteractionKind.routing,
     this.anchorKey,
     required this.isInput,
@@ -311,7 +316,7 @@ class _PortWidgetState extends State<PortWidget> {
 
     return Semantics(
       label:
-          '${widget.label}, $typePrefix$directionLabel, $connectionLabel$shadowLabel',
+          '${widget.description ?? widget.label}, $typePrefix$directionLabel, $connectionLabel$shadowLabel',
       hint: hintText,
       button: widget.port?.effectiveRole != PortRole.expanderOutputBus,
       child: portWidget,
@@ -406,27 +411,33 @@ class _PortWidgetState extends State<PortWidget> {
       }
     }
 
+    Widget label = Text(
+      widget.label,
+      style: theme.textTheme.labelSmall,
+      overflow: TextOverflow.ellipsis,
+    );
+    final description = widget.description;
+    if (description != null && description != widget.label) {
+      label = Tooltip(
+        message: description,
+        excludeFromSemantics: true,
+        child: label,
+      );
+    }
+
     return SizedBox(
       height: 28,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (widget.labelPosition == PortLabelPosition.left) ...[
-            Text(
-              widget.label,
-              style: theme.textTheme.labelSmall,
-              overflow: TextOverflow.ellipsis,
-            ),
+            label,
             const SizedBox(width: 6),
           ],
           jackDot,
           if (widget.labelPosition == PortLabelPosition.right) ...[
             const SizedBox(width: 6),
-            Text(
-              widget.label,
-              style: theme.textTheme.labelSmall,
-              overflow: TextOverflow.ellipsis,
-            ),
+            label,
           ],
         ],
       ),

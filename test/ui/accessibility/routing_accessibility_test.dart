@@ -226,6 +226,47 @@ void main() {
         await cubit.close();
       });
 
+      testWidgets('names a renamed physical jack in connections', (
+        tester,
+      ) async {
+        final semanticsHandle = tester.ensureSemantics();
+        final cubit = _TestRoutingEditorCubit(
+          _loadedState(
+            deviceIoProfile: DeviceIoProfile.distingExtended.withBusNames([
+              'Input 1',
+              'Input 2',
+              'Mic',
+            ]),
+            connections: const [
+              Connection(
+                id: 'conn_hw',
+                sourcePortId: 'hw_in_3',
+                destinationPortId: 'algo_1_in',
+                connectionType: ConnectionType.hardwareInput,
+                busNumber: 3,
+              ),
+            ],
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider<RoutingEditorCubit>.value(
+              value: cubit,
+              child: const Scaffold(body: AccessibleRoutingListView()),
+            ),
+          ),
+        );
+
+        expect(
+          find.bySemanticsLabel(RegExp(r'^Mic, Input 3 to Bassline: CV In')),
+          findsOneWidget,
+        );
+
+        semanticsHandle.dispose();
+        await cubit.close();
+      });
+
       testWidgets('renders an explicit empty connections message', (
         tester,
       ) async {

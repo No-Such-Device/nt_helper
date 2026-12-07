@@ -124,7 +124,10 @@ class _BusSquare extends StatelessWidget {
       busNumber,
       deviceIoProfile: deviceIoProfile,
     );
-    final tooltip = _buildTooltip(label);
+    final customName = deviceIoProfile.customBusName(busNumber);
+    final tooltip = _buildTooltip(
+      customName == null ? label : '$label, $customName',
+    );
 
     Widget squareWidget = Container(
       width: 16,

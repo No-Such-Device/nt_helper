@@ -619,6 +619,9 @@ enum DistingNTRequestMessageType {
 
   /// Request preset data such as bus names (SysEx 0x59, firmware 1.21+)
   requestPresetData(0x59),
+
+  /// Set preset data such as one bus name (SysEx 0x5A, firmware 1.21+)
+  setPresetData(0x5A),
   requestNumAlgorithmsInPreset(0x60),
   requestRouting(0x61),
   requestCpuUsage(0x62),

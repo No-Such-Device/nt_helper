@@ -1535,7 +1535,7 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
       setState(() {
         _pendingConnectionSourcePortId = portId;
       });
-      final portName = _portById[portId]?.name ?? portId;
+      final portName = _spokenPortName(portId);
       SemanticsService.sendAnnouncement(
         View.of(context),
         'Selected $portName as connection source. Navigate to a destination port and press Space to connect, or press Escape to cancel.',
@@ -1654,8 +1654,8 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
       );
 
       // Announce success for screen readers
-      final sourceName = _portById[sourcePortId]?.name ?? sourcePortId;
-      final destName = _portById[targetPortId]?.name ?? targetPortId;
+      final sourceName = _spokenPortName(sourcePortId);
+      final destName = _spokenPortName(targetPortId);
       SemanticsService.sendAnnouncement(
         view,
         'Connection created from $sourceName to $destName',
@@ -2113,7 +2113,10 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
                         ..._buildFadingDeletedConnectionLabelOverlays(),
 
                         // Semantic-only connection list for screen readers
-                        _buildConnectionSemanticsOverlay(visibleConnections),
+                        _buildConnectionSemanticsOverlay(
+                          visibleConnections,
+                          profile,
+                        ),
                       ],
                     ),
                   ),
@@ -2151,7 +2154,21 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
   }
 
   /// Build a semantic-only overlay listing all connections for screen readers.
-  Widget _buildConnectionSemanticsOverlay(List<Connection> connections) {
+  /// A port's name for screen readers: a physical jack's custom bus name
+  /// with its default ("Kick, Input 1"), else the port's own name.
+  String _spokenPortName(String portId) {
+    final port = _portById[portId];
+    if (port == null) return portId;
+    final role = port.effectiveRole;
+    final isJack =
+        role == PortRole.physicalInputBus || role == PortRole.physicalOutputBus;
+    return isJack ? port.description ?? port.name : port.name;
+  }
+
+  Widget _buildConnectionSemanticsOverlay(
+    List<Connection> connections,
+    DeviceIoProfile profile,
+  ) {
     if (connections.isEmpty) return const SizedBox.shrink();
 
     return Positioned(
@@ -2166,17 +2183,17 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: connections.map((conn) {
-              final sourceName =
-                  _portById[conn.sourcePortId]?.name ?? conn.sourcePortId;
-              final destName =
-                  _portById[conn.destinationPortId]?.name ??
-                  conn.destinationPortId;
+              final sourceName = _spokenPortName(conn.sourcePortId);
+              final destName = _spokenPortName(conn.destinationPortId);
               final statusPrefix = conn.isGhostConnection
                   ? 'Ghost connection'
                   : conn.isBackwardEdge
                   ? 'Invalid connection'
                   : 'Connection';
-              final busLabel = conn.busLabel ?? '';
+              final bus = conn.busNumber;
+              final busLabel = bus != null && profile.customBusName(bus) != null
+                  ? profile.qualifiedLabelForBus(bus)!
+                  : conn.busLabel ?? '';
               final busText = busLabel.isNotEmpty ? ' via $busLabel' : '';
 
               return Semantics(
@@ -3703,10 +3720,8 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
 
     // Announce deletion for screen readers
     if (conn != null) {
-      final sourceName =
-          _portById[conn.sourcePortId]?.name ?? conn.sourcePortId;
-      final destName =
-          _portById[conn.destinationPortId]?.name ?? conn.destinationPortId;
+      final sourceName = _spokenPortName(conn.sourcePortId);
+      final destName = _spokenPortName(conn.destinationPortId);
       SemanticsService.sendAnnouncement(
         View.of(context),
         'Connection deleted from $sourceName to $destName',

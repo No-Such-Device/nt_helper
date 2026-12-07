@@ -31,6 +31,7 @@ import 'package:nt_helper/cubit/preset_browser_cubit.dart';
 import 'package:nt_helper/ui/performance_screen.dart';
 import 'package:nt_helper/ui/widgets/rename_preset_dialog.dart';
 import 'package:nt_helper/ui/widgets/rename_slot_dialog.dart';
+import 'package:nt_helper/ui/widgets/routing/bus_names_dialog.dart';
 import 'package:nt_helper/ui/widgets/routing/consolidate_buses_dialog.dart';
 import 'package:nt_helper/ui/widgets/routing/routing_editor_widget.dart';
 import 'package:nt_helper/ui/widgets/routing/routing_editor_controller.dart';
@@ -1523,6 +1524,7 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
                             },
                         orElse: () => const SizedBox.shrink(),
                       ),
+                      BusNamesButton(style: buttonStyle),
                       state.maybeWhen(
                         loaded:
                             (

@@ -956,7 +956,7 @@ loaded, created or refreshed.
 
 **Direction:** Host → Device
 **Used by:** `dnt_preset_editor.html`
-**Source:** upstream tools commit e72aad88. No checksum. Not sent by `nt_helper` yet.
+**Source:** upstream tools commit e72aad88. No checksum.
 
 **Set one bus name (kind 1, version 1):**
 ```
@@ -968,6 +968,17 @@ module tidies the name. Observed on `v1.21.0beta`: the module keeps at most 11
 characters and drops trailing spaces (leading and inner spaces are kept); a
 blank name restores the default; it accepted "Input 2" as the name of Aux 1, so
 two buses can show the same name. Bus numbers, not names, identify a bus.
+
+The module also changes its own enum strings (`0x49`) for bus parameters: the
+entry for a renamed bus becomes the new name, so cached enum strings go stale.
+
+`nt_helper` sends `5A` only to firmware 1.21 or later whose directory lists bus
+names, for a bus within the count of the last `59 01` reply, and only for names
+of at most 11 printable ASCII characters (`0x20`–`0x7E`); longer names are
+refused, not cut. After each write it reads `59 01` back and shows only what
+the module reports; "reset all" sends a blank name for each customised bus and
+reads back once. It then updates cached bus enum entries that still show the
+previous name from that read-back instead of re-requesting `0x49`.
 
 ---
 

@@ -84,6 +84,32 @@ abstract interface class BusNamesReader {
   Future<List<String>?> requestBusNames();
 }
 
+enum BusNameRefusalReason { unsupported, busOutOfRange, invalidName }
+
+/// A bus name write refused before anything was sent to the module.
+final class BusNameRefused implements Exception {
+  final BusNameRefusalReason reason;
+  final String message;
+
+  const BusNameRefused(this.reason, this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Optional firmware-1.21 capability: rename one bus of the current preset.
+/// Only the live manager implements this; demo and offline have none.
+abstract interface class BusNamesWriter {
+  /// Sends [name] for [bus] (1-based); a blank name restores the default.
+  ///
+  /// The module does not reply and tidies the name (it drops trailing
+  /// spaces), so read the names back to learn what it stored. Throws
+  /// [BusNameRefused], having sent nothing, when the firmware does not offer
+  /// bus names, [bus] is not one of the module's buses, or [name] is not at
+  /// most 11 printable ASCII characters.
+  Future<void> setBusName(int bus, String name);
+}
+
 /// Optional operation-owned catalog requests on the live MIDI transport.
 abstract interface class AlgorithmCatalogTransport {
   Future<int?> requestNumberOfAlgorithms({
@@ -322,5 +348,18 @@ extension BusNamesRequest on IDistingMidiManager {
       return (manager as BusNamesReader).requestBusNames();
     }
     return null;
+  }
+}
+
+extension BusNamesWrite on IDistingMidiManager {
+  Future<void> setBusName(int bus, String name) async {
+    final manager = this;
+    if (manager is BusNamesWriter) {
+      return (manager as BusNamesWriter).setBusName(bus, name);
+    }
+    throw const BusNameRefused(
+      BusNameRefusalReason.unsupported,
+      'Bus names can only be changed on a connected module.',
+    );
   }
 }
