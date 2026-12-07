@@ -46,6 +46,7 @@ import 'package:nt_helper/domain/sysex/requests/request_parameter_value_string.d
 import 'package:nt_helper/domain/sysex/requests/request_output_mode_usage.dart';
 import 'package:nt_helper/domain/sysex/requests/request_preset_name.dart';
 import 'package:nt_helper/domain/sysex/requests/request_preset_data.dart';
+import 'package:nt_helper/domain/sysex/requests/set_bus_name.dart';
 import 'package:nt_helper/domain/sysex/preset_data_codec.dart';
 import 'package:nt_helper/domain/sysex/requests/request_routing_information.dart';
 import 'package:nt_helper/domain/sysex/requests/request_unit_strings.dart';
@@ -102,6 +103,7 @@ class DistingMidiManager
         RemoteControlWriter,
         ModuleSettingsTransport,
         BusNamesReader,
+        BusNamesWriter,
         PatchMapTransport,
         SdCardFileActivityOwner {
   @override
@@ -426,25 +428,70 @@ class DistingMidiManager
   /// The firmware version whose `59` directory listed bus names.
   String? _busNamesFirmware;
 
-  @override
-  Future<List<String>?> requestBusNames() async {
+  /// How many names the module reported for [_busNamesFirmware].
+  int? _busNameCount;
+
+  /// Whether the firmware offers bus names, asking for its version and the
+  /// preset data directory when they are not known yet.
+  Future<bool> _offersBusNames() async {
     final firmware = _firmwareVersion ?? await _requestVersionOnce();
     if (firmware == null || !FirmwareVersion(firmware).hasPresetData) {
-      return null;
+      return false;
     }
     if (_busNamesFirmware != firmware) {
       final directory = await _requestPresetData(
         RequestPresetDataMessage.directory(sysExId: sysExId),
       );
       if (directory is! PresetDataDirectory || !directory.hasBusNames) {
-        return null;
+        return false;
       }
       _busNamesFirmware = firmware;
+      _busNameCount = null;
     }
+    return true;
+  }
+
+  @override
+  Future<List<String>?> requestBusNames() async {
+    if (!await _offersBusNames()) return null;
     final reply = await _requestPresetData(
       RequestPresetDataMessage.busNames(sysExId: sysExId),
     );
-    return reply is BusNamesReply ? reply.names : null;
+    if (reply is! BusNamesReply) return null;
+    _busNameCount = reply.names.length;
+    return reply.names;
+  }
+
+  @override
+  Future<void> setBusName(int bus, String name) async {
+    final problem = PresetDataCodec.busNameProblem(name);
+    if (problem != null) {
+      throw BusNameRefused(BusNameRefusalReason.invalidName, problem);
+    }
+    if (!await _offersBusNames()) {
+      throw const BusNameRefused(
+        BusNameRefusalReason.unsupported,
+        'Bus names need firmware 1.21 or later.',
+      );
+    }
+    final count = _busNameCount ?? (await requestBusNames())?.length;
+    if (count == null) {
+      throw const BusNameRefused(
+        BusNameRefusalReason.unsupported,
+        'The module did not report its bus names.',
+      );
+    }
+    if (bus < 1 || bus > count) {
+      throw BusNameRefused(
+        BusNameRefusalReason.busOutOfRange,
+        'Bus $bus is not one of the module\'s $count buses.',
+      );
+    }
+    await _scheduler.sendRequest<void>(
+      SetBusNameMessage(sysExId: sysExId, bus: bus, name: name).encode(),
+      RequestKey(sysExId: sysExId),
+      responseExpectation: ResponseExpectation.none,
+    );
   }
 
   /// A single attempt at the version string; null when there is no answer.

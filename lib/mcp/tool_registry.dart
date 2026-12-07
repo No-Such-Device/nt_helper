@@ -10,6 +10,7 @@ import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/mcp/mcp_constants.dart';
 import 'package:nt_helper/mcp/tool_reference_store.dart';
 import 'package:nt_helper/mcp/tools/algorithm_tools.dart';
+import 'package:nt_helper/mcp/tools/bus_name_tools.dart';
 import 'package:nt_helper/mcp/tools/disting_tools.dart';
 import 'package:nt_helper/mcp/tools/plugin_tools.dart';
 import 'package:nt_helper/mcp/tools/remote_tools.dart';
@@ -58,6 +59,7 @@ class ToolRegistry {
   late final MCPAlgorithmTools _algoTools;
   late final DistingTools _distingTools;
   late final RemoteTools _remoteTools;
+  late final BusNameTools _busNameTools;
 
   ToolRegistry(
     DistingCubit distingCubit, {
@@ -70,6 +72,7 @@ class ToolRegistry {
     _algoTools = MCPAlgorithmTools(_controller, distingCubit);
     _distingTools = DistingTools(_controller, distingCubit);
     _remoteTools = RemoteTools(distingCubit);
+    _busNameTools = BusNameTools(distingCubit);
     _registerAll();
     _entries.addAll(extraEntries);
     if (memoryService != null) {
@@ -1050,6 +1053,69 @@ class ToolRegistry {
           'required': ['name'],
         },
         handler: (args) => _distingTools.setPresetName(args),
+        timeout: const Duration(seconds: 15),
+      ),
+    );
+
+    const busDescription =
+        'Bus to change: its number (1 to the module\'s bus count, usually '
+        '64), its default name such as "Aux 1" or "Input 3", or its current '
+        'custom name when no other bus shares it.';
+    _entries.add(
+      ToolRegistryEntry(
+        name: 'rename_bus',
+        description:
+            'Give one bus a custom name in the current preset (firmware 1.21+, '
+            'connected only). The module keeps at most 11 printable ASCII '
+            'characters and drops trailing spaces; the reply\'s name is what '
+            'it stored, read back from the module. Duplicate names are allowed '
+            'but make name lookups ambiguous. Marks the preset as modified but '
+            'does not save it (persisted=false).',
+        inputSchema: {
+          'properties': {
+            'bus': {
+              'description': busDescription,
+              'oneOf': [
+                {'type': 'integer', 'minimum': 1},
+                {'type': 'string'},
+              ],
+            },
+            'name': {
+              'type': 'string',
+              'maxLength': 11,
+              'description':
+                  'New name, 0-11 printable ASCII characters. Empty restores '
+                  'the default name.',
+            },
+          },
+          'required': ['bus', 'name'],
+        },
+        handler: _busNameTools.renameBus,
+        timeout: const Duration(seconds: 15),
+      ),
+    );
+
+    _entries.add(
+      ToolRegistryEntry(
+        name: 'reset_bus_name',
+        description:
+            'Restore one bus\'s default name ("Aux 1") in the current preset '
+            '(firmware 1.21+, connected only), confirmed by reading the names '
+            'back. Marks the preset as modified but does not save it '
+            '(persisted=false).',
+        inputSchema: {
+          'properties': {
+            'bus': {
+              'description': busDescription,
+              'oneOf': [
+                {'type': 'integer', 'minimum': 1},
+                {'type': 'string'},
+              ],
+            },
+          },
+          'required': ['bus'],
+        },
+        handler: _busNameTools.resetBusName,
         timeout: const Duration(seconds: 15),
       ),
     );

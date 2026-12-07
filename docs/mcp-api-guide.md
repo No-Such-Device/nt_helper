@@ -548,6 +548,55 @@ reconstruct the preset with `edit_preset` merely to rename it.
 
 ---
 
+#### rename_bus
+
+Give one bus a custom name in the current preset. Requires a connected module
+running firmware 1.21 or later that reports bus names; demo and offline modes
+refuse. The module does not acknowledge the write, so the app reads every name
+back and the reply's `name` is what the module stored. The module drops
+trailing spaces (leading and inner spaces are kept). The edit marks the preset
+as modified but does not save it; use `save` to keep it.
+
+**Parameters**:
+- `bus` (required, integer or string): Bus number (1 to the module's bus
+  count, usually 64), its default name (`"Aux 1"`, `"Input 3"`), or its current
+  custom name when no other bus shares that name. `None` and ES-5 are refused.
+- `name` (required, string): 0-11 printable ASCII characters (0x20-0x7E).
+  Longer text or other characters are refused, not cut. An empty name restores
+  the default.
+
+```json
+{"tool": "rename_bus", "arguments": {"bus": "Aux 1", "name": "Kick"}}
+```
+
+```json
+{"success": true, "bus": 21, "default_name": "Aux 1", "name": "Kick", "is_custom": true, "changed": true, "persisted": false}
+```
+
+`requested_name` appears when the stored name differs from the one sent.
+Duplicate names are accepted by the module; the reply then carries a
+`warning`, because name-based lookups (including bus enum values in
+`edit_parameter`) cannot resolve a shared name. A default name such as
+`"Aux 1"` always means its own bus. If the read-back gets no reply the call
+fails with `details.sent_to_module: true`: the module may have changed, so read
+the names again with `show_routing` after a refresh.
+
+---
+
+#### reset_bus_name
+
+Restore one bus's default name in the current preset, with the same
+requirements, read-back and reply as `rename_bus`.
+
+**Parameters**:
+- `bus` (required, integer or string): As for `rename_bus`.
+
+```json
+{"tool": "reset_bus_name", "arguments": {"bus": "Kick"}}
+```
+
+---
+
 #### edit_preset
 
 Replace the entire preset state including name and all slots. This is a

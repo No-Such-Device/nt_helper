@@ -89,7 +89,13 @@ class AccessibleRoutingListView extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         ...algorithms.map(
-          (algo) => _buildAlgorithmTile(context, algo, connections, algorithms),
+          (algo) => _buildAlgorithmTile(
+            context,
+            algo,
+            connections,
+            algorithms,
+            deviceIoProfile: deviceIoProfile,
+          ),
         ),
 
         const Divider(height: 32),
@@ -131,8 +137,9 @@ class AccessibleRoutingListView extends StatelessWidget {
     BuildContext context,
     RoutingAlgorithm algo,
     List<Connection> connections,
-    List<RoutingAlgorithm> algorithms,
-  ) {
+    List<RoutingAlgorithm> algorithms, {
+    required DeviceIoProfile deviceIoProfile,
+  }) {
     final theme = Theme.of(context);
     final inputCount = algo.inputPorts.length;
     final outputCount = algo.outputPorts.length;
@@ -180,6 +187,7 @@ class AccessibleRoutingListView extends StatelessWidget {
                   connections,
                   true,
                   algorithms,
+                  deviceIoProfile: deviceIoProfile,
                 ),
               ),
             ],
@@ -198,6 +206,7 @@ class AccessibleRoutingListView extends StatelessWidget {
                   connections,
                   false,
                   algorithms,
+                  deviceIoProfile: deviceIoProfile,
                 ),
               ),
             ],
@@ -220,8 +229,9 @@ class AccessibleRoutingListView extends StatelessWidget {
     Port port,
     List<Connection> connections,
     bool isInput,
-    List<RoutingAlgorithm> algorithms,
-  ) {
+    List<RoutingAlgorithm> algorithms, {
+    required DeviceIoProfile deviceIoProfile,
+  }) {
     final connectedTo = connections.where(
       (c) =>
           (isInput && c.destinationPortId == port.id) ||
@@ -234,7 +244,7 @@ class AccessibleRoutingListView extends StatelessWidget {
     } else {
       final names = connectedTo.map((c) {
         final otherPortId = isInput ? c.sourcePortId : c.destinationPortId;
-        return _findPortName(otherPortId, algorithms);
+        return _findPortName(otherPortId, algorithms, deviceIoProfile);
       });
       connectionInfo = names.join(', ');
     }
@@ -260,8 +270,16 @@ class AccessibleRoutingListView extends StatelessWidget {
     required DeviceIoProfile deviceIoProfile,
   }) {
     final theme = Theme.of(context);
-    final sourceName = _findPortName(conn.sourcePortId, algorithms);
-    final destName = _findPortName(conn.destinationPortId, algorithms);
+    final sourceName = _findPortName(
+      conn.sourcePortId,
+      algorithms,
+      deviceIoProfile,
+    );
+    final destName = _findPortName(
+      conn.destinationPortId,
+      algorithms,
+      deviceIoProfile,
+    );
     final isAlgoToAlgo =
         conn.connectionType == ConnectionType.algorithmToAlgorithm;
     final auxLabel = isAlgoToAlgo
@@ -318,7 +336,19 @@ class AccessibleRoutingListView extends StatelessWidget {
     return 'Bus $busNumber';
   }
 
-  String _findPortName(String portId, List<RoutingAlgorithm> algorithms) {
+  /// A physical jack's label with its custom bus name, if it has one.
+  String? _jackName(DeviceIoProfile profile, DeviceBusGroup group, String num) {
+    final local = int.tryParse(num);
+    if (local == null) return null;
+    final bus = profile.busForLocalNumber(group, local);
+    return bus == null ? null : profile.qualifiedLabelForBus(bus);
+  }
+
+  String _findPortName(
+    String portId,
+    List<RoutingAlgorithm> algorithms,
+    DeviceIoProfile deviceIoProfile,
+  ) {
     for (final algo in algorithms) {
       for (final port in [...algo.inputPorts, ...algo.outputPorts]) {
         if (port.id == portId) {
@@ -329,14 +359,16 @@ class AccessibleRoutingListView extends StatelessWidget {
     // Check if it's a physical port
     if (portId.startsWith('hw_in_')) {
       final num = portId.replaceFirst('hw_in_', '');
-      return 'Input $num';
+      return _jackName(deviceIoProfile, DeviceBusGroup.input, num) ??
+          'Input $num';
     }
     if (portId.startsWith('ntx8cv_out_')) {
       return 'NTX-8CV output ${portId.replaceFirst('ntx8cv_out_', '')}';
     }
     if (portId.startsWith('hw_out_')) {
       final num = portId.replaceFirst('hw_out_', '');
-      return 'Output $num';
+      return _jackName(deviceIoProfile, DeviceBusGroup.output, num) ??
+          'Output $num';
     }
     if (portId.startsWith('es5_')) {
       final suffix = portId.replaceFirst('es5_', '');

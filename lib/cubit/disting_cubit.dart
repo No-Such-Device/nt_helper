@@ -32,7 +32,9 @@ import 'package:nt_helper/domain/mock_disting_midi_manager.dart';
 import 'package:nt_helper/domain/offline_disting_midi_manager.dart';
 import 'package:nt_helper/domain/parameter_update_queue.dart';
 import 'package:nt_helper/domain/sd_card_operation.dart';
+import 'package:nt_helper/domain/sysex/preset_data_codec.dart';
 import 'package:nt_helper/models/algorithm_respecification.dart';
+import 'package:nt_helper/models/bus_name_edit.dart';
 import 'package:nt_helper/models/cpu_usage.dart';
 import 'package:nt_helper/models/device_io_profile.dart';
 import 'package:nt_helper/models/packed_mapping_data.dart';
@@ -200,7 +202,7 @@ class DistingCubit extends _DistingCubitBase
       _StateHelpersDelegate(this);
   late final _RefreshDelegate _refreshDelegate = _RefreshDelegate(this);
   late final _PerfPageDelegate _perfPageDelegate = _PerfPageDelegate(this);
-  final _BusNamesDelegate _busNamesDelegate = _BusNamesDelegate();
+  late final _BusNamesDelegate _busNamesDelegate = _BusNamesDelegate(this);
   late final _CcNotificationDelegate _ccNotificationDelegate =
       _CcNotificationDelegate(this);
   late final _CheckpointDelegate _checkpointDelegate = _CheckpointDelegate(
@@ -400,6 +402,18 @@ class DistingCubit extends _DistingCubitBase
       _moduleSettingsDelegate.applyGroup(id);
   Future<void> commitModuleSettings() => _moduleSettingsDelegate.action(0);
   Future<void> revertModuleSettings() => _moduleSettingsDelegate.action(2);
+
+  /// Renames [bus] in the current preset (firmware 1.21+), then reads the
+  /// names back; the result carries what the module stored. A blank [name]
+  /// restores the default. Marks the preset as changed.
+  Future<BusNameEditResult> renameBus(int bus, String name) =>
+      _busNamesDelegate.rename(bus, name);
+
+  Future<BusNameEditResult> resetBusName(int bus) =>
+      _busNamesDelegate.rename(bus, '');
+
+  /// Restores every customised bus to its default name, reading back once.
+  Future<BusNameEditResult> resetAllBusNames() => _busNamesDelegate.resetAll();
 
   RemoteControlState get remoteControlState => _remoteDelegate.state;
   Stream<RemoteControlState> get remoteControlStateStream =>

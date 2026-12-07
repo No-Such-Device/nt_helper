@@ -14,6 +14,24 @@ abstract final class PresetDataCodec {
   static const int directoryVersion = 1;
   static const int busNamesVersion = 1;
 
+  /// The module keeps at most this many characters of a bus name.
+  static const int busNameMaxLength = 11;
+
+  /// Why [name] cannot be sent as a bus name, or null when it can.
+  ///
+  /// Only printable ASCII (0x20-0x7E) up to [busNameMaxLength] characters is
+  /// accepted; longer text is refused rather than cut, so what is sent is
+  /// what was asked for. A blank name is valid: it restores the default.
+  static String? busNameProblem(String name) {
+    if (name.codeUnits.any((c) => c < 0x20 || c > 0x7E)) {
+      return 'Bus names may contain only printable ASCII characters.';
+    }
+    if (name.length > busNameMaxLength) {
+      return 'Bus names may be at most $busNameMaxLength characters.';
+    }
+    return null;
+  }
+
   /// Decodes a `59` reply payload (the bytes after the command byte).
   ///
   /// Never throws: anything this codec cannot fully read is an

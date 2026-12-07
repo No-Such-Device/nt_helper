@@ -296,8 +296,14 @@ class _MovablePhysicalIONodeState extends State<MovablePhysicalIONode> {
   Widget _buildPortRow(Port port, int portIndex) {
     final portIsInput = port.direction == PortDirection.input;
 
+    final role = port.effectiveRole;
     Widget inner = PortWidget(
       label: port.name,
+      description:
+          role == PortRole.physicalInputBus ||
+              role == PortRole.physicalOutputBus
+          ? port.description
+          : null,
       // Use the port's actual direction instead of inverting widget.isInput
       // Physical inputs have PortDirection.output (they send signals TO algorithms)
       // Physical outputs have PortDirection.input (they receive signals FROM algorithms)

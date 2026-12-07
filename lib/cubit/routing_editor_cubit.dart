@@ -521,9 +521,13 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
   List<Port> _createPhysicalInputPorts(DeviceIoProfile profile) {
     return List.generate(profile.inputBusCount, (i) {
       final n = i + 1;
+      final bus = profile.inputStart + i;
       return Port(
         id: 'hw_in_$n',
         name: 'I$n',
+        description: profile.customBusName(bus) == null
+            ? null
+            : profile.qualifiedLabelForBus(bus),
         type: PortType.cv,
         direction: PortDirection.output,
         hardwareIndex: n,
@@ -536,9 +540,13 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
   List<Port> _createPhysicalOutputPorts(DeviceIoProfile profile) {
     return List.generate(profile.outputBusCount, (i) {
       final n = i + 1;
+      final bus = profile.outputStart + i;
       return Port(
         id: 'hw_out_$n',
         name: 'O$n',
+        description: profile.customBusName(bus) == null
+            ? null
+            : profile.qualifiedLabelForBus(bus),
         type: PortType.audio,
         direction: PortDirection.input,
         hardwareIndex: n,

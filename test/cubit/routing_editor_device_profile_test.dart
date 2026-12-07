@@ -63,6 +63,57 @@ void main() {
       expect(loaded.physicalOutputs, hasLength(1));
     },
   );
+
+  test('a renamed jack carries its custom name for screen readers', () async {
+    SharedPreferences.setMockInitialValues({});
+    final stream = StreamController<DistingState>();
+    final distingCubit = _MockDistingCubit();
+    final manager = _MockMidiManager();
+    final layout = DeviceIoProfile.tryCreate(
+      inputBusCount: 2,
+      outputBusCount: 2,
+      auxBusCount: 1,
+    )!;
+    DistingState currentState = _state(
+      manager,
+      slots: const [],
+      profile: layout.withBusNames([
+        'Input 1',
+        'Input 2',
+        'Output 1',
+        'Output 2',
+      ]),
+    );
+    when(() => distingCubit.stream).thenAnswer((_) => stream.stream);
+    when(() => distingCubit.state).thenAnswer((_) => currentState);
+    final routingCubit = RoutingEditorCubit(distingCubit);
+    addTearDown(() async {
+      await routingCubit.close();
+      await stream.close();
+    });
+
+    var loaded = routingCubit.state as RoutingEditorStateLoaded;
+    expect(loaded.physicalInputs.map((p) => p.description), [null, null]);
+
+    currentState = _state(
+      manager,
+      slots: const [],
+      profile: layout.withBusNames(['Mic', 'Input 2', 'Output 1', 'Mains']),
+    );
+    stream.add(currentState);
+    await Future<void>.delayed(Duration.zero);
+
+    loaded = routingCubit.state as RoutingEditorStateLoaded;
+    expect(loaded.physicalInputs.map((p) => p.name), ['I1', 'I2']);
+    expect(loaded.physicalInputs.map((p) => p.description), [
+      'Mic, Input 1',
+      null,
+    ]);
+    expect(loaded.physicalOutputs.map((p) => p.description), [
+      null,
+      'Mains, Output 2',
+    ]);
+  });
 }
 
 DistingState _state(

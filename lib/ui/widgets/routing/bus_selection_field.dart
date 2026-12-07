@@ -160,7 +160,7 @@ class BusSelectionField extends StatelessWidget {
     onChanged(value);
     SemanticsService.sendAnnouncement(
       View.of(context),
-      '$label: ${model.labelFor(value)}',
+      '$label: ${model.spokenLabelFor(value)}',
       TextDirection.ltr,
     );
   }
