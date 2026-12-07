@@ -85,9 +85,16 @@ The checksum is appended after all data bytes, immediately before `F7`.
 
 ```
 F0 00 21 27 6D <id> 01 F7
+F0 00 21 27 6D <id> 01 01 F7
 ```
 
 Requests the current display contents. Device responds with command `0x33`.
+
+The second form asks for a run-length-encoded frame. Wire source:
+[upstream tools commit 0cebfdf](https://github.com/expertsleepersltd/distingNT/commit/0cebfdfa).
+Observed on firmware 1.21.0beta (2026-12-06), where a typical frame fell from
+16,393 bytes to 2,632. `nt_helper` sends it only to firmware 1.21 or later,
+because what earlier firmware does with the extra byte is not known.
 
 ---
 
@@ -987,10 +994,22 @@ The preset editor polls this every 1000ms when "Show CPU" is enabled.
 **Used by:** `dnt_screenshot_tool.html`
 
 ```
-F0 00 21 27 6D <id> 33 <unknown byte> <pixel data...> F7
+F0 00 21 27 6D <id> 33 <format> <pixel data...> F7
 ```
 
-Returns a 256×64 pixel grayscale image. Pixel data starts at byte index 8 (after the header + 1 byte). Each pixel is a 4-bit value (0–15). Pixel order is row-major, top-to-bottom.
+Returns a 256×64 pixel grayscale image. Pixel data starts at byte index 8, after the format byte. Each pixel is a 4-bit value (0–15). Pixel order is row-major, top-to-bottom.
+
+| Format | Pixel data |
+|--------|------------|
+| `0` | One byte per pixel, 16,384 bytes |
+| `1` | Run-length encoded, sent in reply to request `01 01` |
+
+A run-length-encoded frame is a sequence of runs. The low nibble of a run's first byte is the pixel value:
+
+| First byte | Run length |
+|------------|------------|
+| below `0x70` | high nibble + 1 (1–7 pixels) |
+| `0x70` or above | next byte + 8 (8–135 pixels) |
 
 The screenshot tool optionally applies gamma correction:
 ```
