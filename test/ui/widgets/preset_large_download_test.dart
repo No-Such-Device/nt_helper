@@ -8,6 +8,9 @@ import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_midi_command/flutter_midi_command.dart';
+import 'package:flutter_midi_command_platform_interface/method_channel_midi_command.dart';
+import 'package:flutter_midi_command_platform_interface/src/pigeon/midi_api.g.dart'
+    as pigeon;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -19,6 +22,8 @@ import 'package:nt_helper/ui/widgets/preset_browser_dialog.dart';
 import 'package:nt_helper/ui/widgets/preset_package_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+const _pigeonReceiveChannel =
+    'dev.flutter.pigeon.flutter_midi_command_platform_interface.MidiFlutterApi.onDataReceived';
 const _file = '/Presets/QA/synthetic.json';
 const _sizeGate = 38421;
 
@@ -102,13 +107,14 @@ Uint8List _fileFrame(Iterable<int> bytes) => _frame(0x7a, [
   for (final byte in bytes) ...[byte >> 4, byte & 15],
 ]);
 
-typedef _Packet = ({int offset, Uint8List data});
+typedef _Packet = ({int offset, Uint8List data, ByteData? encoded});
 
 class _Transport {
   _Transport(this.input);
 
   final File input;
   final executable = Platform.environment['NT_SD_NATIVE_PARSER'];
+  final usesPigeon = Platform.environment['NT_SD_NATIVE_PIGEON'] == '1';
 
   List<_Packet> relay(Uint8List raw, List<int> sizes) {
     final nativeParser = executable;
@@ -120,6 +126,7 @@ class _Transport {
         final end = min(start + sizes[index++ % sizes.length], raw.length);
         packets.add((
           offset: end,
+          encoded: null,
           data: Uint8List.sublistView(raw, start, end),
         ));
         start = end;
@@ -131,7 +138,7 @@ class _Transport {
       input.path,
       sizes.join(','),
     ], stdoutEncoding: null);
-    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expectSync(result.exitCode, 0, reason: '${result.stderr}');
     final bytes = result.stdout as Uint8List;
     final data = ByteData.sublistView(bytes);
     final packets = <_Packet>[];
@@ -139,9 +146,20 @@ class _Transport {
       final offset = data.getUint32(i);
       final length = data.getUint32(i + 4);
       i += 8;
+      final payload = Uint8List.sublistView(bytes, i, i + length);
+      final encoded = usesPigeon ? ByteData.sublistView(payload) : null;
+      final args = encoded == null
+          ? null
+          : pigeon.MidiFlutterApi.pigeonChannelCodec.decodeMessage(encoded)
+                as List<Object?>;
+      final nativePacket = args?.single as pigeon.MidiPacket?;
+      if (nativePacket != null) {
+        expectSync(nativePacket.device?.id, 'synthetic');
+      }
       packets.add((
         offset: offset,
-        data: Uint8List.sublistView(bytes, i, i + length),
+        data: nativePacket?.data ?? payload,
+        encoded: encoded,
       ));
       i += length;
     }
@@ -200,9 +218,10 @@ class _Export {
     true,
   );
   final midi = _Midi();
+  late DistingMidiManager manager;
   final disting = _Disting();
   bool listPreset = true;
-  bool deliverStaleOnNextDownload = false;
+  MethodChannelMidiCommand? pigeonReceiver;
   void Function()? deliverRemainder;
 
   Future<void> openBrowser() async {
@@ -229,11 +248,17 @@ class _Export {
     SharedPreferences.setMockInitialValues({'inter_message_delay_ms': 0});
     final prefs = await SharedPreferences.getInstance();
     await SettingsService().init();
-    when(() => midi.onMidiPacketReceived).thenAnswer((_) => incoming.stream);
+    if (transport.usesPigeon) {
+      pigeonReceiver = MethodChannelMidiCommand();
+      addTearDown(() => pigeon.MidiFlutterApi.setUp(null));
+    }
+    when(
+      () => midi.onMidiPacketReceived,
+    ).thenAnswer((_) => pigeonReceiver?.onMidiDataReceived ?? incoming.stream);
     when(
       () => midi.sendData(any(), deviceId: any(named: 'deviceId')),
     ).thenAnswer((call) => _send(call.positionalArguments.single as Uint8List));
-    final manager = DistingMidiManager(
+    manager = DistingMidiManager(
       midiCommand: midi,
       inputDevice: device,
       outputDevice: device,
@@ -271,18 +296,44 @@ class _Export {
     await openBrowser();
   }
 
-  void _emit(Uint8List data) => incoming.add(MidiPacket(data, 0, device));
+  void _emit(Uint8List data, {ByteData? encoded}) {
+    if (pigeonReceiver == null) {
+      incoming.add(MidiPacket(data, 0, device));
+      return;
+    }
+    final codec = pigeon.MidiFlutterApi.pigeonChannelCodec;
+    final message =
+        encoded ??
+        codec.encodeMessage([
+          pigeon.MidiPacket(
+            device: pigeon.MidiHostDevice(
+              id: device.id,
+              type: pigeon.MidiDeviceType.serial,
+            ),
+            data: data,
+            timestamp: 0,
+          ),
+        ]);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    unawaited(
+      messenger
+          .handlePlatformMessage(_pigeonReceiveChannel, message, null)
+          .then((reply) => expectSync(codec.decodeMessage(reply), isEmpty)),
+    );
+  }
 
   void _send(Uint8List packet) {
-    expect(packet.sublist(0, 6), [0xf0, 0, 0x21, 0x27, 0x6d, 0]);
-    expect(packet.last, 0xf7);
+    expectSync(packet.sublist(0, 6), [0xf0, 0, 0x21, 0x27, 0x6d, 0]);
+    expectSync(packet.last, 0xf7);
+    if (packet[6] == 0x7e) return;
     if (packet[6] == 0x22) {
       _emit(_frame(0x32, [...ascii.encode('1.21.0'), 0]));
       return;
     }
-    expect(packet[6], 0x7a);
-    expect(packet.length, lessThanOrEqualTo(1024));
-    expect(
+    expectSync(packet[6], 0x7a);
+    expectSync(packet.length, lessThanOrEqualTo(1024));
+    expectSync(
       packet.sublist(7, packet.length - 1).fold<int>(0, (a, b) => a + b) & 127,
       0,
     );
@@ -302,13 +353,9 @@ class _Export {
       );
       return;
     }
-    expect(op, 2);
-    expect(path, _file);
-    expect(packet.length, path.length + 10);
-    if (deliverStaleOnNextDownload) {
-      deliverStaleOnNextDownload = false;
-      deliverRemainder?.call();
-    }
+    expectSync(op, 2);
+    expectSync(path, _file);
+    expectSync(packet.length, path.length + 10);
     final reply = reads.length < replies.length
         ? replies[reads.length]
         : _Reply.complete;
@@ -337,12 +384,15 @@ class _Export {
     reads.add(read);
     void send(_Packet fragment) {
       read.delivered(fragment.data);
-      _emit(fragment.data);
+      _emit(fragment.data, encoded: fragment.encoded);
     }
 
     final packets = transport.relay(wire, splits);
+    if (reply == _Reply.missingEnd) {
+      deliverRemainder = () => _emit(Uint8List.fromList([0xf7]));
+    }
     if (reply == _Reply.pause || reply == _Reply.dribble) {
-      expect(packets.length, greaterThan(4));
+      expectSync(packets.length, greaterThan(4));
       send(packets.first);
       if (reply == _Reply.dribble) {
         for (var i = 1; i <= 2; i++) {
@@ -420,13 +470,9 @@ class _Export {
       await tester.pump(const Duration(milliseconds: 300));
       await tap(find.descendant(of: dialog, matching: find.text('Cancel')));
     }
-    if (cancelled) {
-      deliverStaleOnNextDownload = true;
-    } else {
-      await tester.pump(const Duration(seconds: 5));
-      deliverRemainder?.call();
-      await tester.pump();
-    }
+    if (!cancelled) await tester.pump(const Duration(seconds: 5));
+    deliverRemainder?.call();
+    await tester.pump();
     final started = tester.binding.clock.now();
     await openBrowser();
     await analyze();
@@ -439,7 +485,6 @@ class _Export {
         tester.binding.clock.now().difference(started),
         lessThan(const Duration(seconds: 5)),
       );
-      expect(deliverStaleOnNextDownload, isFalse);
     }
   }
 }
@@ -652,6 +697,101 @@ void main() {
         expect(export.picker.zip, isNull);
         await export.retry(cancelled: true);
         expect(export.error, isNull);
+      },
+    );
+  }
+
+  testWidgets('HOLD drains old download through an unrelated timeout', (
+    tester,
+  ) async {
+    final source = _syntheticPreset(384);
+    final export = _Export(
+      tester,
+      transport,
+      source,
+      source.length,
+      [_Reply.silent],
+      splits: [17, 23, 47],
+    );
+    await export.setUp();
+    await export.analyze();
+    expect(export.error, contains('timed out waiting for a reply'));
+    expect(export.error, contains('power-cycle the disting NT'));
+    expect(export.picker.zip, isNull);
+
+    final old = transport.relay(_fileFrame(source), [17, 23, 47]);
+    final nameOffset = utf8.decode(source).indexOf('Synthetic');
+    source.setRange(nameOffset, nameOffset + 9, ascii.encode('Different'));
+    export._emit(old.first.data, encoded: old.first.encoded);
+    await tester.pump();
+    final unrelated = expectLater(
+      export.manager.exchangePatchMessage(_frame(0x7e, []), (_) => false),
+      throwsA(isA<TimeoutException>()),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await unrelated;
+    for (final fragment in old.skip(1)) {
+      export._emit(fragment.data, encoded: fragment.encoded);
+    }
+    await tester.pump();
+    export.deliverRemainder = null;
+    final listing = expectLater(
+      export.manager.requestDirectoryListing('/Presets/QA'),
+      completes,
+    );
+    await tester.pump();
+    await listing;
+    await export.retry();
+  });
+
+  for (final packaging in [false, true]) {
+    testWidgets(
+      'HOLD endpoint closed before header during ${packaging ? 'packaging' : 'analysis'}',
+      (tester) async {
+        final source = _syntheticPreset(384);
+        final export = _Export(
+          tester,
+          transport,
+          source,
+          source.length,
+          [if (packaging) _Reply.complete, _Reply.silent],
+          splits: [17, 23, 47],
+        );
+        await export.setUp();
+        if (packaging) {
+          await export.analyze();
+          expect(export.error, isNull);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Create Package'));
+        } else {
+          await export.begin();
+        }
+        await export.until(() => export.reads.length == (packaging ? 2 : 1));
+        export.manager.dispose();
+        await export.until(() => export.error != null);
+        expect(export.error, contains('MIDI disconnected during SD download'));
+        expect(export.picker.zip, isNull);
+        expect(export.operations, [
+          1,
+          2,
+          if (packaging) ...[1, 2],
+        ]);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        final recovered = _Export(
+          tester,
+          transport,
+          source,
+          source.length,
+          [_Reply.complete],
+          splits: [17, 23, 47],
+        );
+        await recovered.setUp();
+        await recovered.analyze();
+        expect(recovered.error, isNull);
+        await recovered.package();
+        recovered.checkZip();
+        expect(recovered.operations, [1, 2, 1, 2]);
       },
     );
   }

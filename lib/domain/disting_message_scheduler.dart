@@ -48,10 +48,11 @@ enum ResponseAttributionPolicy {
 }
 
 final class AmbiguousResponseAttributionException extends StateError {
-  AmbiguousResponseAttributionException()
+  AmbiguousResponseAttributionException({bool sdCard = false})
     : super(
         'Cannot establish response attribution because an earlier request may '
-        'still respond.',
+        'still respond.'
+        '${sdCard ? ' ${SdCardDownloadException.recoveryInstructions}' : ''}',
       );
 }
 
@@ -182,8 +183,8 @@ final class _ResponseDebt {
 /// to the replacement. Strict callers are always tracked. Ordinary 0x40 reads
 /// are also tracked because their late same-slot responses are indistinguishable
 /// from a strict respecification readback. Debt remains until matching packets
-/// drain it; elapsed time alone cannot make an otherwise indistinguishable
-/// packet safe to attribute.
+/// drain it. A confirmed Darwin endpoint loss also retires download debt.
+/// Elapsed time cannot make an indistinguishable packet safe to attribute.
 final class _StrictResponseAttribution {
   _ScheduledRequest? _activeRequest;
   final List<_ResponseDebt> _responseDebt = [];
@@ -278,13 +279,14 @@ final class _StrictResponseAttribution {
     return true;
   }
 
-  void drainDownloadReply(int sysExId) {
-    final index = _responseDebt.indexWhere(
-      (debt) =>
-          debt.key.sysExId == sysExId &&
-          debt.key.sdCardOperation == SdCardOperation.fileDownload,
+  bool get hasPendingDownload => _responseDebt.any(
+    (debt) => debt.key.sdCardOperation == SdCardOperation.fileDownload,
+  );
+
+  void retireDownloadReply() {
+    _responseDebt.removeWhere(
+      (debt) => debt.key.sdCardOperation == SdCardOperation.fileDownload,
     );
-    if (index != -1) _responseDebt.removeAt(index);
   }
 
   bool _tracksResponseDebt(_ScheduledRequest request) =>
@@ -738,11 +740,9 @@ class DistingMessageScheduler {
   /// Does NOT affect the current request - caller is responsible for that.
   void _resetInternalState() {
     if (_disposed) return;
-    // Clear any partial SysEx data
-    _resetSysExFrame();
-
-    // Reset consecutive timeout counter
     _consecutiveTimeouts = 0;
+    if (_hasPendingDownloadFrame) return;
+    _resetSysExFrame();
 
     // Re-establish subscription
     _subscription?.cancel();
@@ -809,9 +809,10 @@ class DistingMessageScheduler {
 
     // Try to reconnect the devices
     try {
-      _midi.connectToDevice(_inputDevice);
+      await _midi.connectToDevice(_inputDevice);
+      if (_disposed) return;
       if (_outputDevice.id != _inputDevice.id) {
-        _midi.connectToDevice(_outputDevice);
+        await _midi.connectToDevice(_outputDevice);
       }
       // If reconnect succeeded, clear the broken flag
       _deviceConnectionSuspectedBroken = false;
@@ -862,10 +863,13 @@ class DistingMessageScheduler {
     }
 
     if (_downloadFrame case final frame?) {
-      _finishDownloadFrame(frame.interrupted('receive interrupted'));
+      _finishDownloadFrame(
+        error: frame.interrupted('receive interrupted'),
+        drainTail: true,
+      );
       return;
     }
-    _resetSysExFrame();
+    _resetUncorrelatedSysExFrame();
     request.timeoutTimer?.cancel();
     request.stopwatch.stop();
     if (request.replayPolicy == RequestReplayPolicy.never) {
@@ -892,7 +896,7 @@ class DistingMessageScheduler {
     final request = _currentRequest;
     if (request == null || request.downloadBytes == null) return;
     if (_downloadFrame case final frame?) {
-      _finishDownloadFrame(frame.interrupted('MIDI disconnected'));
+      _finishDownloadFrame(error: frame.interrupted('MIDI disconnected'));
       return;
     }
     _resetSysExFrame();
@@ -952,7 +956,7 @@ class DistingMessageScheduler {
     bool Function(Uint8List)? rawResponseMatcher,
   }) {
     if (_disposed) {
-      return Future<T?>.error(StateError('Scheduler disposed'));
+      return Future<T?>.error(_closedRequestError(key));
     }
     final completer = Completer<T?>();
     final request = _ScheduledRequest(
@@ -991,7 +995,7 @@ class DistingMessageScheduler {
     return completer.future;
   }
 
-  void dispose() {
+  void dispose({bool darwinEndpointsRemoved = false}) {
     if (_disposed) return;
     _disposed = true;
     _subscription?.cancel();
@@ -1003,16 +1007,16 @@ class DistingMessageScheduler {
     _retryTimer = null;
     final current = _currentRequest;
     final download = _downloadFrame;
-    if (download != null && current != null) {
-      _strictAttribution.markResponse(current);
-    }
     _resetSysExFrame();
     _demux.clear();
     _finishResponseAttribution(current);
+    if (darwinEndpointsRemoved) {
+      _strictAttribution.retireDownloadReply();
+    }
     if (current != null && !current.completer.isCompleted) {
       current.completer.completeError(
-        download?.interrupted('MIDI connection closed') ??
-            StateError('Scheduler disposed'),
+        download?.interrupted('MIDI disconnected') ??
+            _closedRequestError(current.key),
       );
     }
     current?.dispose();
@@ -1022,12 +1026,17 @@ class DistingMessageScheduler {
     // Fail all pending requests
     for (final request in _queue) {
       if (!request.completer.isCompleted) {
-        request.completer.completeError(StateError('Scheduler disposed'));
+        request.completer.completeError(_closedRequestError(request.key));
       }
       request.dispose();
     }
     _queue.clear();
   }
+
+  Object _closedRequestError(RequestKey key) =>
+      key.sdCardOperation == SdCardOperation.fileDownload
+      ? const SdCardDownloadException('MIDI disconnected during SD download.')
+      : StateError('Scheduler disposed');
 
   // ---------------------------------------------------------------------------
   // Core processing logic
@@ -1071,7 +1080,9 @@ class DistingMessageScheduler {
         !request.attributionStarted) {
       if (!_strictAttribution.begin(request)) {
         request.completer.completeError(
-          AmbiguousResponseAttributionException(),
+          AmbiguousResponseAttributionException(
+            sdCard: request.key.sdCardOperation != null,
+          ),
         );
         _finishCurrentRequest();
         return;
@@ -1159,9 +1170,10 @@ class DistingMessageScheduler {
       _retryTimer = null;
       request.stopwatch.stop();
       if (_downloadFrame != null) {
-        _strictAttribution.markResponse(request);
+        _drainDownloadTail();
+      } else {
+        _resetUncorrelatedSysExFrame();
       }
-      _resetSysExFrame();
       if (request.attributionStarted) {
         _demux.discardActive();
       } else {
@@ -1299,10 +1311,13 @@ class DistingMessageScheduler {
     final request = _currentRequest;
 
     if (_downloadFrame case final frame?) {
-      _finishDownloadFrame(frame.interrupted('timed out'));
+      _finishDownloadFrame(
+        error: frame.interrupted('timed out'),
+        drainTail: true,
+      );
       return;
     }
-    _resetSysExFrame();
+    _resetUncorrelatedSysExFrame();
 
     // Guard against race conditions where response arrived just before timeout
     if (request == null || request.completer.isCompleted) {
@@ -1316,7 +1331,8 @@ class DistingMessageScheduler {
       _demux.discardActive();
       request.completer.completeError(
         SdCardDownloadException(
-          'SD download timed out waiting for a reply ($bytes bytes expected).',
+          'SD download timed out waiting for a reply ($bytes bytes expected). '
+          '${SdCardDownloadException.recoveryInstructions}',
         ),
       );
       _finishCurrentRequest();
@@ -1549,20 +1565,11 @@ class DistingMessageScheduler {
       return;
     }
     _sysExBuffer.add(byte);
-    if (_sysExBuffer.length != 9 ||
-        _sysExBuffer[1] != kExpertSleepersManufacturerId[0] ||
-        _sysExBuffer[2] != kExpertSleepersManufacturerId[1] ||
-        _sysExBuffer[3] != kExpertSleepersManufacturerId[2] ||
-        _sysExBuffer[4] != kDistingNTPrefix ||
-        _sysExBuffer[5] != _sysExId ||
-        _sysExBuffer[6] !=
-            DistingNTRespMessageType.respDirectoryListing.value ||
-        _sysExBuffer[7] != 0 ||
-        _sysExBuffer[8] != SdCardOperation.fileDownload.code) {
-      return;
-    }
+    if (_sysExBuffer.length != 9 || !_isDownloadHeaderPrefix) return;
 
-    if (_currentRequest?.downloadBytes case final bytes?) {
+    if (_strictAttribution.hasPendingDownload) {
+      _drainingDownload = true;
+    } else if (_currentRequest?.downloadBytes case final bytes?) {
       _downloadFrame = FileDownloadDecoder(bytes);
     } else if (_currentRequest?.key.sdCardOperation ==
             SdCardOperation.fileDownload ||
@@ -1574,11 +1581,43 @@ class DistingMessageScheduler {
     _sysExBuffer.clear();
   }
 
+  bool get _isDownloadHeaderPrefix {
+    if (_sysExBuffer.isEmpty || _sysExBuffer.length > 9) return false;
+    final header = [
+      0xf0,
+      ...kExpertSleepersManufacturerId,
+      kDistingNTPrefix,
+      _sysExId,
+      DistingNTRespMessageType.respDirectoryListing.value,
+      0,
+      SdCardOperation.fileDownload.code,
+    ];
+    for (var i = 0; i < _sysExBuffer.length; i++) {
+      if (_sysExBuffer[i] != header[i]) return false;
+    }
+    return true;
+  }
+
+  bool get _hasPendingDownloadFrame =>
+      _drainingDownload ||
+      ((_strictAttribution.hasPendingDownload ||
+              _currentRequest?.downloadBytes != null) &&
+          _isDownloadHeaderPrefix);
+
+  void _resetUncorrelatedSysExFrame() {
+    if (!_hasPendingDownloadFrame) _resetSysExFrame();
+  }
+
+  void _drainDownloadTail() {
+    _downloadFrame = null;
+    _drainingDownload = true;
+  }
+
   void _completeSysExFrame() {
     if (_downloadFrame != null) {
       _finishDownloadFrame();
     } else if (_drainingDownload) {
-      _strictAttribution.drainDownloadReply(_sysExId);
+      _strictAttribution.retireDownloadReply();
       _resetSysExFrame();
     } else {
       _sysExBuffer.add(0xf7);
@@ -1590,7 +1629,7 @@ class DistingMessageScheduler {
 
   void _abortSysExFrame() {
     if (_downloadFrame case final frame?) {
-      _finishDownloadFrame(frame.interrupted('missing terminator'));
+      _finishDownloadFrame(error: frame.interrupted('missing terminator'));
     } else {
       _resetSysExFrame();
     }
@@ -1603,13 +1642,18 @@ class DistingMessageScheduler {
     _downloadFrame = null;
   }
 
-  void _finishDownloadFrame([SdCardDownloadException? error]) {
+  void _finishDownloadFrame({
+    SdCardDownloadException? error,
+    bool drainTail = false,
+  }) {
     final frame = _downloadFrame!;
     final request = _currentRequest!;
-    _resetSysExFrame();
-    // The matching reply header has arrived. Trailing data cannot become a
-    // second reply without a new F0, even when we discard before its F7.
-    _strictAttribution.markResponse(request);
+    if (drainTail) {
+      _drainDownloadTail();
+    } else {
+      _resetSysExFrame();
+    }
+    if (error == null) _strictAttribution.markResponse(request);
     _demux.discardActive();
     request.stopwatch.stop();
     _consecutiveTimeouts = 0;

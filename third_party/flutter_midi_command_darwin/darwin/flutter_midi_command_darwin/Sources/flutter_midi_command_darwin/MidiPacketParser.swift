@@ -15,9 +15,9 @@ import Foundation
 ///    incomplete message and starts a new one.
 /// 3. System Common 0xF1/0xF2/0xF3 *clears* the running status and starts a new message;
 ///    0xF6 clears it and is emitted immediately.
-/// 4. 0xF0 starts a SysEx. Only a received 0xF7 completes it. Other status bytes
-///    abort it and are re-dispatched. Oversized ordinary messages are discarded.
-///    Disting NT SD downloads are streamed in bounded fragments for the app's
+/// 4. 0xF0 starts a SysEx. Ordinary frames are repaired with 0xF7 if interrupted
+///    or capped. A potentially ambiguous SD reply needs a received 0xF7.
+///    Disting NT downloads are streamed in bounded fragments for the app's
 ///    request-aware receiver, which validates the advertised size and terminator.
 /// 5. 0xF7 outside a SysEx, and 0xF4/0xF5, clear the running status and emit nothing. A
 ///    status byte is never latched before it has been classified - the previous parser
@@ -97,7 +97,11 @@ final class MidiPacketParser {
                 discardSysEx()
                 return
             }
-            if streamingDownload { emitSysExBytes(timestamp: timestamp) }
+            if streamingDownload {
+                emitSysExBytes(timestamp: timestamp)
+            } else if sysExBuffer.count < 7 || !couldBeDownloadReply {
+                repairOrdinarySysEx(timestamp: timestamp)
+            }
             discardSysEx()
         }
 
@@ -145,8 +149,13 @@ final class MidiPacketParser {
                 }
             } else if sysExBuffer.count == 9 && isDistingDownload {
                 streamingDownload = true
-            } else if sysExBuffer.count >= sysExCap {
-                discardSysEx()
+            } else if sysExBuffer.count >= sysExCap - 1 {
+                if !couldBeDownloadReply {
+                    repairOrdinarySysEx(timestamp: timestamp)
+                    discardSysEx()
+                } else if sysExBuffer.count >= max(sysExCap, 9) {
+                    discardSysEx()
+                }
             }
             return
         }
@@ -186,6 +195,21 @@ final class MidiPacketParser {
     private var isDistingDownload: Bool {
         sysExBuffer.prefix(5).elementsEqual([0xF0, 0, 0x21, 0x27, 0x6D]) &&
             sysExBuffer[6...8].elementsEqual([0x7A, 0, 2])
+    }
+
+    // An SD error has no operation byte and may belong to a download.
+    private var couldBeDownloadReply: Bool {
+        let prefix: [UInt8] = [0xF0, 0, 0x21, 0x27, 0x6D]
+        guard sysExBuffer.prefix(5).elementsEqual(prefix.prefix(sysExBuffer.count)) else {
+            return false
+        }
+        guard sysExBuffer.count > 6 else { return true }
+        guard sysExBuffer[6] == 0x7A else { return false }
+        return sysExBuffer.count < 9 || sysExBuffer[7] != 0 || sysExBuffer[8] == 2
+    }
+
+    private func repairOrdinarySysEx(timestamp: UInt64) {
+        onPacket(Array(sysExBuffer.prefix(sysExCap - 1)) + [0xF7], timestamp)
     }
 
     private func emitSysExBytes(timestamp: UInt64) {

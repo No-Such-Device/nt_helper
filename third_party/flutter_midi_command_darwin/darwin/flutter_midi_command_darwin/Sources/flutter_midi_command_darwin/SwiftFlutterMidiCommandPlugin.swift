@@ -281,6 +281,7 @@ public class SwiftFlutterMidiCommandPlugin: NSObject, FlutterPlugin, MidiHostApi
             }
         } else // if type == "native" || if type == "virtual"
         {
+            connectedDevices[deviceId]?.close()
             let device = (type == "native" || type == "network" || type == "serial" || type.lowercased() == "ble" || type.lowercased() == "bluetooth") ? ConnectedNativeDevice(id: deviceId, type: type, streamHandler: rxStreamHandler, client: midiClient, ports:ports)
             : ConnectedVirtualDevice(id: deviceId, type: type, streamHandler: rxStreamHandler, client: midiClient, ports:ports)
             midiDebugLog("connected to \(device) \(deviceId)")
@@ -672,7 +673,9 @@ public class SwiftFlutterMidiCommandPlugin: NSObject, FlutterPlugin, MidiHostApi
 
         switch notification.messageID {
         case .msgSetupChanged, .msgObjectAdded, .msgObjectRemoved, .msgPropertyChanged:
-            refreshMidiSetupSnapshot()
+            DispatchQueue.main.async { [weak self] in
+                self?.refreshMidiSetupSnapshot()
+            }
         default:
             break
         }
@@ -919,6 +922,9 @@ class ConnectedVirtualOrNativeDevice : ConnectedDevice {
     var outEndpoint : MIDIEndpointRef?
     var inSource : MIDIEndpointRef?
     var deviceInfo: MidiHostDevice
+    // Open/close and delivery use the main queue. CoreMIDI callbacks may
+    // already have enqueued packets when a port is closed.
+    private var receiveClosed = false
 
     init(id:String, type:String, streamHandler:StreamHandler, client: MIDIClientRef, ports:[Port]?) {
         self.client = client
@@ -993,24 +999,18 @@ class ConnectedVirtualOrNativeDevice : ConnectedDevice {
     }
 
     override func close() {
-        // We did not create the endpoint so we should not dispose it.
-        // if let oEP = outEndpoint {
-        //   MIDIEndpointDispose(oEP)
-        // }
-
-        if let iS = inSource {
-            MIDIPortDisconnectSource(inputPort, iS)
+        guard !receiveClosed else { return }
+        receiveClosed = true
+        if inputPort != 0 {
+            if let inSource { MIDIPortDisconnectSource(inputPort, inSource) }
+            MIDIPortDispose(inputPort)
         }
-
-        MIDIPortDispose(inputPort)
-        MIDIPortDispose(outputPort)
+        if outputPort != 0 { MIDIPortDispose(outputPort) }
     }
 
     private lazy var midiPacketParser = MidiPacketParser { [weak self] bytes, timestamp in
-        guard let self else {
-            return
-        }
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.receiveClosed else { return }
             self.streamHandler.send(
                 data: MidiPacket(
                     device: self.deviceInfo,
@@ -1132,8 +1132,8 @@ class ConnectedNativeDevice : ConnectedVirtualOrNativeDevice {
 
 
         // MIDI Input with handler
-        MIDIInputPortCreateWithBlock(client, "FlutterMidiCommand_InPort" as CFString, &inputPort) { (packetList, srcConnRefCon) in
-            self.handlePacketList(packetList, srcConnRefCon: srcConnRefCon)
+        MIDIInputPortCreateWithBlock(client, "FlutterMidiCommand_InPort" as CFString, &inputPort) { [weak self] (packetList, srcConnRefCon) in
+            self?.handlePacketList(packetList, srcConnRefCon: srcConnRefCon)
         }
 
         // MIDI output
@@ -1184,19 +1184,6 @@ class ConnectedNativeDevice : ConnectedVirtualOrNativeDevice {
         }
     }
 
-    override func close() {
-        /*
-         if let oEP = outEndpoint {
-         MIDIEndpointDispose(oEP)
-         }
-         */
-        if let iS = inSource {
-            MIDIPortDisconnectSource(inputPort, iS)
-        }
-
-        MIDIPortDispose(inputPort)
-        MIDIPortDispose(outputPort)
-    }
 
 }
 
@@ -1214,8 +1201,8 @@ class ConnectedVirtualDevice : ConnectedVirtualOrNativeDevice {
         name = displayName(endpoint: outEndpoint ?? inSource ?? 0);
 
         // MIDI Input with handler
-        MIDIInputPortCreateWithBlock(client, "FlutterMidiCommand_InPort" as CFString, &inputPort) { (packetList, srcConnRefCon) in
-            self.handlePacketList(packetList, srcConnRefCon: srcConnRefCon)
+        MIDIInputPortCreateWithBlock(client, "FlutterMidiCommand_InPort" as CFString, &inputPort) { [weak self] (packetList, srcConnRefCon) in
+            self?.handlePacketList(packetList, srcConnRefCon: srcConnRefCon)
         }
 
         // MIDI output

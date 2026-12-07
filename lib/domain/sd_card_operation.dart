@@ -57,6 +57,10 @@ class SdCardOperationException implements Exception {
 final class SdCardDownloadException implements Exception {
   const SdCardDownloadException(this.message);
 
+  static const recoveryInstructions =
+      'If the reply never arrives, power-cycle the disting NT and its MIDI '
+      'interface, reopen NT Helper, then retry.';
+
   static const maxFileBytes = 50 * 1024 * 1024;
 
   final String message;

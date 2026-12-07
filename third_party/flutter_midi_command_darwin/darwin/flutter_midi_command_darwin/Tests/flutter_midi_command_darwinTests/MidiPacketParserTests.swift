@@ -106,14 +106,14 @@ final class MidiPacketParserTests: XCTestCase {
     func testSysExIsAbortedByAChannelStatusByteWhichIsThenRedispatched() {
         XCTAssertEqual(
             parse([0xF0, 0x01, 0x02, 0x90, 0x3C, 0x64]),
-            [[0x90, 0x3C, 0x64]]
+            [[0xF0, 0x01, 0x02, 0xF7], [0x90, 0x3C, 0x64]]
         )
     }
 
-    func testSecondSysExStartDiscardsTheFirstFrame() {
+    func testSecondSysExStartRepairsTheFirstOrdinaryFrame() {
         XCTAssertEqual(
             parse([0xF0, 0x01, 0x02, 0xF0, 0x03, 0xF7]),
-            [[0xF0, 0x03, 0xF7]]
+            [[0xF0, 0x01, 0x02, 0xF7], [0xF0, 0x03, 0xF7]]
         )
     }
 
@@ -133,7 +133,7 @@ final class MidiPacketParserTests: XCTestCase {
         parser.parse(data: Data([0xF0] + [UInt8](repeating: 0x01, count: 70_000)), timestamp: 0)
         parser.parse(data: Data([0x90, 0x3C, 0x64]), timestamp: 0)
 
-        XCTAssertEqual(packets, [[0x90, 0x3C, 0x64]])
+        XCTAssertEqual(packets, [[0xF0] + [UInt8](repeating: 0x01, count: 62) + [0xF7], [0x90, 0x3C, 0x64]])
     }
 
     func testDownloadFragmentsAreBoundedAndEndOnlyAtTheRealTerminator() {
@@ -159,6 +159,33 @@ final class MidiPacketParserTests: XCTestCase {
         parser.parse(data: Data(header + [1, 0xF8, 2]), timestamp: 0)
         parser.parse(data: Data(header + [3, 4, 0xF7]), timestamp: 1)
         XCTAssertEqual(packets, [header + [1], [0xF8], [2], header + [3, 4, 0xF7]])
+    }
+
+    func testInterruptedAmbiguousSdHeadersNeverGainATerminator() {
+        let header: [UInt8] = [0xF0, 0, 0x21, 0x27, 0x6D, 17, 0x7A]
+        for partial in [header, header + [0], header + [1, 0x41]] {
+            var packets: [[UInt8]] = []
+            let parser = MidiPacketParser { bytes, _ in packets.append(bytes) }
+            parser.parse(data: Data(partial.prefix(5)), timestamp: 0)
+            parser.parse(data: Data(partial.dropFirst(5) + [0xF8]), timestamp: 1)
+            parser.parse(data: Data([0xF0, 0x7D, 2, 0xF7]), timestamp: 2)
+            XCTAssertEqual(packets, [[0xF8], [0xF0, 0x7D, 2, 0xF7]])
+        }
+    }
+
+    func testInterruptedShortOrdinaryFramesRetainLegacyRepair() {
+        XCTAssertEqual(
+            parse([0xF0, 0xF0, 0x00, 0x21, 0x90, 0x3C, 0x64]),
+            [[0xF0, 0xF7], [0xF0, 0x00, 0x21, 0xF7], [0x90, 0x3C, 0x64]]
+        )
+    }
+
+    func testInterruptedNonDownloadSdSuccessUsesOrdinaryRecovery() {
+        let listing: [UInt8] = [0xF0, 0, 0x21, 0x27, 0x6D, 17, 0x7A, 0, 1]
+        XCTAssertEqual(
+            parse(listing + [0xF0, 0x7D, 0xF7]),
+            [listing + [0xF7], [0xF0, 0x7D, 0xF7]]
+        )
     }
 
     // MARK: - State across calls

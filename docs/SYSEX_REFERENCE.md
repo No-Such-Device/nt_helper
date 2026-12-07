@@ -1214,13 +1214,25 @@ A read allows 10 seconds for the reply header or between payload fragments.
 The overall limit is the smaller of five minutes and 10 seconds plus
 `ceil((2 * fileSize + 10) / 2500)` seconds. This allows for the DIN MIDI rate
 of 3,125 wire bytes per second on smaller files. Larger files may require a
-faster link. If the reply has started, cancellation and failure discard its
-trailing bytes until a new message begins. If the reply never starts, the
-scheduler blocks new SD requests until the late reply drains. The device
-protocol provides no request ID for attributing a late reply.
+faster link. An interrupted read drops the decoded data immediately. The
+scheduler blocks SD requests on that connection while a reply is outstanding.
+A matching late reply clears the block when its real `F7` arrives. Unrelated
+request timeouts leave that reply's framing intact. The device protocol has no
+request ID, so even two same-size replies can contain different data.
 
-The [Darwin download test](../scripts/test-sd-download-darwin.sh) exercises
-both File Browser Export reads with synthetic presets up to 256 KiB.
+If the module stays silent, power-cycle the disting NT and any separate MIDI
+interface, then reopen NT Helper and retry. On macOS and iOS, the app can also
+recover a CoreMIDI serial connection after it observes both endpoints disappear
+and reopens them. Closing the old CoreMIDI input port stops its callbacks from
+delivering queued data. A fresh port cannot identify old bytes replayed onto
+the new connection by the module or an adapter. Power-cycling the source and
+any buffering adapter removes that ambiguity. An app-level MIDI reconnect
+alone leaves the block in place. NT Helper never reissues the failed read.
+
+The [Darwin download test](../scripts/test-sd-download-darwin.sh) runs the
+shared macOS and iOS parser tests and feeds synthetic CoreMIDI packet lists
+through the native plug-in and Pigeon into both File Browser Export reads.
+The largest preset fixture is 256 KiB.
 
 ---
 

@@ -396,9 +396,14 @@ class DistingMidiManager
   }
 
   @override
-  void dispose() {
+  void dispose() => _dispose();
+
+  void disposeAfterDarwinEndpointRemoval() =>
+      _dispose(darwinEndpointsRemoved: true);
+
+  void _dispose({bool darwinEndpointsRemoved = false}) {
     _scheduler.clearCcCallback();
-    _scheduler.dispose();
+    _scheduler.dispose(darwinEndpointsRemoved: darwinEndpointsRemoved);
   }
 
   @override
