@@ -283,7 +283,9 @@ class _MovablePhysicalIONodeState extends State<MovablePhysicalIONode> {
       padding: const EdgeInsets.symmetric(horizontal: 8.0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: widget.isInput
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
         children: [
           for (int i = 0; i < widget.ports.length; i++)
             _buildPortRow(widget.ports[i], i),

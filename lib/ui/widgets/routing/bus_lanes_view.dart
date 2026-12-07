@@ -291,6 +291,37 @@ class _BusLanesViewState extends State<BusLanesView> {
                                           ),
                                         ),
                                       ),
+                                      Positioned(
+                                        left: 0,
+                                        top: m.railsBottom,
+                                        width: m.contentWidth,
+                                        height: m.footerHeight,
+                                        child: Stack(
+                                          children: [
+                                            for (
+                                              var column = 0;
+                                              column < m.columnCount;
+                                              column++
+                                            )
+                                              Positioned(
+                                                left:
+                                                    m.columnX(column) -
+                                                    BusLanesMetrics.railWidth /
+                                                        2,
+                                                width:
+                                                    BusLanesMetrics.railWidth,
+                                                top: 0,
+                                                bottom: 0,
+                                                child: _buildColumnLabelCell(
+                                                  column: column,
+                                                  data: data,
+                                                  theme: theme,
+                                                  isTop: false,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
                                       if (state.deviceIoProfile
                                           .hasSameBusLayout(
                                             DeviceIoProfile.distingExtended,
@@ -361,8 +392,28 @@ class _BusLanesViewState extends State<BusLanesView> {
                     top: 0,
                     left: 0,
                     right: 0,
-                    height: BusLanesMetrics.headerHeight,
-                    child: IgnorePointer(
+                    height: m.headerHeight,
+                    child: Listener(
+                      behavior: HitTestBehavior.translucent,
+                      onPointerDown: (event) {
+                        if (_canvasPanDevices.contains(event.kind) &&
+                            event.buttons == kPrimaryButton &&
+                            event.localPosition.dx >=
+                                BusLanesMetrics.gutterWidth) {
+                          _canvasPanPointers.add(event.pointer);
+                        }
+                      },
+                      onPointerMove: (event) {
+                        if (_isCanvasPanMove(event)) {
+                          _panCanvasBy(event.delta);
+                        }
+                      },
+                      onPointerUp: (event) {
+                        _canvasPanPointers.remove(event.pointer);
+                      },
+                      onPointerCancel: (event) {
+                        _canvasPanPointers.remove(event.pointer);
+                      },
                       child: ClipRect(
                         child: ColoredBox(
                           color: theme.colorScheme.surface,
@@ -383,22 +434,11 @@ class _BusLanesViewState extends State<BusLanesView> {
                                     width: BusLanesMetrics.railWidth,
                                     top: 0,
                                     bottom: 0,
-                                    child: Center(
-                                      child: Text(
-                                        column == 0
-                                            ? '—'
-                                            : column == m.columnCount - 1
-                                            ? '＋'
-                                            : data.rails[column - 1].label,
-                                        key: ValueKey('bus-header-$column'),
-                                        style: TextStyle(
-                                          color: theme
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
+                                    child: _buildColumnLabelCell(
+                                      column: column,
+                                      data: data,
+                                      theme: theme,
+                                      isTop: true,
                                     ),
                                   ),
                               ],
@@ -431,6 +471,68 @@ class _BusLanesViewState extends State<BusLanesView> {
           },
         ),
       ),
+    );
+  }
+
+  Widget _buildColumnLabelCell({
+    required int column,
+    required _BusLanesData data,
+    required ThemeData theme,
+    required bool isTop,
+  }) {
+    final m = data.metrics;
+    final key = ValueKey('${isTop ? 'bus-header' : 'bus-footer'}-$column');
+    final style = TextStyle(
+      color: theme.colorScheme.onSurfaceVariant,
+      fontSize: 11,
+      fontWeight: FontWeight.bold,
+    );
+
+    if (column == 0 || column == m.columnCount - 1) {
+      final symbol = column == 0 ? '—' : '＋';
+      final alignment = !m.verticalLabels
+          ? Alignment.center
+          : (isTop ? Alignment.bottomCenter : Alignment.topCenter);
+      return Padding(
+        padding: m.verticalLabels
+            ? EdgeInsets.only(bottom: isTop ? 6 : 0, top: isTop ? 0 : 6)
+            : EdgeInsets.zero,
+        child: Align(
+          alignment: alignment,
+          child: Text(symbol, key: key, style: style),
+        ),
+      );
+    }
+
+    final rail = data.rails[column - 1];
+    final text = Text(rail.label, key: key, maxLines: 1, style: style);
+    Widget content;
+    if (m.verticalLabels) {
+      content = Padding(
+        padding: EdgeInsets.fromLTRB(2, isTop ? 4 : 6, 2, isTop ? 6 : 4),
+        child: Align(
+          alignment: isTop ? Alignment.bottomCenter : Alignment.topCenter,
+          child: RotatedBox(
+            quarterTurns: 3,
+            child: FittedBox(fit: BoxFit.scaleDown, child: text),
+          ),
+        ),
+      );
+    } else {
+      content = Center(child: text);
+    }
+
+    if (rail.customName != null) {
+      content = Tooltip(message: rail.codeLabel, child: content);
+    }
+
+    return Semantics(
+      header: true,
+      label: rail.customName == null
+          ? rail.codeLabel
+          : '${rail.codeLabel}, ${rail.customName}',
+      excludeSemantics: true,
+      child: content,
     );
   }
 
@@ -511,7 +613,7 @@ class _BusLanesViewState extends State<BusLanesView> {
       for (var i = 0; i < data.cards.length; i++)
         data.cards[i].id: m.cardHeights[i],
     };
-    var y = BusLanesMetrics.headerHeight;
+    var y = m.headerHeight;
     for (final id in ids) {
       tops[id] = y;
       y += heightById[id]!;
@@ -1112,7 +1214,7 @@ class _BusLanesViewState extends State<BusLanesView> {
     setState(() => _lastAssignment = result);
   }
 
-  String _busLabel(int bus) {
+  String _busCodeLabel(int bus) {
     if (bus <= 0) return 'None';
     final local = _lastProfile.localNumber(bus);
     if (_lastProfile.isInput(bus)) return 'I$local';
@@ -1206,8 +1308,15 @@ class _BusLanesViewState extends State<BusLanesView> {
                     : inputs[s].length + outputs[s].length) *
                 BusLanesMetrics.portRowHeight,
     ];
+    final hasCustomNames = deviceIoProfile.hasCustomBusNames;
+    final headerHeight = hasCustomNames
+        ? BusLanesMetrics.verticalHeaderHeight
+        : BusLanesMetrics.compactHeaderHeight;
+    final footerHeight = hasCustomNames
+        ? BusLanesMetrics.verticalFooterHeight
+        : BusLanesMetrics.compactFooterHeight;
     final cardTops = <double>[];
-    var y = BusLanesMetrics.headerHeight;
+    var y = headerHeight;
     for (final h in cardHeights) {
       cardTops.add(y);
       y += h;
@@ -1216,6 +1325,9 @@ class _BusLanesViewState extends State<BusLanesView> {
       columnCount: 2 + visible.length, // None + lanes + "＋"
       cardTops: cardTops,
       cardHeights: cardHeights,
+      headerHeight: headerHeight,
+      footerHeight: footerHeight,
+      verticalLabels: hasCustomNames,
     );
     _lastMetrics = metrics;
 
@@ -1327,11 +1439,15 @@ class _BusLanesViewState extends State<BusLanesView> {
           );
         }
       }
+      final codeLabel = _busCodeLabel(b);
+      final customName = deviceIoProfile.customBusName(b);
       rails.add(
         BusRailRender(
           bus: b,
           x: metrics.columnX(railIndex[b]! + 1),
-          label: _busLabel(b),
+          label: customName ?? codeLabel,
+          codeLabel: codeLabel,
+          customName: customName,
           labelColor: laneLabel,
           segments: segs,
           caps: caps,

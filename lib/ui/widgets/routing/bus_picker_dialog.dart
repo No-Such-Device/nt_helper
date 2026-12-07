@@ -10,7 +10,8 @@ import 'package:nt_helper/ui/widgets/routing/bus_selection_model.dart';
 ///
 /// Replaces the long `showMenu` dropdown with a grouped tile grid. Categories
 /// are Inputs, Outputs, Aux, and (optionally) ES-5. Each tile is a 48×34
-/// chip painted from [BusColorPalette.baseColor] for that bus.
+/// chip (widened uniformly to 104×34 when any bus carries a custom name)
+/// painted from [BusColorPalette.baseColor] for that bus.
 ///
 /// Tapping a tile pops the dialog with the selected bus number; tapping
 /// outside or pressing Esc dismisses with no selection.
@@ -75,6 +76,12 @@ class _BusPickerDialogState extends State<BusPickerDialog> {
     _scrollController.dispose();
     super.dispose();
   }
+
+  static const double _compactTileWidth = 48;
+  static const double _namedTileWidth = 104;
+
+  double get _tileWidth =>
+      widget.model.hasCustomNames ? _namedTileWidth : _compactTileWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +153,7 @@ class _BusPickerDialogState extends State<BusPickerDialog> {
                               children: [
                                 if (widget.model.allowNone)
                                   _NoneSection(
+                                    tileWidth: _tileWidth,
                                     selected: widget.model.currentValue == 0,
                                     selectionAnimation:
                                         widget.selectionAnimation,
@@ -212,6 +220,7 @@ class _BusPickerDialogState extends State<BusPickerDialog> {
                   bus: choice.value,
                   label: choice.label,
                   customName: choice.customName,
+                  width: _tileWidth,
                   deviceIoProfile: widget.model.deviceIoProfile,
                   selected: choice.value == widget.model.currentValue,
                   selectionAnimation: widget.selectionAnimation,
@@ -231,6 +240,7 @@ class _BusTile extends StatefulWidget {
   final int bus;
   final String label;
   final String? customName;
+  final double width;
   final DeviceIoProfile deviceIoProfile;
   final bool selected;
   final Animation<double>? selectionAnimation;
@@ -240,6 +250,7 @@ class _BusTile extends StatefulWidget {
     required this.bus,
     required this.label,
     this.customName,
+    required this.width,
     required this.deviceIoProfile,
     required this.selected,
     required this.selectionAnimation,
@@ -251,10 +262,12 @@ class _BusTile extends StatefulWidget {
 }
 
 class _NoneSection extends StatelessWidget {
+  final double tileWidth;
   final bool selected;
   final Animation<double>? selectionAnimation;
   final VoidCallback? onTap;
   const _NoneSection({
+    required this.tileWidth,
     required this.selected,
     required this.selectionAnimation,
     required this.onTap,
@@ -318,7 +331,7 @@ class _NoneSection extends StatelessWidget {
                           borderRadius: BorderRadius.circular(6),
                           onTap: onTap,
                           child: Container(
-                            width: 48,
+                            width: tileWidth,
                             height: 34,
                             decoration: BoxDecoration(
                               color: fillColor,
@@ -374,20 +387,29 @@ class _BusTileState extends State<_BusTile> {
             : baseColor;
         final fillAlpha = widget.selected ? 0.45 : (_hovered ? 0.35 : 0.18);
         final customName = widget.customName;
+        final displayLabel = customName ?? widget.label;
         final spokenLabel = customName == null
             ? widget.label
             : '${widget.label}, $customName';
         final tile = Container(
-          width: 48,
+          width: widget.width,
           height: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
             color: baseColor.withValues(alpha: fillAlpha),
             borderRadius: BorderRadius.circular(6),
           ),
           alignment: Alignment.center,
-          child: Text(
-            widget.label,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              displayLabel,
+              maxLines: 1,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: customName == null ? 13 : 12,
+              ),
+            ),
           ),
         );
         return Semantics(
@@ -414,7 +436,7 @@ class _BusTileState extends State<_BusTile> {
                 },
                 child: customName == null
                     ? tile
-                    : Tooltip(message: customName, child: tile),
+                    : Tooltip(message: widget.label, child: tile),
               ),
             ),
           ),

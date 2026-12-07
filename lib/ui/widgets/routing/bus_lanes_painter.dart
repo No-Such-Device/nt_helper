@@ -9,8 +9,10 @@ import 'package:material_ui/material_ui.dart';
 class BusLanesMetrics {
   static const double gutterWidth = 172;
   static const double railWidth = 42;
-  static const double headerHeight = 28;
-  static const double footerHeight = 28;
+  static const double compactHeaderHeight = 28;
+  static const double compactFooterHeight = 28;
+  static const double verticalHeaderHeight = 84;
+  static const double verticalFooterHeight = 84;
   static const double titleHeight = 24;
   static const double portRowHeight = 26;
   static const double padV = 8;
@@ -19,11 +21,17 @@ class BusLanesMetrics {
   final int columnCount;
   final List<double> cardTops;
   final List<double> cardHeights;
+  final double headerHeight;
+  final double footerHeight;
+  final bool verticalLabels;
 
   const BusLanesMetrics({
     required this.columnCount,
     required this.cardTops,
     required this.cardHeights,
+    this.headerHeight = compactHeaderHeight,
+    this.footerHeight = compactFooterHeight,
+    this.verticalLabels = false,
   });
 
   /// X of a column center. Column 0 is "None"; 1..n are bus lanes; the last
@@ -82,6 +90,8 @@ class BusRailRender {
   final int bus;
   final double x;
   final String label;
+  final String codeLabel;
+  final String? customName;
   final Color labelColor;
   final List<LaneSegment> segments;
   final List<LaneCap> caps;
@@ -90,6 +100,8 @@ class BusRailRender {
     required this.bus,
     required this.x,
     required this.label,
+    required this.codeLabel,
+    this.customName,
     required this.labelColor,
     required this.segments,
     required this.caps,
@@ -118,7 +130,7 @@ class BusLanesPainter extends CustomPainter {
       _dottedLine(canvas, 0, size.width, metrics.cardTops[i], separatorColor);
     }
 
-    // None column: a faint guide line + "—" labels.
+    // None column: a faint guide line.
     final noneX = metrics.noneX;
     canvas.drawLine(
       Offset(noneX, metrics.railsTop),
@@ -126,13 +138,6 @@ class BusLanesPainter extends CustomPainter {
       Paint()
         ..color = noneColor
         ..strokeWidth = 1.5,
-    );
-    _label(
-      canvas,
-      '—',
-      noneX,
-      metrics.railsBottom + BusLanesMetrics.footerHeight / 2,
-      noneColor,
     );
 
     // Add-a-bus column ("＋").
@@ -143,13 +148,6 @@ class BusLanesPainter extends CustomPainter {
       Paint()
         ..color = noneColor
         ..strokeWidth = 1.5,
-    );
-    _label(
-      canvas,
-      '＋',
-      addX,
-      metrics.railsBottom + BusLanesMetrics.footerHeight / 2,
-      noneColor,
     );
 
     for (final rail in rails) {
@@ -191,29 +189,7 @@ class BusLanesPainter extends CustomPainter {
             ..strokeCap = StrokeCap.round,
         );
       }
-      _label(
-        canvas,
-        rail.label,
-        rail.x,
-        metrics.railsBottom + BusLanesMetrics.footerHeight / 2,
-        rail.labelColor,
-      );
     }
-  }
-
-  void _label(Canvas canvas, String text, double cx, double cy, Color color) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, Offset(cx - tp.width / 2, cy - tp.height / 2));
   }
 
   void _dottedLine(Canvas canvas, double x1, double x2, double y, Color color) {
@@ -233,6 +209,9 @@ class BusLanesPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant BusLanesPainter old) =>
       old.rails != rails ||
+      old.metrics.headerHeight != metrics.headerHeight ||
+      old.metrics.footerHeight != metrics.footerHeight ||
+      old.metrics.verticalLabels != metrics.verticalLabels ||
       old.noneColor != noneColor ||
       old.separatorColor != separatorColor;
 }

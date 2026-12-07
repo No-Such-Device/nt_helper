@@ -522,10 +522,11 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
     return List.generate(profile.inputBusCount, (i) {
       final n = i + 1;
       final bus = profile.inputStart + i;
+      final customName = profile.customBusName(bus);
       return Port(
         id: 'hw_in_$n',
-        name: 'I$n',
-        description: profile.customBusName(bus) == null
+        name: customName ?? 'I$n',
+        description: customName == null
             ? null
             : profile.qualifiedLabelForBus(bus),
         type: PortType.cv,
@@ -541,10 +542,11 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
     return List.generate(profile.outputBusCount, (i) {
       final n = i + 1;
       final bus = profile.outputStart + i;
+      final customName = profile.customBusName(bus);
       return Port(
         id: 'hw_out_$n',
-        name: 'O$n',
-        description: profile.customBusName(bus) == null
+        name: customName ?? 'O$n',
+        description: customName == null
             ? null
             : profile.qualifiedLabelForBus(bus),
         type: PortType.audio,

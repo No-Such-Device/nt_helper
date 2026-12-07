@@ -32,6 +32,7 @@ class RoutingTableView extends StatefulWidget {
 class _RoutingTableViewState extends State<RoutingTableView> {
   static const double _cellWidth = 32;
   static const double _cellHeight = 28;
+  static const double _verticalHeaderHeight = 84;
   static const int _slotRowCount = 3;
   static const int _firstSignalRow = 1;
 
@@ -161,13 +162,15 @@ class _RoutingTableViewState extends State<RoutingTableView> {
 
     final pinnedRows = <TableRow>[];
     final mainRows = <TableRow>[];
+    final hasCustomNames = deviceIoProfile.hasCustomBusNames;
+    final headerHeight = hasCustomNames ? _verticalHeaderHeight : _cellHeight;
 
     // Header row (top)
     pinnedRows.add(
       TableRow(
         children: [
           Container(
-            height: _cellHeight,
+            height: headerHeight,
             constraints: const BoxConstraints(minWidth: 80),
             padding: const EdgeInsets.symmetric(horizontal: 8),
             alignment: Alignment.centerLeft,
@@ -181,15 +184,14 @@ class _RoutingTableViewState extends State<RoutingTableView> {
       TableRow(
         children: [
           for (int ch = 1; ch <= numBuses; ch++)
-            Container(
-              width: _cellWidth,
-              height: _cellHeight,
-              alignment: Alignment.center,
-              color: _headerBg(ch, scheme, deviceIoProfile),
-              child: Text(
-                _columnLabel(ch, deviceIoProfile),
-                style: headerStyle,
-              ),
+            _buildBusHeaderCell(
+              ch,
+              deviceIoProfile: deviceIoProfile,
+              scheme: scheme,
+              headerStyle: headerStyle,
+              height: headerHeight,
+              vertical: hasCustomNames,
+              isTop: true,
             ),
         ],
       ),
@@ -327,7 +329,7 @@ class _RoutingTableViewState extends State<RoutingTableView> {
       TableRow(
         children: [
           Container(
-            height: _cellHeight,
+            height: headerHeight,
             constraints: const BoxConstraints(minWidth: 80),
             padding: const EdgeInsets.symmetric(horizontal: 8),
             alignment: Alignment.centerLeft,
@@ -341,15 +343,14 @@ class _RoutingTableViewState extends State<RoutingTableView> {
       TableRow(
         children: [
           for (int ch = 1; ch <= numBuses; ch++)
-            Container(
-              width: _cellWidth,
-              height: _cellHeight,
-              alignment: Alignment.center,
-              color: _headerBg(ch, scheme, deviceIoProfile),
-              child: Text(
-                _columnLabel(ch, deviceIoProfile),
-                style: headerStyle,
-              ),
+            _buildBusHeaderCell(
+              ch,
+              deviceIoProfile: deviceIoProfile,
+              scheme: scheme,
+              headerStyle: headerStyle,
+              height: headerHeight,
+              vertical: hasCustomNames,
+              isTop: false,
             ),
         ],
       ),
@@ -682,6 +683,56 @@ class _RoutingTableViewState extends State<RoutingTableView> {
       return colorScheme.secondaryContainer;
     }
     return colorScheme.tertiaryContainer;
+  }
+
+  Widget _buildBusHeaderCell(
+    int ch, {
+    required DeviceIoProfile deviceIoProfile,
+    required ColorScheme scheme,
+    required TextStyle? headerStyle,
+    required double height,
+    required bool vertical,
+    required bool isTop,
+  }) {
+    final codeLabel = _columnLabel(ch, deviceIoProfile);
+    final customName = deviceIoProfile.customBusName(ch);
+    final displayLabel = customName ?? codeLabel;
+    final text = Text(displayLabel, maxLines: 1, style: headerStyle);
+
+    Widget content;
+    if (vertical) {
+      content = Padding(
+        padding: EdgeInsets.fromLTRB(2, isTop ? 4 : 6, 2, isTop ? 6 : 4),
+        child: Align(
+          alignment: isTop ? Alignment.bottomCenter : Alignment.topCenter,
+          child: RotatedBox(
+            quarterTurns: 3,
+            child: FittedBox(fit: BoxFit.scaleDown, child: text),
+          ),
+        ),
+      );
+    } else {
+      content = Center(child: text);
+    }
+
+    Widget cell = Container(
+      key: ValueKey('table-bus-${isTop ? 'top' : 'bottom'}-$ch'),
+      width: _cellWidth,
+      height: height,
+      color: _headerBg(ch, scheme, deviceIoProfile),
+      child: content,
+    );
+
+    if (customName != null) {
+      cell = Tooltip(message: codeLabel, child: cell);
+    }
+
+    return Semantics(
+      header: true,
+      label: customName == null ? codeLabel : '$codeLabel, $customName',
+      excludeSemantics: true,
+      child: cell,
+    );
   }
 
   String _columnLabel(int ch, DeviceIoProfile deviceIoProfile) {

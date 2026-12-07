@@ -123,6 +123,7 @@ class _BusSquare extends StatelessWidget {
     final label = BusLabelFormatter.formatBusValue(
       busNumber,
       deviceIoProfile: deviceIoProfile,
+      includeCustomName: false,
     );
     final customName = deviceIoProfile.customBusName(busNumber);
     final tooltip = _buildTooltip(

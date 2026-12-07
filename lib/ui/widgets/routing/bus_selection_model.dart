@@ -19,6 +19,9 @@ class BusSelectionChoice {
     this.customName,
   });
 
+  /// The visible label for this bus: its custom name if set, otherwise [label].
+  String get displayLabel => customName ?? label;
+
   /// [label] followed by the custom name, for tooltips and screen readers.
   String get spokenLabel => customName == null ? label : '$label, $customName';
 }
@@ -109,6 +112,8 @@ class BusSelectionModel {
 
   bool get hasSelectableValue => allowNone || choices.isNotEmpty;
 
+  bool get hasCustomNames => choices.any((choice) => choice.customName != null);
+
   bool isSelectable(int value) =>
       (value == 0 && allowNone) ||
       choices.any((choice) => choice.value == value);
@@ -119,6 +124,23 @@ class BusSelectionModel {
       if (choice.value == value) return choice.label;
     }
     return value < 0 ? '$value (Unavailable)' : 'Bus $value (Unavailable)';
+  }
+
+  /// The visible label for [value]: its custom name if set, else [labelFor].
+  String displayLabelFor(int value) {
+    if (value == 0 && allowNone) return 'None';
+    for (final choice in choices) {
+      if (choice.value == value) return choice.displayLabel;
+    }
+    return labelFor(value);
+  }
+
+  /// The custom name of [value], or null when unnamed or not selectable.
+  String? customNameFor(int value) {
+    for (final choice in choices) {
+      if (choice.value == value) return choice.customName;
+    }
+    return null;
   }
 
   /// [labelFor] with the bus's custom name, for screen readers.

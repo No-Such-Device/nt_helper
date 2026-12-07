@@ -28,7 +28,9 @@ class BusSelectionField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final currentLabel = model.labelFor(model.currentValue);
+    final currentLabel = model.displayLabelFor(model.currentValue);
+    final codeLabel = model.labelFor(model.currentValue);
+    final customName = model.customNameFor(model.currentValue);
     final spokenLabel = model.spokenLabelFor(model.currentValue);
     final validBus =
         model.currentValue > 0 && model.isSelectable(model.currentValue);
@@ -59,6 +61,54 @@ class BusSelectionField extends StatelessWidget {
         model.currentValue > 0 &&
         enabled;
 
+    Widget chip = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: enabled && model.hasSelectableValue
+            ? () => _openPicker(context)
+            : null,
+        borderRadius: BorderRadius.circular(compact ? 5 : 6),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 6 : 10,
+            vertical: compact ? 3 : 6,
+          ),
+          decoration: BoxDecoration(
+            color: fillColor,
+            borderRadius: BorderRadius.circular(compact ? 5 : 6),
+            border: Border.all(color: borderColor, width: compact ? 1.25 : 1.5),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.route_rounded,
+                size: compact ? 13 : 16,
+                color: theme.colorScheme.onSurface,
+              ),
+              SizedBox(width: compact ? 4 : 6),
+              Flexible(
+                fit: FlexFit.loose,
+                child: Text(
+                  currentLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      (compact
+                              ? theme.textTheme.labelSmall
+                              : theme.textTheme.labelLarge)
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (customName != null) {
+      chip = Tooltip(message: codeLabel, child: chip);
+    }
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -69,56 +119,7 @@ class BusSelectionField extends StatelessWidget {
             button: true,
             enabled: enabled && model.hasSelectableValue,
             child: ExcludeSemantics(
-              child: Opacity(
-                opacity: enabled ? 1 : 0.5,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: enabled && model.hasSelectableValue
-                        ? () => _openPicker(context)
-                        : null,
-                    borderRadius: BorderRadius.circular(compact ? 5 : 6),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: compact ? 6 : 10,
-                        vertical: compact ? 3 : 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: fillColor,
-                        borderRadius: BorderRadius.circular(compact ? 5 : 6),
-                        border: Border.all(
-                          color: borderColor,
-                          width: compact ? 1.25 : 1.5,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.route_rounded,
-                            size: compact ? 13 : 16,
-                            color: theme.colorScheme.onSurface,
-                          ),
-                          SizedBox(width: compact ? 4 : 6),
-                          Flexible(
-                            fit: FlexFit.loose,
-                            child: Text(
-                              currentLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style:
-                                  (compact
-                                          ? theme.textTheme.labelSmall
-                                          : theme.textTheme.labelLarge)
-                                      ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              child: Opacity(opacity: enabled ? 1 : 0.5, child: chip),
             ),
           ),
         ),
