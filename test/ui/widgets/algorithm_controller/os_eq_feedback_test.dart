@@ -1770,7 +1770,15 @@ return {
         width: 1,
         inputEnums: deviceBusEnums,
       );
-      expect(find.text('Kick'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const Key('algorithm-controller-routing-summary:1')),
+            )
+            .data,
+        'Kick',
+      );
+      expect(find.text('Kick'), findsNWidgets(2));
       expect(routeValue('Kick, Aux 1'), findsOneWidget);
 
       await pumpRoute(
@@ -1779,7 +1787,15 @@ return {
         width: 1,
         inputEnums: List.of(deviceBusEnums)..[21] = 'Kick',
       );
-      expect(find.text('Bass'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const Key('algorithm-controller-routing-summary:1')),
+            )
+            .data,
+        'Bass',
+      );
+      expect(find.text('Bass'), findsNWidgets(2));
       expect(find.text('Kick'), findsNothing);
     });
 
