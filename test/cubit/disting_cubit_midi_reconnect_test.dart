@@ -699,6 +699,64 @@ void main() {
     );
   }, tags: ['regression']);
 
+  test('after USB mass storage mode the module leaves silently and the normal reconnect takes it back', () async {
+    final input1 = _makeEndpoint('nt-in-1', 'disting NT', MidiPortType.IN);
+    final output1 = _makeEndpoint('nt-out-1', 'disting NT', MidiPortType.OUT);
+    midiCommand.availableDevices = [input1, output1];
+    midiCommand.firmwareVersion = 'v1.21.0beta';
+
+    await cubit.initialize();
+    await cubit.connectToDevices(input1, output1, 0);
+    final oldManager = cubit.requireDisting();
+    final emittedStates = <DistingState>[];
+    final sub = cubit.stream.listen(emittedStates.add);
+    addTearDown(sub.cancel);
+    midiCommand.sentPackets.clear();
+    Iterable<Uint8List> rebootPackets() => midiCommand.sentPackets.where(
+      (packet) =>
+          packet.length > 6 &&
+          packet[6] == DistingNTRequestMessageType.reboot.value,
+    );
+
+    await cubit.enterUsbMassStorageMode();
+    expect(rebootPackets(), [
+      [0xF0, 0x00, 0x21, 0x27, 0x6D, 0x00, 0x7F, 0x01, 0xF7],
+    ]);
+
+    // The module re-enumerates as a USB drive, so its MIDI ports vanish.
+    midiCommand.simulateDevicesDisappeared({input1.id, output1.id});
+    await _flushEventQueue();
+    expect(cubit.state, isA<DistingStateSynchronized>());
+    expect(
+      emittedStates.where(
+        (s) => s is DistingStateSelectDevice || s is DistingStateConnected,
+      ),
+      isEmpty,
+    );
+
+    // Both encoders pressed: the module's MIDI ports return.
+    final reconnected = cubit.stream.firstWhere(
+      (state) =>
+          state is DistingStateSynchronized &&
+          !identical(state.disting, oldManager),
+    );
+    midiCommand.simulateDevicesAppeared([
+      _makeEndpoint('nt-in-2', 'disting NT', MidiPortType.IN),
+      _makeEndpoint('nt-out-2', 'disting NT', MidiPortType.OUT),
+    ]);
+    await reconnected.timeout(const Duration(seconds: 2));
+    await _flushEventQueue();
+
+    expect(
+      emittedStates.where(
+        (s) => s is DistingStateSelectDevice || s is DistingStateConnected,
+      ),
+      isEmpty,
+    );
+    expect(rebootPackets(), hasLength(1));
+    expect(await cubit.requireDisting().requestPresetName(), isNotNull);
+  }, tags: ['regression']);
+
   test('duplex endpoint same-ID bounce silently reopens fresh snapshot object and resumes queries automatically', () async {
     final duplex1 = _makeDuplexEndpoint('nt-duplex', 'disting NT');
     midiCommand.availableDevices = [duplex1];

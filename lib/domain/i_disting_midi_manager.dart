@@ -110,6 +110,30 @@ abstract interface class BusNamesWriter {
   Future<void> setBusName(int bus, String name);
 }
 
+enum UsbMassStorageRefusalReason { unsupported, sdCardBusy, inProgress }
+
+/// USB mass storage mode refused before anything was sent to the module.
+final class UsbMassStorageRefused implements Exception {
+  final UsbMassStorageRefusalReason reason;
+  final String message;
+
+  const UsbMassStorageRefused(this.reason, this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Optional firmware-1.21 capability: switch the module to USB mass storage
+/// mode. Only the live manager implements this; demo and offline have none.
+abstract interface class UsbMassStorageSwitch {
+  /// Sends `7F 01` at most once. The module does not reply; its MIDI port
+  /// disappears and its SD card mounts on the host until the user leaves the
+  /// mode on the module. Throws [UsbMassStorageRefused], having sent nothing,
+  /// when the firmware is older than 1.21 or its version cannot be read, the
+  /// SD card is in use, or a request is already under way.
+  Future<void> requestUsbMassStorage();
+}
+
 /// Optional operation-owned catalog requests on the live MIDI transport.
 abstract interface class AlgorithmCatalogTransport {
   Future<int?> requestNumberOfAlgorithms({
@@ -360,6 +384,19 @@ extension BusNamesWrite on IDistingMidiManager {
     throw const BusNameRefused(
       BusNameRefusalReason.unsupported,
       'Bus names can only be changed on a connected module.',
+    );
+  }
+}
+
+extension UsbMassStorageRequest on IDistingMidiManager {
+  Future<void> requestUsbMassStorage() async {
+    final manager = this;
+    if (manager is UsbMassStorageSwitch) {
+      return (manager as UsbMassStorageSwitch).requestUsbMassStorage();
+    }
+    throw const UsbMassStorageRefused(
+      UsbMassStorageRefusalReason.unsupported,
+      'USB mass storage mode needs a connected module.',
     );
   }
 }

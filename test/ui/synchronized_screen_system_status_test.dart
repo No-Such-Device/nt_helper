@@ -729,6 +729,8 @@ void main() {
       expect(tops, orderedEquals(tops.toList()..sort()));
       expect(find.text('Close preview'), findsNothing);
 
+      await tester.ensureVisible(find.text('Refresh Algorithm List'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Refresh Algorithm List'));
       await tester.pumpAndSettle();
       verify(() => harness.cubit.refreshAlgorithms()).called(1);

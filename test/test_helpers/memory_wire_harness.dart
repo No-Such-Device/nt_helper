@@ -24,6 +24,9 @@ final class MemoryWireHarness {
         throw StateError('Injected remote transport failure');
       }
       sentPackets.add(List<int>.unmodifiable(packet));
+      if (throwAfterSendCommands.contains(packet[6])) {
+        throw StateError('Injected failure after the bytes were sent');
+      }
       switch (packet[6]) {
         case 0x30:
           _schedule(_catalogueCountResponse);
@@ -40,6 +43,10 @@ final class MemoryWireHarness {
 
   final int? autoMemoryStatus;
   bool failRemoteSend = false;
+
+  /// Commands whose send throws after the packet has been recorded, as when
+  /// the endpoint tears down just after the bytes went out.
+  final Set<int> throwAfterSendCommands = {};
   final MemoryWireMockMidiCommand midi = MemoryWireMockMidiCommand();
   final StreamController<MidiPacket> incoming =
       StreamController<MidiPacket>.broadcast();

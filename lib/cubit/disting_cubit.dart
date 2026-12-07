@@ -955,6 +955,9 @@ class DistingCubit extends _DistingCubitBase
     return _hardwareCommandsDelegate.remountSd();
   }
 
+  Future<IDistingMidiManager> enterUsbMassStorageMode() =>
+      _hardwareCommandsDelegate.enterUsbMassStorageMode();
+
   // --- Checkpoint API ---
 
   List<PresetCheckpoint> get checkpoints => _checkpointDelegate.checkpoints;

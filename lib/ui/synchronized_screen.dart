@@ -83,6 +83,7 @@ import 'package:nt_helper/ui/widgets/app_update_banner.dart';
 import 'package:nt_helper/ui/widgets/app_update_dialog.dart';
 import 'package:nt_helper/ui/widgets/contextual_help_bar.dart';
 import 'package:nt_helper/ui/widgets/wave_cache_troubleshooting_dialog.dart';
+import 'package:nt_helper/ui/widgets/usb_mass_storage_mode.dart';
 import 'package:nt_helper/models/app_release.dart';
 import 'package:nt_helper/services/app_update_service.dart';
 import 'package:nt_helper/utils/build_config.dart';
@@ -3134,6 +3135,14 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
                 title: Text('Reboot Device'),
                 contentPadding: EdgeInsets.zero,
               ),
+            ),
+            UsbMassStorageSystemOption(
+              cubit: cubit,
+              firmwareVersion: widget.firmwareVersion,
+              onSelected: () {
+                Navigator.of(dialogContext).pop();
+                unawaited(showUsbMassStorageModeFlow(context, cubit));
+              },
             ),
             SimpleDialogOption(
               onPressed:
