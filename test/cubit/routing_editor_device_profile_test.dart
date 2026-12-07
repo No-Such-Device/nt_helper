@@ -104,11 +104,12 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     loaded = routingCubit.state as RoutingEditorStateLoaded;
-    expect(loaded.physicalInputs.map((p) => p.name), ['I1', 'I2']);
+    expect(loaded.physicalInputs.map((p) => p.name), ['Mic', 'I2']);
     expect(loaded.physicalInputs.map((p) => p.description), [
       'Mic, Input 1',
       null,
     ]);
+    expect(loaded.physicalOutputs.map((p) => p.name), ['O1', 'Mains']);
     expect(loaded.physicalOutputs.map((p) => p.description), [
       null,
       'Mains, Output 2',

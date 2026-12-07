@@ -1,5 +1,6 @@
 import '../../../core/routing/models/port.dart';
 import '../../../core/routing/bus_spec.dart';
+
 import 'package:nt_helper/models/device_io_profile.dart';
 
 /// Enum representing the type of bus
@@ -40,11 +41,13 @@ class BusLabelFormatter {
     int busValue, {
     bool hasExtendedAuxBuses = false,
     DeviceIoProfile? deviceIoProfile,
+    bool includeCustomName = true,
   }) {
     return formatBusNumber(
           busValue,
           hasExtendedAuxBuses: hasExtendedAuxBuses,
           deviceIoProfile: deviceIoProfile,
+          includeCustomName: includeCustomName,
         ) ??
         'Bus$busValue';
   }
@@ -62,11 +65,17 @@ class BusLabelFormatter {
     int? busNumber, {
     bool hasExtendedAuxBuses = false,
     DeviceIoProfile? deviceIoProfile,
+    bool includeCustomName = true,
   }) {
     final profile = _profile(deviceIoProfile, hasExtendedAuxBuses);
     if (busNumber == null ||
         !isValidBusNumber(busNumber, deviceIoProfile: profile)) {
       return null;
+    }
+
+    if (includeCustomName) {
+      final custom = profile.customBusName(busNumber);
+      if (custom != null) return custom;
     }
 
     final localNumber = getLocalBusNumber(
@@ -113,12 +122,15 @@ class BusLabelFormatter {
     OutputMode? outputMode, {
     bool hasExtendedAuxBuses = false,
     DeviceIoProfile? deviceIoProfile,
+    bool includeCustomName = true,
   }) {
     final profile = _profile(deviceIoProfile, hasExtendedAuxBuses);
     if (busNumber == null ||
         !isValidBusNumber(busNumber, deviceIoProfile: profile)) {
       return null;
     }
+
+    final custom = includeCustomName ? profile.customBusName(busNumber) : null;
 
     final localNumber = getLocalBusNumber(
       busNumber,
@@ -134,12 +146,12 @@ class BusLabelFormatter {
     );
     switch (busType) {
       case BusType.input:
-        return 'I$localNumber';
+        return custom ?? 'I$localNumber';
       case BusType.output:
-        final baseLabel = 'O$localNumber';
+        final baseLabel = custom ?? 'O$localNumber';
         return outputMode == OutputMode.replace ? '$baseLabel R' : baseLabel;
       case BusType.auxiliary:
-        final baseLabel = 'A$localNumber';
+        final baseLabel = custom ?? 'A$localNumber';
         return outputMode == OutputMode.replace ? '$baseLabel R' : baseLabel;
       case BusType.es5:
         return (localNumber == 1) ? 'ES-5 L' : 'ES-5 R';

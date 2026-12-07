@@ -151,7 +151,14 @@ void main() {
       allowNone: true,
     );
 
+    expect(model.hasCustomNames, isTrue);
     expect(model.labelFor(21), 'A1');
+    expect(model.displayLabelFor(21), 'Kick');
+    expect(model.displayLabelFor(22), 'A2');
+    expect(model.displayLabelFor(0), 'None');
+    expect(model.displayLabelFor(40), 'Bus 40 (Unavailable)');
+    expect(model.customNameFor(21), 'Kick');
+    expect(model.customNameFor(22), isNull);
     expect(model.spokenLabelFor(21), 'A1, Kick');
     expect(model.spokenLabelFor(22), 'A2');
     expect(model.spokenLabelFor(0), 'None');
@@ -159,6 +166,10 @@ void main() {
     expect(model.choicesFor(BusSelectionGroup.aux).map((c) => c.customName), [
       'Kick',
       null,
+    ]);
+    expect(model.choicesFor(BusSelectionGroup.aux).map((c) => c.displayLabel), [
+      'Kick',
+      'A2',
     ]);
   });
 }

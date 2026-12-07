@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nt_helper/core/routing/models/port.dart';
+import 'package:nt_helper/models/device_io_profile.dart';
 import 'package:nt_helper/ui/widgets/routing/bus_label_formatter.dart';
 
 void main() {
@@ -100,24 +102,15 @@ void main() {
 
       test('returns correct local number for extended aux', () {
         expect(
-          BusLabelFormatter.getLocalBusNumber(
-            31,
-            hasExtendedAuxBuses: true,
-          ),
+          BusLabelFormatter.getLocalBusNumber(31, hasExtendedAuxBuses: true),
           11,
         );
         expect(
-          BusLabelFormatter.getLocalBusNumber(
-            42,
-            hasExtendedAuxBuses: true,
-          ),
+          BusLabelFormatter.getLocalBusNumber(42, hasExtendedAuxBuses: true),
           22,
         );
         expect(
-          BusLabelFormatter.getLocalBusNumber(
-            64,
-            hasExtendedAuxBuses: true,
-          ),
+          BusLabelFormatter.getLocalBusNumber(64, hasExtendedAuxBuses: true),
           44,
         );
       });
@@ -194,34 +187,106 @@ void main() {
     group('isValidBusNumber', () {
       test('accepts extended range up to 66', () {
         expect(
-          BusLabelFormatter.isValidBusNumber(
-            64,
-            hasExtendedAuxBuses: true,
-          ),
+          BusLabelFormatter.isValidBusNumber(64, hasExtendedAuxBuses: true),
           isTrue,
         );
         expect(
-          BusLabelFormatter.isValidBusNumber(
-            65,
-            hasExtendedAuxBuses: true,
-          ),
+          BusLabelFormatter.isValidBusNumber(65, hasExtendedAuxBuses: true),
           isTrue,
         );
         expect(
-          BusLabelFormatter.isValidBusNumber(
-            66,
-            hasExtendedAuxBuses: true,
-          ),
+          BusLabelFormatter.isValidBusNumber(66, hasExtendedAuxBuses: true),
           isTrue,
         );
         expect(
-          BusLabelFormatter.isValidBusNumber(
-            67,
-            hasExtendedAuxBuses: true,
-          ),
+          BusLabelFormatter.isValidBusNumber(67, hasExtendedAuxBuses: true),
           isFalse,
         );
       });
+    });
+
+    group('custom bus names', () {
+      final profile = DeviceIoProfile.distingExtended.withBusNames([
+        'Mic',
+        for (var i = 2; i <= 12; i++) 'Input $i',
+        'Mains L',
+        for (var i = 2; i <= 8; i++) 'Output $i',
+        'Kick',
+      ]);
+
+      test('formatBusNumber returns custom names when enabled', () {
+        expect(
+          BusLabelFormatter.formatBusNumber(1, deviceIoProfile: profile),
+          'Mic',
+        );
+        expect(
+          BusLabelFormatter.formatBusNumber(2, deviceIoProfile: profile),
+          'I2',
+        );
+        expect(
+          BusLabelFormatter.formatBusNumber(13, deviceIoProfile: profile),
+          'Mains L',
+        );
+        expect(
+          BusLabelFormatter.formatBusNumber(21, deviceIoProfile: profile),
+          'Kick',
+        );
+        expect(
+          BusLabelFormatter.formatBusNumber(
+            21,
+            deviceIoProfile: profile,
+            includeCustomName: false,
+          ),
+          'A1',
+        );
+      });
+
+      test(
+        'formatBusLabelWithMode appends R for replace mode on named buses',
+        () {
+          expect(
+            BusLabelFormatter.formatBusLabelWithMode(
+              1,
+              OutputMode.replace,
+              deviceIoProfile: profile,
+            ),
+            'Mic',
+          );
+          expect(
+            BusLabelFormatter.formatBusLabelWithMode(
+              13,
+              OutputMode.add,
+              deviceIoProfile: profile,
+            ),
+            'Mains L',
+          );
+          expect(
+            BusLabelFormatter.formatBusLabelWithMode(
+              13,
+              OutputMode.replace,
+              deviceIoProfile: profile,
+            ),
+            'Mains L R',
+          );
+          expect(
+            BusLabelFormatter.formatBusLabelWithMode(
+              21,
+              OutputMode.replace,
+              deviceIoProfile: profile,
+            ),
+            'Kick R',
+          );
+          expect(
+            BusLabelFormatter.formatBusLabelWithMode(
+              21,
+              OutputMode.replace,
+              deviceIoProfile: profile,
+              includeCustomName: false,
+            ),
+            'A1 R',
+          );
+        },
+      );
     });
   });
 }
