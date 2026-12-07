@@ -1089,7 +1089,7 @@ class _ConnectionDelegate {
     );
   }
 
-  static const _syncTimeout = Duration(minutes: 3);
+  static const _syncIdleTimeout = Duration(minutes: 3);
 
   void _emitSyncProgress(
     String status, {
@@ -1142,15 +1142,28 @@ class _ConnectionDelegate {
     // Now state is confirmed, get manager
     final IDistingMidiManager distingManager = _cubit.requireDisting();
 
-    try {
-      await Future(() async {
-        // --- Fetch ALL data from device REGARDLESS ---
+    bool isCurrent() =>
+        _isCurrentSync(generation, session, currentState, distingManager);
 
-        _emitSyncProgress(
-          'Querying device...',
-          progress: 0.0,
-          syncGeneration: generation,
-        );
+    final stalled = Completer<void>();
+    final watchdog = RestartableTimer(_syncIdleTimeout, () {
+      stalled.completeError(
+        TimeoutException(
+          'Preset synchronization made no progress',
+          _syncIdleTimeout,
+        ),
+      );
+    });
+
+    void reportProgress(String status, {required double progress}) {
+      watchdog.reset();
+      _emitSyncProgress(status, progress: progress, syncGeneration: generation);
+    }
+
+    try {
+      final sync = Future(() async {
+        if (!isCurrent()) return;
+        reportProgress('Querying device...', progress: 0.0);
 
         // Only the current connection's last good list may be provisional.
         final algorithms =
@@ -1159,31 +1172,20 @@ class _ConnectionDelegate {
                 specificationSource?.demo == false
             ? specificationSource!.algorithms
             : <AlgorithmInfo>[];
-        int numInPreset = 0;
-        SlotCountInfo? slotCountInfo;
-        try {
-          slotCountInfo = await distingManager.requestSlotCountInfo();
-          numInPreset = slotCountInfo?.slotCount ?? 0;
-        } catch (e, stackTrace) {
-          debugPrintStack(stackTrace: stackTrace);
+        final slotCountInfo = await distingManager.requestSlotCountInfo();
+        if (slotCountInfo == null) {
+          throw StateError('Missing preset slot count');
         }
-        if (!_isCurrentSync(
-          generation,
-          session,
-          currentState,
-          distingManager,
-        )) {
+        final numInPreset = slotCountInfo.slotCount;
+        if (!isCurrent()) {
           return;
         }
 
-        _emitSyncProgress(
-          'Reading firmware version...',
-          progress: 0.15,
-          syncGeneration: generation,
-        );
+        reportProgress('Reading firmware version...', progress: 0.15);
 
         final versionResponse =
             await distingManager.requestVersionString() ?? "";
+        if (!isCurrent()) return;
         final versionParts = versionResponse.split('\n');
         final distingVersion = versionParts[0];
         final firmwareDate = versionParts.length > 1 ? versionParts[1] : null;
@@ -1199,51 +1201,32 @@ class _ConnectionDelegate {
         // Set the parameter unit scheme based on firmware version
         ParameterEditorRegistry.setFirmwareVersion(firmwareVersion);
 
-        _emitSyncProgress(
-          'Reading preset...',
-          progress: 0.25,
-          syncGeneration: generation,
-        );
+        reportProgress('Reading preset...', progress: 0.25);
         final presetName =
             await distingManager.requestPresetName() ?? "Default";
 
-        _emitSyncProgress(
-          'Loading unit strings...',
-          progress: 0.30,
-          syncGeneration: generation,
-        );
+        if (!isCurrent()) return;
+        reportProgress('Loading unit strings...', progress: 0.30);
         var unitStrings = await distingManager.requestUnitStrings() ?? [];
-        if (!_isCurrentSync(
-          generation,
-          session,
-          currentState,
-          distingManager,
-        )) {
+        if (!isCurrent()) {
           return;
         }
 
-        _emitSyncProgress(
-          'Loading slots...',
-          progress: 0.35,
-          syncGeneration: generation,
-        );
+        reportProgress('Loading slots...', progress: 0.35);
         List<Slot> slots = await _cubit.fetchSlots(
           numInPreset,
           distingManager,
+          requireComplete: true,
           onSlotProgress: (completed, total) {
-            _emitSyncProgress(
+            if (!isCurrent()) return false;
+            reportProgress(
               'Loading slot $completed of $total...',
               progress: 0.35 + (completed / total) * 0.55,
-              syncGeneration: generation,
             );
+            return true;
           },
         );
-        if (!_isCurrentSync(
-          generation,
-          session,
-          currentState,
-          distingManager,
-        )) {
+        if (!isCurrent()) {
           return;
         }
         if (specificationSource != null) {
@@ -1258,48 +1241,26 @@ class _ConnectionDelegate {
         // Fetch performance page items if firmware supports them (v1.16+)
         List<PerformancePageItem> perfPageItems = [];
         if (firmwareVersion.hasPerfPageItems) {
-          _emitSyncProgress(
-            'Loading performance pages...',
-            progress: 0.90,
-            syncGeneration: generation,
-          );
+          reportProgress('Loading performance pages...', progress: 0.90);
           perfPageItems = await _cubit._perfPageDelegate.fetchAllPerfPageItems(
             distingManager,
           );
         }
 
-        if (!_isCurrentSync(
-          generation,
-          session,
-          currentState,
-          distingManager,
-        )) {
+        if (!isCurrent()) {
           return;
         }
 
         if (firmwareVersion.hasPresetData) {
-          _emitSyncProgress(
-            'Reading bus names...',
-            progress: 0.93,
-            syncGeneration: generation,
-          );
+          reportProgress('Reading bus names...', progress: 0.93);
         }
         final namedDeviceIoProfile = await _cubit._busNamesDelegate
             .withDeviceBusNames(distingManager, deviceIoProfile);
-        if (!_isCurrentSync(
-          generation,
-          session,
-          currentState,
-          distingManager,
-        )) {
+        if (!isCurrent()) {
           return;
         }
 
-        _emitSyncProgress(
-          'Finalizing...',
-          progress: 0.95,
-          syncGeneration: generation,
-        );
+        reportProgress('Finalizing...', progress: 0.95);
 
         // Catalog work is independent of this preset transaction.
         final latest = _cubit.state;
@@ -1349,7 +1310,8 @@ class _ConnectionDelegate {
         if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
           _cubit.checkForFirmwareUpdate();
         }
-      }).timeout(_syncTimeout);
+      });
+      await Future.any([sync, stalled.future]);
       return syncCommitted;
     } on TimeoutException catch (e, stackTrace) {
       if (!_invalidateSync(generation)) return false;
@@ -1381,6 +1343,8 @@ class _ConnectionDelegate {
       // Do NOT store connection details if sync fails
       await loadDevices();
       return false;
+    } finally {
+      watchdog.cancel();
     }
   }
 

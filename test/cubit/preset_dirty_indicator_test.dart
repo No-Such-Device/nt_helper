@@ -50,7 +50,8 @@ class TestDistingCubit extends DistingCubit {
   Future<List<Slot>> fetchSlots(
     int numAlgorithmsInPreset,
     IDistingMidiManager disting, {
-    void Function(int completed, int total)? onSlotProgress,
+    bool Function(int completed, int total)? onSlotProgress,
+    bool requireComplete = false,
   }) {
     final override = fetchSlotsOverride;
     if (override != null) return override(numAlgorithmsInPreset, disting);
@@ -58,6 +59,7 @@ class TestDistingCubit extends DistingCubit {
       numAlgorithmsInPreset,
       disting,
       onSlotProgress: onSlotProgress,
+      requireComplete: requireComplete,
     );
   }
 }

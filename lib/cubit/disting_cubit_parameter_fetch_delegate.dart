@@ -196,12 +196,12 @@ class _ParameterFetchDelegate {
   Future<List<Slot>> fetchSlots(
     int numAlgorithmsInPreset,
     IDistingMidiManager disting, {
-    void Function(int completed, int total)? onSlotProgress,
+    bool Function(int completed, int total)? onSlotProgress,
+    bool requireComplete = false,
   }) async {
     final stopwatch = Stopwatch()..start();
     _diag('fetchSlots start total=$numAlgorithmsInPreset parallelSlots=false');
 
-    int completedCount = 0;
     final slots = <Slot>[];
     for (
       var algorithmIndex = 0;
@@ -212,21 +212,32 @@ class _ParameterFetchDelegate {
       _diag('fetchSlots slot=$algorithmIndex queued');
       try {
         final slot = await fetchSlot(disting, algorithmIndex);
-        completedCount++;
+        if (requireComplete &&
+            (slot.algorithm.algorithmIndex != algorithmIndex ||
+                slot.algorithm.guid.trim().isEmpty ||
+                slot.algorithm.guid == 'ERROR' ||
+                !slot.parameterCountFromDevice ||
+                !slot.parameterValuesFromDevice ||
+                slot.values.length != slot.parameters.length)) {
+          throw StateError(
+            'Incomplete preset data for slot ${algorithmIndex + 1}',
+          );
+        }
+        slots.add(slot);
         _diag(
-          'fetchSlots slot=$algorithmIndex done completed=$completedCount/'
+          'fetchSlots slot=$algorithmIndex done completed=${slots.length}/'
           '$numAlgorithmsInPreset elapsed=${slotStopwatch.elapsedMilliseconds}ms',
         );
-        onSlotProgress?.call(completedCount, numAlgorithmsInPreset);
-        slots.add(slot);
       } catch (e) {
-        completedCount++;
+        if (requireComplete) rethrow;
         _diag(
           'fetchSlots slot=$algorithmIndex failed '
           'elapsed=${slotStopwatch.elapsedMilliseconds}ms error=$e',
         );
-        onSlotProgress?.call(completedCount, numAlgorithmsInPreset);
         slots.add(_errorSlot(algorithmIndex));
+      }
+      if (onSlotProgress?.call(slots.length, numAlgorithmsInPreset) == false) {
+        break;
       }
     }
 
@@ -433,12 +444,12 @@ class _ParameterFetchDelegate {
           (i) => visible.contains(i) && isEnum(i) && !shouldSkipEnumStrings(i),
         )
         .length;
-    final mappingCount = Iterable<int>.generate(
-      numParams,
-    ).where((i) => visible.contains(i) && isMappable(i)).length;
-    final valueStringCount = Iterable<int>.generate(
-      numParams,
-    ).where((i) => visible.contains(i) && isString(i)).length;
+    final mappingCount = Iterable<int>.generate(numParams)
+        .where((i) => visible.contains(i) && isMappable(i))
+        .length;
+    final valueStringCount = Iterable<int>.generate(numParams)
+        .where((i) => visible.contains(i) && isString(i))
+        .length;
     final optionalStopwatch = Stopwatch()..start();
     _diag(
       'fetchSlot[$algorithmIndex] optionalDetails start '
@@ -468,9 +479,8 @@ class _ParameterFetchDelegate {
       ),
       // Mappings
       _forEachLimited(
-        Iterable<int>.generate(
-          numParams,
-        ).where((i) => visible.contains(i) && isMappable(i)),
+        Iterable<int>.generate(numParams)
+            .where((i) => visible.contains(i) && isMappable(i)),
         (param) async {
           try {
             final mappingResult = await disting.requestMappings(
@@ -491,9 +501,8 @@ class _ParameterFetchDelegate {
       // String-type parameters may not respond (depends on unit type and firmware).
       // We accept null gracefully rather than retrying, matching reference implementation.
       _forEachLimited(
-        Iterable<int>.generate(
-          numParams,
-        ).where((i) => visible.contains(i) && isString(i)),
+        Iterable<int>.generate(numParams)
+            .where((i) => visible.contains(i) && isString(i)),
         (param) async {
           try {
             final valueStringResult = await disting.requestParameterValueString(
