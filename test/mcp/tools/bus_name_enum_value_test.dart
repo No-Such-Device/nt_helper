@@ -40,23 +40,35 @@ final List<String> _deviceBusNames = [
   for (var i = 5; i <= 44; i++) 'Aux $i',
 ];
 
+/// Device names for every bus: [custom] over the default labels.
+List<String> _namesWith(Map<int, String> custom) => [
+  for (final bus in DeviceIoProfile.distingExtended.buses)
+    custom[bus] ?? DeviceIoProfile.distingExtended.labelForBus(bus)!,
+];
+
 void main() {
   late _Controller controller;
   late DistingTools tools;
+  late List<String> deviceNames;
+  late int minimum;
+  late int maximum;
 
   setUp(() {
+    deviceNames = _deviceBusNames;
+    minimum = 0;
+    maximum = 64;
     controller = _Controller();
     final cubit = _Cubit();
     tools = DistingTools(controller, cubit);
     final algorithm = Algorithm(algorithmIndex: 0, guid: 'test', name: 'Test');
 
-    when(() => cubit.state).thenReturn(
-      DistingState.synchronized(
+    when(() => cubit.state).thenAnswer(
+      (_) => DistingState.synchronized(
         disting: _Manager(),
         distingVersion: 'v1.21.0beta',
         firmwareVersion: FirmwareVersion('v1.21.0beta'),
         deviceIoProfile: DeviceIoProfile.distingExtended.withBusNames(
-          _deviceBusNames,
+          deviceNames,
         ),
         presetName: 'Test',
         algorithms: const [],
@@ -72,8 +84,8 @@ void main() {
         ParameterInfo(
           algorithmIndex: 0,
           parameterNumber: _routeParameter,
-          min: 0,
-          max: 64,
+          min: minimum,
+          max: maximum,
           defaultValue: 1,
           unit: 1,
           name: 'Input',
@@ -105,7 +117,7 @@ void main() {
           (_) async => ParameterEnumStrings(
             algorithmIndex: 0,
             parameterNumber: _routeParameter,
-            values: ['None', ..._deviceBusNames],
+            values: ['None', ...deviceNames].sublist(0, maximum + 1),
           ),
         );
     when(() => controller.updateParameterValue(0, _routeParameter, any()))
@@ -155,5 +167,72 @@ void main() {
     verifyNever(
       () => controller.updateParameterValue(0, _routeParameter, any()),
     );
+  });
+
+  group('a bus outside the parameter range', () {
+    Future<void> expectRejected(String value) async {
+      final json = await set(value);
+      expect(json['success'], isFalse, reason: '$json');
+      verifyNever(
+        () => controller.updateParameterValue(0, _routeParameter, any()),
+      );
+    }
+
+    test('ES-5 L is not matched to an Aux bus named "ES-5 L"', () async {
+      deviceNames = _namesWith({21: 'ES-5 L'});
+      await expectRejected('ES-5 L');
+    });
+
+    test('Aux 1 is not matched to an Output named "Aux 1"', () async {
+      deviceNames = _namesWith({13: 'Aux 1'});
+      maximum = 20;
+      await expectRejected('Aux 1');
+    });
+
+    test('None is rejected when the parameter starts at bus 1', () async {
+      minimum = 1;
+      await expectRejected('None');
+
+      // edit_parameter has no range check of its own for enum values.
+      final json = jsonDecode(
+        await tools.editParameter({
+          'slot_index': 0,
+          'parameter_number': _routeParameter,
+          'value': 'None',
+        }),
+      );
+      expect(json['success'], isFalse, reason: '$json');
+      verifyNever(
+        () => controller.updateParameterValue(0, _routeParameter, any()),
+      );
+    });
+  });
+
+  group('names that differ only in spaces or case', () {
+    setUp(() => deviceNames = _namesWith({21: ' Kick', 22: 'Kick'}));
+
+    for (final (value, bus) in [
+      (' Kick', 21),
+      ('Kick', 22),
+      (' Kick, Aux 1', 21),
+      ('Kick, Aux 2', 22),
+    ]) {
+      test('"$value" routes to bus $bus', () async {
+        final json = await set(value);
+
+        expect(json['success'], isTrue, reason: '$json');
+        verify(() => controller.updateParameterValue(0, _routeParameter, bus))
+            .called(1);
+      });
+    }
+
+    test('"kick" matches both after trimming and selects none', () async {
+      final json = await set('kick');
+
+      expect(json['success'], isFalse, reason: '$json');
+      verifyNever(
+        () => controller.updateParameterValue(0, _routeParameter, any()),
+      );
+    });
   });
 }

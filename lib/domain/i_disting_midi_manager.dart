@@ -77,8 +77,10 @@ abstract interface class ModuleSettingsTransport {
 /// Optional firmware-1.21 capability: the current preset's bus names.
 /// Only the live manager implements this; demo and offline have none.
 abstract interface class BusNamesReader {
-  /// The name of every bus from bus 1, custom or default, or null when the
-  /// firmware does not offer bus names or its reply cannot be read.
+  /// The name of every bus from bus 1, custom or default. Null means no
+  /// answer: the firmware does not offer bus names, its version could not be
+  /// read, or the reply was missing or unreadable. Null never means the
+  /// preset has no custom names.
   Future<List<String>?> requestBusNames();
 }
 

@@ -1810,5 +1810,32 @@ return {
       expect(find.text('Aux 1–4'), findsOneWidget);
       expect(routeValue('Aux 1–4'), findsOneWidget);
     });
+
+    testWidgets('a name cleared on the device beats the older enum string', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(960, 960));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final staleEnums = List.of(deviceBusEnums)..[21] = 'Kick';
+
+      await pumpRoute(
+        tester,
+        profile: named({}),
+        width: 1,
+        inputEnums: staleEnums,
+      );
+      expect(find.text('Aux 1'), findsOneWidget);
+      expect(find.text('Kick'), findsNothing);
+      expect(routeValue('Aux 1'), findsOneWidget);
+
+      await pumpRoute(
+        tester,
+        profile: named({}),
+        width: 4,
+        inputEnums: staleEnums,
+      );
+      expect(find.text('Aux 1–4'), findsOneWidget);
+      expect(routeValue('Aux 1–4'), findsOneWidget);
+    });
   });
 }

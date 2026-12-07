@@ -428,7 +428,7 @@ class DistingMidiManager
 
   @override
   Future<List<String>?> requestBusNames() async {
-    final firmware = _firmwareVersion;
+    final firmware = _firmwareVersion ?? await _requestVersionOnce();
     if (firmware == null || !FirmwareVersion(firmware).hasPresetData) {
       return null;
     }
@@ -445,6 +445,25 @@ class DistingMidiManager
       RequestPresetDataMessage.busNames(sysExId: sysExId),
     );
     return reply is BusNamesReply ? reply.names : null;
+  }
+
+  /// A single attempt at the version string; null when there is no answer.
+  Future<String?> _requestVersionOnce() async {
+    try {
+      final version = await _scheduler.sendRequest<String>(
+        RequestVersionStringMessage(sysExId: sysExId).encode(),
+        RequestKey(
+          sysExId: sysExId,
+          messageType: DistingNTRespMessageType.respMessage,
+        ),
+        responseExpectation: ResponseExpectation.optional,
+        maxRetries: 1,
+      );
+      if (version != null) _firmwareVersion = version;
+      return version;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<PresetDataReply?> _requestPresetData(

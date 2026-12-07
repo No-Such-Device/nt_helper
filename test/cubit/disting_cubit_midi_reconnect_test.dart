@@ -19,6 +19,7 @@ import 'package:nt_helper/domain/disting_request_control.dart';
 import 'package:nt_helper/domain/i_disting_midi_manager.dart';
 import 'package:nt_helper/domain/sysex/module_settings_codec.dart';
 import 'package:nt_helper/domain/sysex/sysex_utils.dart';
+import 'package:nt_helper/models/device_io_profile.dart';
 import 'package:nt_helper/models/module_settings.dart';
 import 'package:nt_helper/models/packed_mapping_data.dart';
 import 'package:nt_helper/services/algorithm_metadata_service.dart';
@@ -86,6 +87,7 @@ class _FakeMidiCommand extends Fake implements MidiCommand {
 
   String firmwareVersion = '1.15.0';
   String presetName = 'Before Disconnect';
+  List<String>? busNames;
   bool mutateNameOnFirstPacket = false;
   bool respondToQueries = true;
   bool respondToSettings = true;
@@ -304,6 +306,17 @@ class _FakeMidiCommand extends Fake implements MidiCommand {
         DistingNTRequestMessageType.requestUnitStrings.value) {
       responseType = DistingNTRespMessageType.respUnitStrings;
       responsePayload = [0x00];
+    } else if (command == DistingNTRequestMessageType.requestPresetData.value &&
+        busNames != null) {
+      responseType = DistingNTRespMessageType.respPresetData;
+      responsePayload = data[7] == 0
+          ? [0, 1, 1, 1, 1]
+          : [
+              1,
+              1,
+              busNames!.length,
+              for (final name in busNames!) ...[...ascii.encode(name), 0],
+            ];
     } else if (command ==
         DistingNTRequestMessageType.requestPerfPageItem.value) {
       responseType = DistingNTRespMessageType.respPerfPageItem;
@@ -426,6 +439,18 @@ Slot _makeSlot(int index, String guid, String name, {int value = 10}) => Slot(
   mappings: [Mapping.filler()],
   valueStrings: [ParameterValueString.filler()],
 );
+
+List<String> _deviceBusNames(Map<int, String> custom) => [
+  for (final bus in DeviceIoProfile.distingExtended.buses)
+    custom[bus] ?? DeviceIoProfile.distingExtended.labelForBus(bus)!,
+];
+
+bool _isVersionRead(Uint8List packet) =>
+    packet.length > 6 &&
+    packet[6] == DistingNTRequestMessageType.requestVersionString.value;
+
+Iterable<Uint8List> _withoutVersionReads(List<Uint8List> packets) =>
+    packets.where((packet) => !_isVersionRead(packet));
 
 Future<void> _flushEventQueue() async {
   for (var i = 0; i < 8; i++) {
@@ -608,11 +633,70 @@ void main() {
     expect(midiCommand.setupListenerCount, 1);
     expect(midiCommand.packetListenerCount, 1);
 
-    // Zero stale writes or unsolicited commands sent on silent reconnect.
-    expect(midiCommand.sentPackets, isEmpty);
+    // Zero stale writes on silent reconnect; the new manager only reads the
+    // firmware version.
+    expect(_withoutVersionReads(midiCommand.sentPackets), isEmpty);
 
     // Fresh NT query after return succeeds immediately without manual Connect.
     expect(await cubit.requireDisting().requestPresetName(), 'After Reconnect');
+  }, tags: ['regression']);
+
+  test('silent reconnect keeps bus names and reads the new manager\'s firmware for its gates', () async {
+    final input1 = _makeEndpoint('nt-in-1', 'disting NT', MidiPortType.IN);
+    final output1 = _makeEndpoint('nt-out-1', 'disting NT', MidiPortType.OUT);
+    midiCommand.availableDevices = [input1, output1];
+    midiCommand.firmwareVersion = 'v1.21.0';
+    midiCommand.busNames = _deviceBusNames({21: 'Kick'});
+
+    await cubit.initialize();
+    await cubit.connectToDevices(input1, output1, 0);
+    expect(
+      (cubit.state as DistingStateSynchronized).deviceIoProfile.customBusNames,
+      {21: 'Kick'},
+    );
+    final oldManager = cubit.requireDisting();
+
+    midiCommand.simulateDevicesDisappeared({input1.id, output1.id});
+    await _flushEventQueue();
+    midiCommand.sentPackets.clear();
+    final input2 = _makeEndpoint('nt-in-2', 'disting NT', MidiPortType.IN);
+    final output2 = _makeEndpoint('nt-out-2', 'disting NT', MidiPortType.OUT);
+    final reconnected = cubit.stream.firstWhere(
+      (state) =>
+          state is DistingStateSynchronized &&
+          !identical(state.disting, oldManager),
+    );
+    midiCommand.simulateDevicesAppeared([input2, output2]);
+    final synced = await reconnected.timeout(
+      const Duration(seconds: 2),
+    ) as DistingStateSynchronized;
+
+    // Like the rest of the editor state, the names are kept, not re-read.
+    expect(synced.deviceIoProfile.customBusNames, {21: 'Kick'});
+    for (
+      var i = 0;
+      i < 20 && !midiCommand.sentPackets.any(_isVersionRead);
+      i++
+    ) {
+      await _flushEventQueue();
+    }
+    expect(midiCommand.sentPackets.where(_isVersionRead), hasLength(1));
+    await _flushEventQueue();
+
+    // The 1.21 screenshot gate works on the new manager without a refresh.
+    await cubit.requireDisting().encodeTakeScreenshot().catchError((_) => null);
+    final screenshot = midiCommand.sentPackets.lastWhere(
+      (packet) => packet[6] == DistingNTRequestMessageType.takeScreenshot.value,
+    );
+    expect(screenshot.sublist(7), [0x01, 0xF7]);
+
+    // A refresh reads the device's current names instead of clearing them.
+    midiCommand.busNames = _deviceBusNames({22: 'Bass'});
+    await cubit.refresh();
+    expect(
+      (cubit.state as DistingStateSynchronized).deviceIoProfile.customBusNames,
+      {22: 'Bass'},
+    );
   }, tags: ['regression']);
 
   test('duplex endpoint same-ID bounce silently reopens fresh snapshot object and resumes queries automatically', () async {
@@ -972,7 +1056,7 @@ void main() {
     await reconnected.timeout(const Duration(seconds: 2));
 
     // Discarded mapping write was NOT replayed after return.
-    expect(midiCommand.sentPackets, isEmpty);
+    expect(_withoutVersionReads(midiCommand.sentPackets), isEmpty);
 
     // Ordinary NT query succeeds immediately.
     expect(
@@ -1817,9 +1901,10 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
       // No stale parameter writes or unsolicited resync traffic on silent return
-      // (only read-only CPU monitoring resumed for the active SynchronizedScreen).
+      // (only read-only CPU monitoring resumed for the active SynchronizedScreen,
+      // and the new manager's firmware version read).
       expect(
-        widgetMidi.sentPackets.where(
+        _withoutVersionReads(widgetMidi.sentPackets).where(
           (packet) =>
               packet.length <= 6 ||
               (packet[6] != DistingNTRequestMessageType.wake.value &&

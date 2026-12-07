@@ -141,20 +141,35 @@ void main() {
     verify(() => manager.requestNewPreset()).called(1);
   });
 
-  test(
-    'a preset refresh that cannot read names falls back to defaults',
-    () async {
-      start('v1.21.0beta');
-      when(() => manager.requestBusNames())
-          .thenAnswer((_) async => _deviceNames({21: 'Kick'}));
-      await cubit.refresh(fullRefresh: true);
+  test('a refresh that gets no answer keeps the names it had', () async {
+    start('v1.21.0beta');
+    when(() => manager.requestBusNames())
+        .thenAnswer((_) async => _deviceNames({21: 'Kick'}));
+    await cubit.refresh(fullRefresh: true);
 
-      when(() => manager.requestBusNames())
-          .thenAnswer((_) async => throw StateError('no reply'));
-      await cubit.refresh();
+    // As on a manager that cannot learn its firmware version.
+    when(() => manager.requestBusNames()).thenAnswer((_) async => null);
+    await cubit.refresh();
+    expect(synced().loading, isFalse);
+    expect(synced().deviceIoProfile.customBusNames, {21: 'Kick'});
 
-      expect(synced().loading, isFalse);
-      expect(synced().deviceIoProfile.hasCustomBusNames, isFalse);
-    },
-  );
+    when(() => manager.requestBusNames())
+        .thenAnswer((_) async => throw StateError('no reply'));
+    await cubit.refresh();
+    expect(synced().loading, isFalse);
+    expect(synced().deviceIoProfile.customBusNames, {21: 'Kick'});
+  });
+
+  test('a refresh that reads names without customs clears them', () async {
+    start('v1.21.0beta');
+    when(() => manager.requestBusNames())
+        .thenAnswer((_) async => _deviceNames({21: 'Kick'}));
+    await cubit.refresh(fullRefresh: true);
+
+    when(() => manager.requestBusNames())
+        .thenAnswer((_) async => _deviceNames({}));
+    await cubit.refresh();
+
+    expect(synced().deviceIoProfile.hasCustomBusNames, isFalse);
+  });
 }

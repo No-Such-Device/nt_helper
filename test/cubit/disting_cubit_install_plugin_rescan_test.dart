@@ -15,6 +15,7 @@ import 'package:nt_helper/domain/i_disting_midi_manager.dart';
 import 'package:nt_helper/db/database.dart';
 import 'package:nt_helper/db/daos/metadata_dao.dart';
 import 'package:nt_helper/db/daos/plugin_installations_dao.dart';
+import 'package:nt_helper/models/device_io_profile.dart';
 import 'package:nt_helper/models/firmware_version.dart';
 import 'package:nt_helper/models/sd_card_file_system.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,7 +31,8 @@ class MockMetadataDao extends Mock implements MetadataDao {}
 class MockPluginInstallationsDao extends Mock
     implements PluginInstallationsDao {}
 
-class MockDistingMidiManager extends Mock implements IDistingMidiManager {}
+class MockDistingMidiManager extends Mock
+    implements IDistingMidiManager, BusNamesReader {}
 
 void main() {
   late DistingCubit cubit;
@@ -105,6 +107,7 @@ void main() {
     when(() => mockDisting.requestNumAlgorithmsInPreset())
         .thenAnswer((_) async => 0);
     when(() => mockDisting.requestPresetName()).thenAnswer((_) async => 'Test');
+    when(() => mockDisting.requestBusNames()).thenAnswer((_) async => null);
   });
 
   tearDown(() {
@@ -607,6 +610,45 @@ void main() {
     });
 
     test(
+      're-reads bus names after reloading the preset the plug-in was in',
+      () async {
+        cubit.emit(
+          createStateWithPluginInUse('/programs/plug-ins/test_plugin.o')
+              .copyWith(
+                deviceIoProfile: DeviceIoProfile.distingExtended.withBusNames(
+                  _deviceNames({21: 'Kick'}),
+                ),
+              ),
+        );
+        when(() => mockDisting.requestBusNames())
+            .thenAnswer((_) async => _deviceNames({22: 'Bass'}));
+
+        await cubit.installPlugin('test_plugin.o', Uint8List.fromList([1]));
+
+        final state = cubit.state as DistingStateSynchronized;
+        expect(state.deviceIoProfile.customBusNames, {22: 'Bass'});
+        verify(() => mockDisting.requestBusNames()).called(1);
+      },
+    );
+
+    test('keeps bus names when the preset was not reloaded', () async {
+      cubit.emit(
+        createStateWithPluginNotInUse('/programs/plug-ins/test_plugin.o')
+            .copyWith(
+              deviceIoProfile: DeviceIoProfile.distingExtended.withBusNames(
+                _deviceNames({21: 'Kick'}),
+              ),
+            ),
+      );
+
+      await cubit.installPlugin('test_plugin.o', Uint8List.fromList([1]));
+
+      final state = cubit.state as DistingStateSynchronized;
+      expect(state.deviceIoProfile.customBusNames, {21: 'Kick'});
+      verifyNever(() => mockDisting.requestBusNames());
+    });
+
+    test(
       'skips preset dance when C++ plugin is NOT in use by any slot',
       () async {
         // Arrange - plugin exists but no slot uses it
@@ -698,3 +740,8 @@ void main() {
     }, tags: ['regression']);
   });
 }
+
+List<String> _deviceNames(Map<int, String> custom) => [
+  for (final bus in DeviceIoProfile.distingExtended.buses)
+    custom[bus] ?? DeviceIoProfile.distingExtended.labelForBus(bus)!,
+];

@@ -1610,9 +1610,16 @@ class _ConnectionDelegate {
       }
     }
 
-    if (!needsInitialSync ||
-        !isCurrentSession() ||
+    if (!isCurrentSession() ||
         !identical(_cubit.disting(), newDistingManager)) {
+      return;
+    }
+    if (!needsInitialSync) {
+      // The kept editor state is not re-read, but the new manager's firmware
+      // gates (bus names, screenshot encoding) need its version.
+      try {
+        await newDistingManager.requestVersionString();
+      } catch (_) {}
       return;
     }
 

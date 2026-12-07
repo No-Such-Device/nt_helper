@@ -257,5 +257,43 @@ void main() {
       expect(profile.busForLabel('Hat'), isNull);
       expect(profile.busForLabel(''), isNull);
     });
+
+    test('exact text wins before trimmed, case-insensitive text', () {
+      final names = List.of(defaults)
+        ..[20] = ' Kick'
+        ..[21] = 'Kick'
+        ..[22] = 'Hat';
+      final profile = DeviceIoProfile.distingExtended.withBusNames(names);
+
+      expect(profile.busForLabel(' Kick'), 21);
+      expect(profile.busForLabel('Kick'), 22);
+      expect(profile.busForLabel(' Kick, Aux 1'), 21);
+      expect(profile.busForLabel('Kick, Aux 2'), 22);
+      expect(profile.busForLabel('kick'), isNull);
+      expect(profile.busForLabel(' hat '), 23);
+      expect(profile.busForLabel(' hat, aux 3 '), 23);
+    });
+
+    test('every qualified label finds its own bus', () {
+      final names = List.of(defaults)
+        ..[0] = '  Lead'
+        ..[12] = 'Mains  L'
+        ..[13] = 'mains  l'
+        ..[20] = ' Kick'
+        ..[21] = 'Kick'
+        ..[22] = 'Kick, Aux 2'
+        ..[23] = 'Aux 1, Aux 3'
+        ..[24] = 'Snare'
+        ..[25] = 'Snare'
+        ..[26] = 'Input 1'
+        ..[27] = 'None 1'
+        ..[28] = 'ES-5';
+      final profile = DeviceIoProfile.distingExtended.withBusNames(names);
+
+      for (final bus in profile.buses) {
+        final label = profile.qualifiedLabelForBus(bus)!;
+        expect(profile.busForLabel(label), bus, reason: '"$label"');
+      }
+    });
   });
 }

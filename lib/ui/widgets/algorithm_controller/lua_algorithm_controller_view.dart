@@ -1251,12 +1251,14 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
         ? binding.enumValues[value]
         : null;
     // The device's enum strings carry custom bus names as of the last read;
-    // the profile's name is newer when the two differ.
+    // names read into the profile are newer, including a cleared name.
+    String? shownLabel(int value) => profile.busNamesRead
+        ? profile.labelForBus(value) ?? enumLabel(value)
+        : profile.customBusName(value) ??
+              enumLabel(value) ??
+              profile.labelForBus(value);
     String? labelFor(int value) {
-      final text =
-          profile.customBusName(value) ??
-          enumLabel(value) ??
-          profile.labelForBus(value);
+      final text = shownLabel(value);
       final fallback = profile.defaultLabelForBus(value);
       if (!qualified || text == null || fallback == null || text == fallback) {
         return text;
@@ -1265,8 +1267,7 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
     }
 
     bool hasDefaultLabel(int value) {
-      if (profile.customBusName(value) != null) return false;
-      final text = enumLabel(value);
+      final text = shownLabel(value);
       return text == null || text == profile.defaultLabelForBus(value);
     }
 

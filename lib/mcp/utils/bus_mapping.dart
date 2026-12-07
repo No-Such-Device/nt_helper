@@ -32,10 +32,10 @@ class BusMapping {
   /// Convert human-friendly name to bus number.
   /// Case-insensitive. Returns null for unrecognized names.
   ///
-  /// Default names ("Aux 1"), "None" and ES-5 names keep their meaning even
-  /// when a bus has the same custom name. Otherwise a custom name, or the
-  /// "Kick, Aux 1" form from [busToName], selects its bus; a custom name that
-  /// several buses share selects none.
+  /// Default names ("Aux 1"), "None" and the ES-5 names keep their meaning
+  /// when they have one, even when a bus has the same custom name. Any other
+  /// text resolves through [DeviceIoProfile.busForLabel], which also accepts
+  /// the "Kick, Aux 1" form from [busToName].
   static int? nameToBus(
     String name, {
     DeviceIoProfile? deviceIoProfile,
@@ -47,41 +47,38 @@ class BusMapping {
     if (trimmed.isEmpty) return null;
 
     final match = _namePattern.firstMatch(trimmed);
-    if (match == null) return profile.busForLabel(trimmed);
+    if (match == null) return profile.busForLabel(name);
 
     final category = match.group(1)!.toLowerCase();
     final suffix = match.group(2)?.toLowerCase();
+    final number = suffix == null ? null : int.tryParse(suffix);
 
-    int? local(DeviceBusGroup group) {
-      final n = suffix == null ? null : int.tryParse(suffix);
-      return (n == null ? null : profile.busForLocalNumber(group, n)) ??
-          profile.busForLabel(trimmed);
-    }
+    final fixed = switch (category) {
+      'none' => suffix == null ? 0 : null,
+      'input' when number != null => profile.busForLocalNumber(
+        DeviceBusGroup.input,
+        number,
+      ),
+      'output' when number != null => profile.busForLocalNumber(
+        DeviceBusGroup.output,
+        number,
+      ),
+      'aux' when number != null => profile.busForLocalNumber(
+        DeviceBusGroup.aux,
+        number,
+      ),
+      'es-5' when includeEs5 && (suffix == 'l' || suffix == 'r') => _es5Bus(
+        profile,
+        suffix == 'l' ? 0 : 1,
+      ),
+      _ => null,
+    };
+    return fixed ?? profile.busForLabel(name);
+  }
 
-    switch (category) {
-      case 'none':
-        return 0;
-      case 'input':
-        return local(DeviceBusGroup.input);
-      case 'output':
-        return local(DeviceBusGroup.output);
-      case 'aux':
-        return local(DeviceBusGroup.aux);
-      case 'es-5':
-        if (!includeEs5 || suffix == null) return null;
-        final int local;
-        if (suffix == 'l') {
-          local = 1;
-        } else if (suffix == 'r') {
-          local = 2;
-        } else {
-          return null;
-        }
-        final buses = profile.contextualEs5Buses;
-        return buses.length == 2 ? buses[local - 1] : null;
-      default:
-        return null;
-    }
+  static int? _es5Bus(DeviceIoProfile profile, int index) {
+    final buses = profile.contextualEs5Buses;
+    return buses.length == 2 ? buses[index] : null;
   }
 
   /// Parse bus from either a name string or raw integer.

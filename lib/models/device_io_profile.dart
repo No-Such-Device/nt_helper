@@ -38,11 +38,16 @@ class DeviceIoProfile {
   /// Custom names by bus number; buses with default labels are absent.
   final Map<int, String> customBusNames;
 
+  /// Whether the names came from the device, so a bus without a custom name
+  /// is known to show its default label there too.
+  final bool busNamesRead;
+
   const DeviceIoProfile._({
     required this.inputBusCount,
     required this.outputBusCount,
     required this.auxBusCount,
     this.customBusNames = const {},
+    this.busNamesRead = false,
   });
 
   static DeviceIoProfile? tryCreate({
@@ -151,7 +156,8 @@ class DeviceIoProfile {
     return '$custom, $fallback';
   }
 
-  /// Applies the names a device reported, in bus order from bus 1.
+  /// Applies the names a device reported, in bus order from bus 1; null
+  /// means none were read.
   ///
   /// A name that is blank or equal to the bus's default label is not custom.
   /// Names beyond [maxBus] are ignored; a null or short list leaves the
@@ -174,31 +180,46 @@ class DeviceIoProfile {
       outputBusCount: outputBusCount,
       auxBusCount: auxBusCount,
       customBusNames: Map<int, String>.unmodifiable(custom),
+      busNamesRead: names != null,
     );
   }
 
   /// The bus a person means by [label], or null when none or several match.
   ///
-  /// Default labels ("Aux 3", any case) always mean their own bus, even when
-  /// another bus has the same text as its custom name. A qualified label from
-  /// [qualifiedLabelForBus] means its bus. Otherwise a custom name matches
-  /// case-insensitively, and only if exactly one bus has it.
+  /// Default labels ("Aux 3", any case, surrounding spaces ignored) always
+  /// mean their own bus, even when another bus has the same text as its
+  /// custom name. Then a qualified label from [qualifiedLabelForBus], then a
+  /// custom name. Each of those matches exactly (case and spaces as stored)
+  /// before it matches trimmed and case-insensitively, and a match that
+  /// several buses share selects none.
   int? busForLabel(String label) {
-    final wanted = label.trim().toLowerCase();
-    if (wanted.isEmpty) return null;
+    final trimmed = label.trim();
+    if (trimmed.isEmpty) return null;
+    final wanted = trimmed.toLowerCase();
     for (final bus in buses) {
       if (defaultLabelForBus(bus)!.toLowerCase() == wanted) return bus;
     }
-    for (final bus in customBusNames.keys) {
-      if (qualifiedLabelForBus(bus)!.toLowerCase() == wanted) return bus;
+
+    int? unique(bool Function(int bus) matches) {
+      int? found;
+      for (final bus in customBusNames.keys) {
+        if (!matches(bus)) continue;
+        if (found != null) return -1;
+        found = bus;
+      }
+      return found;
     }
-    int? found;
-    for (final entry in customBusNames.entries) {
-      if (entry.value.trim().toLowerCase() != wanted) continue;
-      if (found != null) return null;
-      found = entry.key;
+
+    for (final text in <String? Function(int)>[
+      qualifiedLabelForBus,
+      customBusName,
+    ]) {
+      final match =
+          unique((bus) => text(bus) == label) ??
+          unique((bus) => text(bus)!.trim().toLowerCase() == wanted);
+      if (match != null) return match < 0 ? null : match;
     }
-    return found;
+    return null;
   }
 
   /// Whether [other] has the same bus groups and counts, ignoring names.
@@ -263,6 +284,7 @@ class DeviceIoProfile {
       identical(this, other) ||
       other is DeviceIoProfile &&
           hasSameBusLayout(other) &&
+          busNamesRead == other.busNamesRead &&
           const MapEquality<int, String>().equals(
             customBusNames,
             other.customBusNames,
@@ -273,11 +295,13 @@ class DeviceIoProfile {
     inputBusCount,
     outputBusCount,
     auxBusCount,
+    busNamesRead,
     const MapEquality<int, String>().hash(customBusNames),
   );
 
   @override
   String toString() =>
       'DeviceIoProfile(inputs: $inputBusCount, outputs: $outputBusCount, aux: $auxBusCount'
+      '${busNamesRead ? ', namesRead' : ''}'
       '${customBusNames.isEmpty ? '' : ', customNames: $customBusNames'})';
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -193,12 +194,111 @@ void main() {
     expect(harness.packetsForCommand(_presetData), hasLength(2));
   });
 
-  test('an unknown firmware version sends nothing', () async {
+  test('an unknown firmware version is asked for once first', () async {
     final harness = MemoryWireHarness();
     addTearDown(harness.close);
 
-    expect(await harness.manager.requestBusNames(), isNull);
-    expect(harness.sentPackets, isEmpty);
+    final future = harness.manager.requestBusNames();
+    await harness.waitForCommandRequests(_versionRequest, 1);
+    expect(harness.packetsForCommand(_presetData), isEmpty);
+    _inject(harness, 0x32, [...ascii.encode('v1.21.0'), 0x00]);
+    await harness.waitForCommandRequests(_presetData, 1);
+    _inject(harness, _presetData, [0, 1, 1, 1, 1]);
+    await harness.waitForCommandRequests(_presetData, 2);
+    _inject(harness, _presetData, _busNamesPayload(_names));
+
+    expect(await future, _names);
+    expect(harness.packetsForCommand(_versionRequest), hasLength(1));
+  });
+
+  group('without a reply', () {
+    // The single-attempt timeout is the scheduler default, 30s here.
+    const timeout = Duration(seconds: 30);
+
+    void expectNoNamesAfterOneTimeout(
+      FakeAsync time,
+      MemoryWireHarness harness,
+      int command,
+    ) {
+      var done = false;
+      List<String>? names = const ['unset'];
+      Object? error;
+      harness.manager.requestBusNames().then(
+        (value) {
+          names = value;
+          done = true;
+        },
+        onError: (Object e) {
+          error = e;
+        },
+      );
+      time.flushMicrotasks();
+      final sent = harness.packetsForCommand(command).length;
+      expect(sent, greaterThan(0));
+      time.elapse(timeout - const Duration(milliseconds: 1));
+      expect(done, isFalse);
+      time.elapse(const Duration(seconds: 1));
+      expect(done, isTrue);
+      expect(error, isNull);
+      expect(names, isNull);
+      time.elapse(const Duration(minutes: 5));
+      expect(harness.packetsForCommand(command), hasLength(sent));
+    }
+
+    void learnVersion(FakeAsync time, MemoryWireHarness harness) {
+      harness.manager.requestVersionString();
+      time.flushMicrotasks();
+      _inject(harness, 0x32, [...ascii.encode('v1.21.0'), 0x00]);
+      time.flushMicrotasks();
+    }
+
+    test('to the version request gives no names and no preset data', () {
+      fakeAsync((time) {
+        final harness = MemoryWireHarness();
+        expectNoNamesAfterOneTimeout(time, harness, _versionRequest);
+        expect(harness.packetsForCommand(_versionRequest), hasLength(1));
+        expect(harness.packetsForCommand(_presetData), isEmpty);
+        harness.close();
+        time.flushMicrotasks();
+      });
+    });
+
+    test('to the directory gives no names after one request', () {
+      fakeAsync((time) {
+        final harness = MemoryWireHarness();
+        learnVersion(time, harness);
+        expectNoNamesAfterOneTimeout(time, harness, _presetData);
+        expect(harness.packetsForCommand(_presetData), [_directoryRequest]);
+        harness.close();
+        time.flushMicrotasks();
+      });
+    });
+
+    test('to the bus names gives no names after one request', () {
+      fakeAsync((time) {
+        final harness = MemoryWireHarness();
+        learnVersion(time, harness);
+        harness.manager.requestBusNames();
+        time.flushMicrotasks();
+        _inject(harness, _presetData, [0, 1, 1, 1, 1]);
+        time.flushMicrotasks();
+        time.elapse(timeout * 2);
+        expect(harness.packetsForCommand(_presetData), [
+          _directoryRequest,
+          _busNamesRequest,
+        ]);
+
+        // The directory is cached, so the next read asks for names only.
+        expectNoNamesAfterOneTimeout(time, harness, _presetData);
+        expect(harness.packetsForCommand(_presetData), [
+          _directoryRequest,
+          _busNamesRequest,
+          _busNamesRequest,
+        ]);
+        harness.close();
+        time.flushMicrotasks();
+      });
+    });
   });
 
   test('managers without live MIDI report no bus names', () async {
