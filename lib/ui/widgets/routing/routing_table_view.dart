@@ -123,7 +123,7 @@ class _RoutingTableViewState extends State<RoutingTableView> {
     final slotCount = routing.length;
     final signals = analyzer.signals;
     final numBuses = math.max(
-      deviceIoProfile == DeviceIoProfile.distingExtended
+      deviceIoProfile.hasSameBusLayout(DeviceIoProfile.distingExtended)
           ? deviceIoProfile.auxStart + 7
           : 0,
       _computeVisibleBusCount(
@@ -355,7 +355,7 @@ class _RoutingTableViewState extends State<RoutingTableView> {
       ),
     );
 
-    if (deviceIoProfile == DeviceIoProfile.distingExtended) {
+    if (deviceIoProfile.hasSameBusLayout(DeviceIoProfile.distingExtended)) {
       pinnedRows.add(
         TableRow(
           children: [

@@ -261,8 +261,9 @@ class _BusLanesViewState extends State<BusLanesView> {
                             width: m.contentWidth,
                             height:
                                 m.contentHeight +
-                                (state.deviceIoProfile ==
-                                        DeviceIoProfile.distingExtended
+                                (state.deviceIoProfile.hasSameBusLayout(
+                                      DeviceIoProfile.distingExtended,
+                                    )
                                     ? Ntx8cvBusAssignment.height(context)
                                     : 0),
                             child: Semantics(
@@ -290,8 +291,10 @@ class _BusLanesViewState extends State<BusLanesView> {
                                           ),
                                         ),
                                       ),
-                                      if (state.deviceIoProfile ==
-                                          DeviceIoProfile.distingExtended)
+                                      if (state.deviceIoProfile
+                                          .hasSameBusLayout(
+                                            DeviceIoProfile.distingExtended,
+                                          ))
                                         ..._ntxTerminals(
                                           state.ntx8cvRouting,
                                           state.deviceIoProfile,
@@ -1159,13 +1162,14 @@ class _BusLanesViewState extends State<BusLanesView> {
     }
 
     final roster = slots.map((s) => s.id).toList();
-    if (_lastProfile != deviceIoProfile || !listEquals(_busRoster, roster)) {
+    if (!_lastProfile.hasSameBusLayout(deviceIoProfile) ||
+        !listEquals(_busRoster, roster)) {
       _stableBuses.clear();
       _busRoster = roster;
     }
     final requested = {
       ...usedBuses,
-      if (deviceIoProfile == DeviceIoProfile.distingExtended)
+      if (deviceIoProfile.hasSameBusLayout(DeviceIoProfile.distingExtended))
         for (var jack = 0; jack < 8; jack++) deviceIoProfile.auxStart + jack,
       for (final algo in slots)
         for (final mapping in algo.cvModulations) mapping.bus,

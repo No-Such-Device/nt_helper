@@ -243,7 +243,7 @@ class _CcNotificationDelegate {
       // Many parameters changed at once — likely a preset load.
       // Trigger a full state refresh instead of individual updates.
       _batchParams.clear();
-      _cubit._refreshStateFromManager();
+      _cubit._refreshStateFromManager(refreshBusNames: true);
     } else {
       _batchParams.clear();
     }

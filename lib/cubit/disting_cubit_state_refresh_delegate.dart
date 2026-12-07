@@ -8,6 +8,7 @@ class _StateRefreshDelegate {
 
   Future<void> refreshStateFromManager({
     Duration delay = const Duration(milliseconds: 50),
+    bool refreshBusNames = false,
   }) async {
     final stopwatch = Stopwatch()..start();
     _diag('refresh start delay=${delay.inMilliseconds}ms');
@@ -65,6 +66,13 @@ class _StateRefreshDelegate {
         );
       }
 
+      final deviceIoProfile = refreshBusNames
+          ? await _cubit._busNamesDelegate.withDeviceBusNames(
+              disting,
+              currentState.deviceIoProfile,
+            )
+          : currentState.deviceIoProfile;
+
       if (!_isCurrentRefresh(generation, guardedState, disting)) {
         _diag('refresh discarded because newer state superseded it');
         _clearLoadingIfOwned(generation, disting);
@@ -77,6 +85,7 @@ class _StateRefreshDelegate {
           presetName: presetName,
           slots: slots,
           perfPageItems: perfPageItems ?? currentState.perfPageItems,
+          deviceIoProfile: deviceIoProfile,
           isDirty: false,
         ),
       );

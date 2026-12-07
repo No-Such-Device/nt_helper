@@ -306,6 +306,34 @@ class DistingTools {
     return paramInfo.unit == 1;
   }
 
+  /// Converts an enum string to its index (case-insensitive).
+  ///
+  /// The device's bus enum strings show custom bus names, which can repeat or
+  /// shadow a default name, so a bus parameter resolves through the device
+  /// profile first: "Aux 1" means Aux 1 even when another bus is named that.
+  /// A bus name that several entries share selects nothing.
+  int? _enumValueToIndex(
+    ParameterInfo paramInfo,
+    List<String> enumValues,
+    String value,
+  ) {
+    if (!BusMapping.isBusParameter(paramInfo)) {
+      return _enumStringToIndex(enumValues, value);
+    }
+    final bus = BusMapping.nameToBus(value, deviceIoProfile: _deviceIoProfile);
+    if (bus != null &&
+        bus >= paramInfo.min &&
+        bus <= paramInfo.max &&
+        bus < enumValues.length) {
+      return bus;
+    }
+    final index = _enumStringToIndex(enumValues, value);
+    if (index == null) return null;
+    final lowerValue = value.toLowerCase();
+    final matches = enumValues.where((e) => e.toLowerCase() == lowerValue);
+    return matches.length == 1 ? index : null;
+  }
+
   /// Converts enum string to integer index (case-insensitive)
   int? _enumStringToIndex(List<String> enumValues, String value) {
     final lowerValue = value.toLowerCase();
@@ -935,7 +963,7 @@ class DistingTools {
             ),
           );
         }
-        final enumIndex = _enumStringToIndex(enumValues, value);
+        final enumIndex = _enumValueToIndex(paramInfo, enumValues, value);
         if (enumIndex == null) {
           return jsonEncode(
             convertToSnakeCaseKeys(
@@ -3678,7 +3706,11 @@ class DistingTools {
                   ),
                 );
               }
-              final enumIndex = _enumStringToIndex(enumValues, paramValue);
+              final enumIndex = _enumValueToIndex(
+                pInfo,
+                enumValues,
+                paramValue,
+              );
               if (enumIndex == null) {
                 return jsonEncode(
                   convertToSnakeCaseKeys(
@@ -4161,7 +4193,7 @@ class DistingTools {
               ),
             );
           }
-          final enumIndex = _enumStringToIndex(enumValues, value);
+          final enumIndex = _enumValueToIndex(paramInfo, enumValues, value);
           if (enumIndex == null) {
             return jsonEncode(
               convertToSnakeCaseKeys(

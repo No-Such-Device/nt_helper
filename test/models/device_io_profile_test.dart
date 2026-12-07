@@ -145,4 +145,117 @@ void main() {
       );
     });
   });
+
+  group('DeviceIoProfile bus names', () {
+    final defaults = [
+      for (var i = 1; i <= 12; i++) 'Input $i',
+      for (var i = 1; i <= 8; i++) 'Output $i',
+      for (var i = 1; i <= 44; i++) 'Aux $i',
+    ];
+
+    test('shows a custom name and keeps the default label', () {
+      final profile = DeviceIoProfile.distingExtended.withBusNames(
+        List.of(defaults)..[20] = 'Kick',
+      );
+
+      expect(profile.labelForBus(21), 'Kick');
+      expect(profile.defaultLabelForBus(21), 'Aux 1');
+      expect(profile.customBusName(21), 'Kick');
+      expect(profile.qualifiedLabelForBus(21), 'Kick, Aux 1');
+      expect(profile.customBusNames, {21: 'Kick'});
+      expect(profile.hasCustomBusNames, isTrue);
+    });
+
+    test('a bus without a custom name shows its default label', () {
+      final profile = DeviceIoProfile.distingExtended.withBusNames(
+        List.of(defaults)..[20] = 'Kick',
+      );
+
+      expect(profile.labelForBus(3), 'Input 3');
+      expect(profile.customBusName(3), isNull);
+      expect(profile.qualifiedLabelForBus(3), 'Input 3');
+      expect(profile.labelForBus(13), 'Output 1');
+    });
+
+    test('blank names, default names and missing names are not custom', () {
+      final profile = DeviceIoProfile.distingExtended.withBusNames([
+        'Input 1',
+        '   ',
+        '',
+        ' Kick',
+      ]);
+
+      expect(profile.customBusNames, {4: ' Kick'});
+      expect(profile.labelForBus(2), 'Input 2');
+      expect(profile.labelForBus(64), 'Aux 44');
+      expect(
+        DeviceIoProfile.distingExtended
+            .withBusNames(defaults)
+            .hasCustomBusNames,
+        isFalse,
+      );
+    });
+
+    test('out-of-range buses have no label of either kind', () {
+      final profile = DeviceIoProfile.distingLegacy.withBusNames([
+        ...List.filled(28, 'X'),
+        'Beyond',
+      ]);
+
+      for (final bus in [0, -1, 29, 65]) {
+        expect(profile.labelForBus(bus), isNull, reason: '$bus');
+        expect(profile.defaultLabelForBus(bus), isNull, reason: '$bus');
+        expect(profile.qualifiedLabelForBus(bus), isNull, reason: '$bus');
+        expect(profile.customBusName(bus), isNull, reason: '$bus');
+      }
+      expect(profile.customBusNames.keys, everyElement(lessThanOrEqualTo(28)));
+    });
+
+    test('a non-standard topology names buses by its own groups', () {
+      final profile = DeviceIoProfile.tryCreate(
+        inputBusCount: 2,
+        outputBusCount: 1,
+        auxBusCount: 3,
+      )!.withBusNames(['Input 1', 'Mic', 'Output 1', 'Aux 1', 'Aux 2', 'Bass']);
+
+      expect(profile.labelForBus(2), 'Mic');
+      expect(profile.qualifiedLabelForBus(2), 'Mic, Input 2');
+      expect(profile.labelForBus(3), 'Output 1');
+      expect(profile.qualifiedLabelForBus(6), 'Bass, Aux 3');
+      expect(profile.labelForBus(7), isNull);
+    });
+
+    test('names take part in equality but not in the bus layout', () {
+      final named = DeviceIoProfile.distingExtended.withBusNames(['Kick']);
+
+      expect(named, isNot(DeviceIoProfile.distingExtended));
+      expect(named.hasSameBusLayout(DeviceIoProfile.distingExtended), isTrue);
+      expect(named, DeviceIoProfile.distingExtended.withBusNames(['Kick']));
+      expect(
+        named.hashCode,
+        DeviceIoProfile.distingExtended.withBusNames(['Kick']).hashCode,
+      );
+      expect(named.withBusNames(null), DeviceIoProfile.distingExtended);
+      expect(named.hasSameBusLayout(DeviceIoProfile.distingLegacy), isFalse);
+    });
+
+    test('a label finds its bus; a default label always means its own', () {
+      final names = List.of(defaults)
+        ..[20] = 'Input 2'
+        ..[21] = 'Kick'
+        ..[22] = 'Snare'
+        ..[23] = 'Snare';
+      final profile = DeviceIoProfile.distingExtended.withBusNames(names);
+
+      expect(profile.busForLabel('Input 2'), 2);
+      expect(profile.busForLabel('aux 1'), 21);
+      expect(profile.busForLabel('Input 2, Aux 1'), 21);
+      expect(profile.busForLabel('kick'), 22);
+      expect(profile.busForLabel(' Kick, Aux 2 '), 22);
+      expect(profile.busForLabel('Snare'), isNull);
+      expect(profile.busForLabel('Snare, Aux 4'), 24);
+      expect(profile.busForLabel('Hat'), isNull);
+      expect(profile.busForLabel(''), isNull);
+    });
+  });
 }

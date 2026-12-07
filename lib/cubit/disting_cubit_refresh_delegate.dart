@@ -31,7 +31,7 @@ class _RefreshDelegate {
         return;
       }
 
-      await _cubit._refreshStateFromManager();
+      await _cubit._refreshStateFromManager(refreshBusNames: true);
 
       if (!refreshedState.offline &&
           _cubit._algorithmLibraryDelegate.shouldRefreshAlgorithms(

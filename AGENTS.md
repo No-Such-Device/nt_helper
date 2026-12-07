@@ -44,6 +44,10 @@ OO framework in `lib/core/routing/` for data-driven routing visualization.
 - `ConnectionDiscoveryService` discovers connections via bus assignments (1-12 inputs, 13-20 outputs)
 - `RoutingEditorCubit` orchestrates state; `RoutingEditorWidget` displays only
 - ES-5 algorithms (clck, eucp, clkm, clkd, pycv) support direct output routing via `Es5DirectOutputAlgorithmRouting`
+- Bus names are display text. Firmware 1.21 presets can rename any bus
+  (names may repeat), `DeviceIoProfile.labelForBus` shows the custom name, and
+  device bus enum strings carry it too. Identify buses by number; use
+  `defaultLabelForBus` or `busForLabel` rather than matching label or enum text.
 
 ## Plug-in Object Detection
 

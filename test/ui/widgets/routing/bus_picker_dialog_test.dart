@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nt_helper/ui/widgets/routing/bus_picker_dialog.dart';
+import 'package:nt_helper/ui/widgets/routing/bus_selection_field.dart';
 import 'package:nt_helper/ui/widgets/routing/bus_selection_model.dart';
 import 'package:nt_helper/models/device_io_profile.dart';
 
@@ -57,6 +58,83 @@ void main() {
       semantics.dispose();
     },
   );
+
+  testWidgets('a custom bus name is spoken and shown as a tooltip', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final profile = DeviceIoProfile.distingLegacy.withBusNames([
+      for (var i = 1; i <= 12; i++) 'Input $i',
+      'Mains L',
+    ]);
+
+    await tester.pumpWidget(
+      _testApp(
+        home: Scaffold(
+          body: BusPickerDialog(
+            portLabel: 'Output',
+            selectionAnimation: _stoppedSelectionAnimation,
+            model: BusSelectionModel.fromProfile(
+              deviceIoProfile: profile,
+              currentValue: 14,
+              minimum: 12,
+              maximum: 14,
+              allowNone: false,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('O1'), findsOneWidget);
+    expect(find.text('Mains L'), findsNothing);
+    expect(find.bySemanticsLabel('Route to O1, Mains L'), findsOneWidget);
+    expect(find.bySemanticsLabel('Current bus O2'), findsOneWidget);
+    expect(find.byTooltip('Mains L'), findsOneWidget);
+    expect(
+      tester.getSize(
+        find
+            .ancestor(of: find.text('O1'), matching: find.byType(Container))
+            .first,
+      ),
+      tester.getSize(
+        find
+            .ancestor(of: find.text('O2'), matching: find.byType(Container))
+            .first,
+      ),
+    );
+
+    semantics.dispose();
+  });
+
+  testWidgets('a bus field speaks the custom name of its bus', (tester) async {
+    final semantics = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      _testApp(
+        home: Scaffold(
+          body: BusSelectionField(
+            label: 'CV Input',
+            model: BusSelectionModel.fromProfile(
+              deviceIoProfile: DeviceIoProfile.distingLegacy.withBusNames([
+                'Kick',
+              ]),
+              currentValue: 1,
+              minimum: 0,
+              maximum: 28,
+              allowNone: true,
+            ),
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('I1'), findsOneWidget);
+    expect(find.bySemanticsLabel('CV Input: I1, Kick'), findsOneWidget);
+
+    semantics.dispose();
+  });
 
   testWidgets('bus picker lays out bus groups in rows of eight', (
     tester,

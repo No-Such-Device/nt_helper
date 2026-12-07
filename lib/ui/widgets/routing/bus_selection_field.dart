@@ -29,6 +29,7 @@ class BusSelectionField extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final currentLabel = model.labelFor(model.currentValue);
+    final spokenLabel = model.spokenLabelFor(model.currentValue);
     final validBus =
         model.currentValue > 0 && model.isSelectable(model.currentValue);
 
@@ -64,7 +65,7 @@ class BusSelectionField extends StatelessWidget {
         Flexible(
           fit: FlexFit.loose,
           child: Semantics(
-            label: '$label: $currentLabel',
+            label: '$label: $spokenLabel',
             button: true,
             enabled: enabled && model.hasSelectableValue,
             child: ExcludeSemantics(

@@ -1707,4 +1707,108 @@ return {
       );
     },
   );
+  group('Custom bus names in the route summary', () {
+    final deviceBusEnums = [
+      'None',
+      for (var i = 1; i <= 12; i++) 'Input $i',
+      for (var i = 1; i <= 8; i++) 'Output $i',
+      for (var i = 1; i <= 44; i++) 'Aux $i',
+    ];
+    DeviceIoProfile named(Map<int, String> names) =>
+        DeviceIoProfile.distingExtended.withBusNames([
+          for (final bus in DeviceIoProfile.distingExtended.buses)
+            names[bus] ?? DeviceIoProfile.distingExtended.labelForBus(bus)!,
+        ]);
+    Finder routeValue(String value) => find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.value == value,
+    );
+
+    Future<void> pumpRoute(
+      WidgetTester tester, {
+      required DeviceIoProfile profile,
+      required int width,
+      List<String>? inputEnums,
+    }) async {
+      final slot = _buildEqSlot(
+        bands: 3,
+        valueOverrides: {'1:Input': 21, '1:Width': width, '1:Output': 0},
+        enumOverrides: {'1:Input': ?inputEnums},
+      );
+      final (cubit, _) = buildCubit(slot: slot, profile: profile);
+      final sections = AlgorithmControllerSectionController(
+        initiallyCollapsed: true,
+      );
+      addTearDown(sections.dispose);
+      await tester.pumpWidget(
+        buildApp(cubit: cubit, slot: slot, sections: sections),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('shows the custom name and keeps the bus identifiable', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(960, 960));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await pumpRoute(tester, profile: named({21: 'Kick'}), width: 4);
+
+      expect(find.text('Kick–Aux 4'), findsOneWidget);
+      expect(find.text('Aux 1–4'), findsNothing);
+      expect(routeValue('Kick, Aux 1–Aux 4'), findsOneWidget);
+    });
+
+    testWidgets('the profile name beats default and older enum strings', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(960, 960));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await pumpRoute(
+        tester,
+        profile: named({21: 'Kick'}),
+        width: 1,
+        inputEnums: deviceBusEnums,
+      );
+      expect(find.text('Kick'), findsOneWidget);
+      expect(routeValue('Kick, Aux 1'), findsOneWidget);
+
+      await pumpRoute(
+        tester,
+        profile: named({21: 'Bass'}),
+        width: 1,
+        inputEnums: List.of(deviceBusEnums)..[21] = 'Kick',
+      );
+      expect(find.text('Bass'), findsOneWidget);
+      expect(find.text('Kick'), findsNothing);
+    });
+
+    testWidgets('a custom name inside a span keeps both ends explicit', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(960, 960));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await pumpRoute(tester, profile: named({23: 'Hat'}), width: 4);
+      expect(find.text('Aux 1–Aux 4'), findsOneWidget);
+
+      await pumpRoute(
+        tester,
+        profile: DeviceIoProfile.distingExtended,
+        width: 4,
+        inputEnums: List.of(deviceBusEnums)..[21] = 'PROBE',
+      );
+      expect(find.text('PROBE–Aux 4'), findsOneWidget);
+      expect(routeValue('PROBE, Aux 1–Aux 4'), findsOneWidget);
+
+      await pumpRoute(
+        tester,
+        profile: DeviceIoProfile.distingExtended,
+        width: 4,
+        inputEnums: deviceBusEnums,
+      );
+      expect(find.text('Aux 1–4'), findsOneWidget);
+      expect(routeValue('Aux 1–4'), findsOneWidget);
+    });
+  });
 }

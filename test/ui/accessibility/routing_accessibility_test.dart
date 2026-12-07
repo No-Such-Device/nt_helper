@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nt_helper/models/device_io_profile.dart';
 import 'package:nt_helper/core/routing/models/connection.dart';
 import 'package:nt_helper/core/routing/models/port.dart';
 import 'package:nt_helper/cubit/routing_editor_cubit.dart';
@@ -186,6 +187,45 @@ void main() {
         await cubit.close();
       });
 
+      testWidgets('names a custom-named bus and keeps it identifiable', (
+        tester,
+      ) async {
+        final semanticsHandle = tester.ensureSemantics();
+        final cubit = _TestRoutingEditorCubit(
+          _loadedState(
+            deviceIoProfile: DeviceIoProfile.distingExtended.withBusNames([
+              ...DeviceIoProfile.distingExtended.inputBuses.map(
+                (bus) => 'Input $bus',
+              ),
+              ...List.generate(8, (i) => 'Output ${i + 1}'),
+              'Kick',
+            ]),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider<RoutingEditorCubit>.value(
+              value: cubit,
+              child: const Scaffold(body: AccessibleRoutingListView()),
+            ),
+          ),
+        );
+
+        expect(find.text('via Kick, Aux 1'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(
+            RegExp(
+              r'^Bassline: Audio Out to Bassline: CV In via Kick, Aux 1\b',
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        semanticsHandle.dispose();
+        await cubit.close();
+      });
+
       testWidgets('renders an explicit empty connections message', (
         tester,
       ) async {
@@ -216,7 +256,10 @@ void main() {
   });
 }
 
-RoutingEditorState _loadedState({List<Connection>? connections}) {
+RoutingEditorState _loadedState({
+  List<Connection>? connections,
+  DeviceIoProfile deviceIoProfile = DeviceIoProfile.distingExtended,
+}) {
   final algorithm = Algorithm(
     algorithmIndex: 0,
     guid: 'test',
@@ -251,6 +294,7 @@ RoutingEditorState _loadedState({List<Connection>? connections}) {
   ];
 
   return RoutingEditorState.loaded(
+    deviceIoProfile: deviceIoProfile,
     physicalInputs: const [],
     physicalOutputs: const [],
     algorithms: [

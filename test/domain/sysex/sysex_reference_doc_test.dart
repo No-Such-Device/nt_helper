@@ -16,4 +16,14 @@ void main() {
       );
     });
   });
+
+  test('documents the 1.21 preset data messages and their gate', () {
+    final reference = File('docs/SYSEX_REFERENCE.md').readAsStringSync();
+
+    expect(reference, contains('### `0x59` — Get Preset Data'));
+    expect(reference, contains('### `0x5A` — Set Preset Data'));
+    expect(reference, contains('F0 00 21 27 6D <id> 59 <kind> F7'));
+    expect(reference, contains('e72aad88eb88c3c00bcde7480cb9f987334f13c1'));
+    expect(reference, contains('whether firmware before 1.21 answers `59`'));
+  });
 }

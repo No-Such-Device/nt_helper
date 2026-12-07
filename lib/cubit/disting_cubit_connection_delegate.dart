@@ -1276,6 +1276,24 @@ class _ConnectionDelegate {
           return;
         }
 
+        if (firmwareVersion.hasPresetData) {
+          _emitSyncProgress(
+            'Reading bus names...',
+            progress: 0.93,
+            syncGeneration: generation,
+          );
+        }
+        final namedDeviceIoProfile = await _cubit._busNamesDelegate
+            .withDeviceBusNames(distingManager, deviceIoProfile);
+        if (!_isCurrentSync(
+          generation,
+          session,
+          currentState,
+          distingManager,
+        )) {
+          return;
+        }
+
         _emitSyncProgress(
           'Finalizing...',
           progress: 0.95,
@@ -1291,7 +1309,7 @@ class _ConnectionDelegate {
             disting: distingManager,
             distingVersion: distingVersion,
             firmwareVersion: firmwareVersion,
-            deviceIoProfile: deviceIoProfile,
+            deviceIoProfile: namedDeviceIoProfile,
             presetName: presetName,
             algorithms: catalog?.algorithms ?? algorithms,
             algorithmLibraryLoading: catalog?.algorithmLibraryLoading ?? false,

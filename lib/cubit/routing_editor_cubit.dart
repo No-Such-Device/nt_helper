@@ -109,7 +109,7 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
         !live.demo &&
         live.firmwareVersion.isModuleSettingsCandidate &&
         live.disting is ModuleSettingsTransport &&
-        profile == DeviceIoProfile.distingExtended;
+        profile.hasSameBusLayout(DeviceIoProfile.distingExtended);
     return {
       ...cvMappingBuses(slots),
       ...?(config ??

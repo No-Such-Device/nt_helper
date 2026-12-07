@@ -9,11 +9,18 @@ class BusSelectionChoice {
   final String label;
   final BusSelectionGroup group;
 
+  /// The bus's custom name in the current preset, if it has one.
+  final String? customName;
+
   const BusSelectionChoice({
     required this.value,
     required this.label,
     required this.group,
+    this.customName,
   });
+
+  /// [label] followed by the custom name, for tooltips and screen readers.
+  String get spokenLabel => customName == null ? label : '$label, $customName';
 }
 
 /// Pre-classified choices for every bus-selection surface.
@@ -57,7 +64,14 @@ class BusSelectionModel {
           BusSelectionGroup.aux => 'A$local',
           BusSelectionGroup.es5 => throw StateError('ES-5 is added separately'),
         };
-        choices.add(BusSelectionChoice(value: bus, label: label, group: group));
+        choices.add(
+          BusSelectionChoice(
+            value: bus,
+            label: label,
+            group: group,
+            customName: deviceIoProfile.customBusName(bus),
+          ),
+        );
       }
     }
 
@@ -105,5 +119,13 @@ class BusSelectionModel {
       if (choice.value == value) return choice.label;
     }
     return value < 0 ? '$value (Unavailable)' : 'Bus $value (Unavailable)';
+  }
+
+  /// [labelFor] with the bus's custom name, for screen readers.
+  String spokenLabelFor(int value) {
+    for (final choice in choices) {
+      if (choice.value == value) return choice.spokenLabel;
+    }
+    return labelFor(value);
   }
 }

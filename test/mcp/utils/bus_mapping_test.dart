@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nt_helper/models/device_io_profile.dart';
 import 'package:nt_helper/domain/disting_nt_sysex.dart' show ParameterInfo;
 import 'package:nt_helper/mcp/utils/bus_mapping.dart';
 
@@ -320,6 +321,71 @@ void main() {
           if (name.startsWith('Unknown')) continue;
           final back = BusMapping.nameToBus(name, hasExtendedAuxBuses: true);
           expect(back, i, reason: 'Round-trip failed for bus $i ($name)');
+        }
+      });
+    });
+
+    group('custom bus names', () {
+      final profile = DeviceIoProfile.distingExtended.withBusNames([
+        for (var i = 1; i <= 12; i++) 'Input $i',
+        for (var i = 1; i <= 8; i++) 'Output $i',
+        'Input 2',
+        'Kick',
+        'Snare',
+        'Snare',
+        'None',
+      ]);
+
+      test('busToName keeps a named bus identifiable', () {
+        expect(
+          BusMapping.busToName(22, deviceIoProfile: profile),
+          'Kick, Aux 2',
+        );
+        expect(BusMapping.busToName(30, deviceIoProfile: profile), 'Aux 10');
+      });
+
+      test('nameToBus accepts the custom and the default name', () {
+        expect(BusMapping.nameToBus('Kick', deviceIoProfile: profile), 22);
+        expect(BusMapping.nameToBus('kick', deviceIoProfile: profile), 22);
+        expect(BusMapping.nameToBus('Aux 2', deviceIoProfile: profile), 22);
+        expect(
+          BusMapping.nameToBus('Kick, Aux 2', deviceIoProfile: profile),
+          22,
+        );
+      });
+
+      test('a default name wins over another bus custom-named the same', () {
+        expect(BusMapping.nameToBus('Input 2', deviceIoProfile: profile), 2);
+        expect(BusMapping.parseBus('Input 2', deviceIoProfile: profile), 2);
+        expect(BusMapping.nameToBus('None', deviceIoProfile: profile), 0);
+        expect(
+          BusMapping.nameToBus('Input 2, Aux 1', deviceIoProfile: profile),
+          21,
+        );
+        expect(
+          BusMapping.nameToBus('None, Aux 5', deviceIoProfile: profile),
+          25,
+        );
+      });
+
+      test('a shared custom name selects no bus', () {
+        expect(BusMapping.nameToBus('Snare', deviceIoProfile: profile), isNull);
+        expect(BusMapping.parseBus('Snare', deviceIoProfile: profile), isNull);
+        expect(
+          BusMapping.nameToBus('Snare, Aux 4', deviceIoProfile: profile),
+          24,
+        );
+      });
+
+      test('busToName → nameToBus round-trips with custom names', () {
+        for (var bus = 0; bus <= 66; bus++) {
+          final name = BusMapping.busToName(bus, deviceIoProfile: profile);
+          if (name.startsWith('Unknown')) continue;
+          expect(
+            BusMapping.nameToBus(name, deviceIoProfile: profile),
+            bus,
+            reason: 'Round-trip failed for bus $bus ($name)',
+          );
         }
       });
     });

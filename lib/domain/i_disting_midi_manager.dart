@@ -74,6 +74,14 @@ abstract interface class ModuleSettingsTransport {
   );
 }
 
+/// Optional firmware-1.21 capability: the current preset's bus names.
+/// Only the live manager implements this; demo and offline have none.
+abstract interface class BusNamesReader {
+  /// The name of every bus from bus 1, custom or default, or null when the
+  /// firmware does not offer bus names or its reply cannot be read.
+  Future<List<String>?> requestBusNames();
+}
+
 /// Optional operation-owned catalog requests on the live MIDI transport.
 abstract interface class AlgorithmCatalogTransport {
   Future<int?> requestNumberOfAlgorithms({
@@ -302,5 +310,15 @@ extension AlgorithmRespecificationRequest on IDistingMidiManager {
     return Future<void>.error(
       UnsupportedError('Algorithm respecification requires live MIDI'),
     );
+  }
+}
+
+extension BusNamesRequest on IDistingMidiManager {
+  Future<List<String>?> requestBusNames() async {
+    final manager = this;
+    if (manager is BusNamesReader) {
+      return (manager as BusNamesReader).requestBusNames();
+    }
+    return null;
   }
 }

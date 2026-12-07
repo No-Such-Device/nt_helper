@@ -94,6 +94,7 @@ part 'disting_cubit_module_settings_delegate.dart';
 part 'disting_cubit_state_helpers_delegate.dart';
 part 'disting_cubit_refresh_delegate.dart';
 part 'disting_cubit_perf_page_delegate.dart';
+part 'disting_cubit_bus_names_delegate.dart';
 part 'disting_cubit_cc_notification_delegate.dart';
 part 'disting_cubit_checkpoint_delegate.dart';
 part 'disting_cubit_internal_types.dart';
@@ -108,7 +109,9 @@ abstract class _DistingCubitBase extends Cubit<DistingState> {
     IDistingMidiManager disting, {
     void Function(int completed, int total)? onSlotProgress,
   });
-  Future<void> _refreshStateFromManager({Duration delay});
+
+  /// Set [refreshBusNames] when the preset itself may have been replaced.
+  Future<void> _refreshStateFromManager({Duration delay, bool refreshBusNames});
   Future<void> _performSyncAndEmit({
     DistingStateSynchronized? preserveSlotSpecificationsFrom,
   });
@@ -197,6 +200,7 @@ class DistingCubit extends _DistingCubitBase
       _StateHelpersDelegate(this);
   late final _RefreshDelegate _refreshDelegate = _RefreshDelegate(this);
   late final _PerfPageDelegate _perfPageDelegate = _PerfPageDelegate(this);
+  final _BusNamesDelegate _busNamesDelegate = _BusNamesDelegate();
   late final _CcNotificationDelegate _ccNotificationDelegate =
       _CcNotificationDelegate(this);
   late final _CheckpointDelegate _checkpointDelegate = _CheckpointDelegate(
@@ -372,7 +376,9 @@ class DistingCubit extends _DistingCubitBase
         current.demo ||
         !current.firmwareVersion.isModuleSettingsCandidate ||
         current.disting is! ModuleSettingsTransport ||
-        current.deviceIoProfile != DeviceIoProfile.distingExtended) {
+        !current.deviceIoProfile.hasSameBusLayout(
+          DeviceIoProfile.distingExtended,
+        )) {
       return null;
     }
     return Ntx8cvRouting.fromSettings(
@@ -875,8 +881,12 @@ class DistingCubit extends _DistingCubitBase
   @override
   Future<void> _refreshStateFromManager({
     Duration delay = const Duration(milliseconds: 50), // Shorter default delay
+    bool refreshBusNames = false,
   }) async {
-    return _stateRefreshDelegate.refreshStateFromManager(delay: delay);
+    return _stateRefreshDelegate.refreshStateFromManager(
+      delay: delay,
+      refreshBusNames: refreshBusNames,
+    );
   }
 
   @override

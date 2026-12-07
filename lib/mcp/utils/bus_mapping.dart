@@ -7,6 +7,7 @@ class BusMapping {
   /// Convert bus number to human-friendly name.
   /// Returns "None" for 0, "Input 1"-"Input 12", "Output 1"-"Output 8",
   /// "Aux 1"-"Aux N", "ES-5 L"/"ES-5 R", or "Unknown (N)" for unrecognized.
+  /// A bus with a custom name keeps its default too: "Kick, Aux 1".
   static String busToName(
     int busNumber, {
     DeviceIoProfile? deviceIoProfile,
@@ -20,7 +21,7 @@ class BusMapping {
       final local = es5Index + 1;
       return local == 1 ? 'ES-5 L' : 'ES-5 R';
     }
-    return profile.labelForBus(busNumber) ?? 'Unknown ($busNumber)';
+    return profile.qualifiedLabelForBus(busNumber) ?? 'Unknown ($busNumber)';
   }
 
   static final _namePattern = RegExp(
@@ -30,6 +31,11 @@ class BusMapping {
 
   /// Convert human-friendly name to bus number.
   /// Case-insensitive. Returns null for unrecognized names.
+  ///
+  /// Default names ("Aux 1"), "None" and ES-5 names keep their meaning even
+  /// when a bus has the same custom name. Otherwise a custom name, or the
+  /// "Kick, Aux 1" form from [busToName], selects its bus; a custom name that
+  /// several buses share selects none.
   static int? nameToBus(
     String name, {
     DeviceIoProfile? deviceIoProfile,
@@ -41,29 +47,26 @@ class BusMapping {
     if (trimmed.isEmpty) return null;
 
     final match = _namePattern.firstMatch(trimmed);
-    if (match == null) return null;
+    if (match == null) return profile.busForLabel(trimmed);
 
     final category = match.group(1)!.toLowerCase();
     final suffix = match.group(2)?.toLowerCase();
+
+    int? local(DeviceBusGroup group) {
+      final n = suffix == null ? null : int.tryParse(suffix);
+      return (n == null ? null : profile.busForLocalNumber(group, n)) ??
+          profile.busForLabel(trimmed);
+    }
 
     switch (category) {
       case 'none':
         return 0;
       case 'input':
-        if (suffix == null) return null;
-        final n = int.tryParse(suffix);
-        if (n == null) return null;
-        return profile.busForLocalNumber(DeviceBusGroup.input, n);
+        return local(DeviceBusGroup.input);
       case 'output':
-        if (suffix == null) return null;
-        final n = int.tryParse(suffix);
-        if (n == null) return null;
-        return profile.busForLocalNumber(DeviceBusGroup.output, n);
+        return local(DeviceBusGroup.output);
       case 'aux':
-        if (suffix == null) return null;
-        final n = int.tryParse(suffix);
-        if (n == null) return null;
-        return profile.busForLocalNumber(DeviceBusGroup.aux, n);
+        return local(DeviceBusGroup.aux);
       case 'es-5':
         if (!includeEs5 || suffix == null) return null;
         final int local;

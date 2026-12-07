@@ -19,7 +19,7 @@ mixin _DistingCubitPresetOps on _DistingCubitBase {
       final disting = requireDisting();
       await disting.requestNewPreset();
       _forgetSlotSpecificationsAfterPresetReplacement(disting);
-      await _refreshStateFromManager();
+      await _refreshStateFromManager(refreshBusNames: true);
     }
   }
 

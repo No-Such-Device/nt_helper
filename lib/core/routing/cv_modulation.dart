@@ -292,7 +292,9 @@ List<CvModulation> projectCvModulations({
           parameterNumber: p,
           parameterName: name,
           bus: data.cvInput,
-          busLabel: profile.labelForBus(data.cvInput) ?? 'Bus ${data.cvInput}',
+          busLabel:
+              profile.qualifiedLabelForBus(data.cvInput) ??
+              'Bus ${data.cvInput}',
           source: source,
           snapshot: snapshot,
           contributors: contributors.map(
@@ -303,7 +305,7 @@ List<CvModulation> projectCvModulations({
                   slotIndex: null,
                   algorithmName: 'Module inputs',
                   portName:
-                      profile.labelForBus(data.cvInput) ??
+                      profile.qualifiedLabelForBus(data.cvInput) ??
                       'Bus ${data.cvInput}',
                   inferred: source != 1,
                 ),
