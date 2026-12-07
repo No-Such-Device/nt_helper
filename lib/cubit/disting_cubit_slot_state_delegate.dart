@@ -24,6 +24,19 @@ class _SlotStateDelegate {
     _queriedOutputModeParameters[slotIndex] = outputModeMap.keys.toSet();
   }
 
+  void replacePresetOutputModeUsage(List<Slot> slots) {
+    _outputModeUsageMap.clear();
+    _queriedOutputModeParameters.clear();
+    for (final slot in slots) {
+      if (slot.outputModeMap.isNotEmpty) {
+        setOutputModeUsageMapForSlot(
+          slot.algorithm.algorithmIndex,
+          slot.outputModeMap,
+        );
+      }
+    }
+  }
+
   Future<void> ensureOutputModeUsageFromDb({
     required int slotIndex,
     required String algorithmGuid,

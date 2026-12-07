@@ -1197,9 +1197,7 @@ class _ConnectionDelegate {
           slotCountInfo: slotCountInfo,
           firmwareVersion: firmwareVersion,
         );
-        _cubit._lastKnownFirmwareVersion = firmwareVersion;
-        // Set the parameter unit scheme based on firmware version
-        ParameterEditorRegistry.setFirmwareVersion(firmwareVersion);
+        final slotRead = PresetSlotRead._(isCurrent, firmwareVersion);
 
         reportProgress('Reading preset...', progress: 0.25);
         final presetName =
@@ -1217,6 +1215,7 @@ class _ConnectionDelegate {
           numInPreset,
           distingManager,
           requireComplete: true,
+          sync: slotRead,
           onSlotProgress: (completed, total) {
             if (!isCurrent()) return false;
             reportProgress(
@@ -1244,6 +1243,7 @@ class _ConnectionDelegate {
           reportProgress('Loading performance pages...', progress: 0.90);
           perfPageItems = await _cubit._perfPageDelegate.fetchAllPerfPageItems(
             distingManager,
+            isCurrent: isCurrent,
           );
         }
 
@@ -1265,7 +1265,10 @@ class _ConnectionDelegate {
         // Catalog work is independent of this preset transaction.
         final latest = _cubit.state;
         final catalog = latest is DistingStateSynchronized ? latest : null;
-        // --- Emit final synchronized state --- (Ensure offline is false)
+        _cubit._lastKnownFirmwareVersion = firmwareVersion;
+        ParameterEditorRegistry.setFirmwareVersion(firmwareVersion);
+        _cubit._slotStateDelegate.replacePresetOutputModeUsage(slots);
+        _cubit._parameterFetchDelegate.enqueuePresetReadRetries(slotRead);
         _cubit._emitState(
           DistingState.synchronized(
             disting: distingManager,
@@ -1313,6 +1316,8 @@ class _ConnectionDelegate {
       });
       await Future.any([sync, stalled.future]);
       return syncCommitted;
+    } on DistingRequestCancelledException {
+      return false;
     } on TimeoutException catch (e, stackTrace) {
       if (!_invalidateSync(generation)) return false;
       StartupLogService.logError(
@@ -1360,7 +1365,8 @@ class _ConnectionDelegate {
     DistingState startingState,
     IDistingMidiManager disting,
   ) {
-    if (generation != _syncGeneration ||
+    if (_cubit.isClosed ||
+        generation != _syncGeneration ||
         session != _cubit._algorithmLibraryDelegate.session) {
       return false;
     }

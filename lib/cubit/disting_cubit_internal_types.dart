@@ -53,6 +53,18 @@ final class _RespecificationObservation {
   final List<int>? authoritativeSpecifications;
 }
 
+final class PresetSlotRead {
+  PresetSlotRead._(this._isCurrent, this._firmware);
+
+  final bool Function() _isCurrent;
+  final FirmwareVersion _firmware;
+  final _retries = <_ParameterRetryRequest>[];
+
+  void _checkCurrent() {
+    if (!_isCurrent()) throw const DistingRequestCancelledException();
+  }
+}
+
 // Retry request types for background parameter retry queue
 enum _ParameterRetryType { info, enumStrings, mappings, valueStrings }
 

@@ -27,6 +27,7 @@ class _Cubit extends DistingCubit {
     IDistingMidiManager manager, {
     bool Function(int completed, int total)? onSlotProgress,
     bool requireComplete = false,
+    PresetSlotRead? sync,
   }) async => [slot];
 
   @override

@@ -111,6 +111,7 @@ abstract class _DistingCubitBase extends Cubit<DistingState> {
     IDistingMidiManager disting, {
     bool Function(int completed, int total)? onSlotProgress,
     bool requireComplete = false,
+    PresetSlotRead? sync,
   });
 
   /// Set [refreshBusNames] when the preset itself may have been replaced.
@@ -1032,12 +1033,14 @@ class DistingCubit extends _DistingCubitBase
     IDistingMidiManager disting, {
     bool Function(int completed, int total)? onSlotProgress,
     bool requireComplete = false,
+    PresetSlotRead? sync,
   }) async {
     return _parameterFetchDelegate.fetchSlots(
       numAlgorithmsInPreset,
       disting,
       onSlotProgress: onSlotProgress,
       requireComplete: requireComplete,
+      sync: sync,
     );
   }
 

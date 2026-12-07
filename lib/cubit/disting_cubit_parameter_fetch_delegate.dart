@@ -16,6 +16,12 @@ class _ParameterFetchDelegate {
   int _activeCommandCount = 0;
   final _commandSemaphore = Completer<void>();
 
+  void enqueuePresetReadRetries(PresetSlotRead sync) {
+    for (final request in sync._retries) {
+      _queueParameterRetry(request);
+    }
+  }
+
   bool get hasQueuedRetries => _parameterRetryQueue.isNotEmpty;
   int get pendingRetryCount => _parameterRetryQueue.length;
 
@@ -198,6 +204,7 @@ class _ParameterFetchDelegate {
     IDistingMidiManager disting, {
     bool Function(int completed, int total)? onSlotProgress,
     bool requireComplete = false,
+    PresetSlotRead? sync,
   }) async {
     final stopwatch = Stopwatch()..start();
     _diag('fetchSlots start total=$numAlgorithmsInPreset parallelSlots=false');
@@ -211,7 +218,8 @@ class _ParameterFetchDelegate {
       final slotStopwatch = Stopwatch()..start();
       _diag('fetchSlots slot=$algorithmIndex queued');
       try {
-        final slot = await fetchSlot(disting, algorithmIndex);
+        final slot = await fetchSlot(disting, algorithmIndex, sync: sync);
+        sync?._checkCurrent();
         if (requireComplete &&
             (slot.algorithm.algorithmIndex != algorithmIndex ||
                 slot.algorithm.guid.trim().isEmpty ||
@@ -250,8 +258,10 @@ class _ParameterFetchDelegate {
 
   Future<Slot> fetchSlot(
     IDistingMidiManager disting,
-    int algorithmIndex,
-  ) async {
+    int algorithmIndex, {
+    PresetSlotRead? sync,
+  }) async {
+    sync?._checkCurrent();
     final slotStopwatch = Stopwatch()..start();
     final respecificationLifetime = _cubit._respecificationLifetimeForSlot(
       disting,
@@ -270,6 +280,7 @@ class _ParameterFetchDelegate {
       disting.requestAlgorithmGuid(algorithmIndex),
     ]);
 
+    sync?._checkCurrent();
     final numParametersResult = essentialResults[0] as NumParameters?;
     final numParams = numParametersResult?.numParameters ?? 0;
     final parameterCountFromDevice =
@@ -279,7 +290,9 @@ class _ParameterFetchDelegate {
       disting,
       algorithmIndex,
       guid,
+      sync: sync,
     );
+    sync?._checkCurrent();
     final pages = pageResult.pages;
     _diag(
       'fetchSlot[$algorithmIndex] essentials done '
@@ -289,9 +302,14 @@ class _ParameterFetchDelegate {
     );
 
     final currentState = _cubit.state;
-    final firmware = currentState is DistingStateSynchronized
-        ? currentState.firmwareVersion
-        : _cubit._lastKnownFirmwareVersion;
+    final firmware =
+        sync?._firmware ??
+        (currentState is DistingStateSynchronized
+            ? currentState.firmwareVersion
+            : _cubit._lastKnownFirmwareVersion);
+    final unitScheme = sync == null
+        ? ParameterEditorRegistry.currentScheme
+        : ParameterUnits.schemeFor(firmware);
 
     // Try to get parameter values with retry and longer timeout
     List<ParameterValue> allValues;
@@ -316,12 +334,11 @@ class _ParameterFetchDelegate {
         'elapsed=${valuesStopwatch.elapsedMilliseconds}ms',
       );
     } catch (e) {
+      sync?._checkCurrent();
       _diag('fetchSlot[$algorithmIndex] allValues failed error=$e retrying');
+      await Future.delayed(const Duration(milliseconds: 500));
+      sync?._checkCurrent();
       try {
-        // Retry with a longer timeout - give it more time to respond
-        await Future.delayed(
-          const Duration(milliseconds: 500),
-        ); // Brief pause before retry
         final retryValuesStopwatch = Stopwatch()..start();
         final retryResult = await disting.requestAllParameterValues(
           algorithmIndex,
@@ -352,6 +369,7 @@ class _ParameterFetchDelegate {
       }
     }
 
+    sync?._checkCurrent();
     if (pageResult.usedMetadataFallback && allValuesFailed) {
       final metadataSlot = await _metadataBackedSlot(
         algorithmIndex,
@@ -360,6 +378,7 @@ class _ParameterFetchDelegate {
         numParams,
         allValues,
       );
+      sync?._checkCurrent();
       if (metadataSlot != null) {
         _diag(
           'fetchSlot[$algorithmIndex] metadata slot used '
@@ -370,16 +389,19 @@ class _ParameterFetchDelegate {
     }
 
     void queueParameterRetry(int paramIndex, _ParameterRetryType type) {
-      _queueParameterRetry(
-        _ParameterRetryRequest(
-          disting: disting,
-          algorithmGuid: guid?.guid,
-          slotIndex: algorithmIndex,
-          paramIndex: paramIndex,
-          type: type,
-          respecificationLifetime: respecificationLifetime,
-        ),
+      final request = _ParameterRetryRequest(
+        disting: disting,
+        algorithmGuid: guid?.guid,
+        slotIndex: algorithmIndex,
+        paramIndex: paramIndex,
+        type: type,
+        respecificationLifetime: respecificationLifetime,
       );
+      if (sync == null) {
+        _queueParameterRetry(request);
+      } else {
+        sync._retries.add(request);
+      }
     }
 
     /* Visible-parameter set (built from pages) */
@@ -405,7 +427,7 @@ class _ParameterFetchDelegate {
         parameters[param] = ParameterInfo.filler();
         queueParameterRetry(param, _ParameterRetryType.info);
       }
-    });
+    }, sync: sync);
     _diag(
       'fetchSlot[$algorithmIndex] parameterInfo done '
       'elapsed=${infoStopwatch.elapsedMilliseconds}ms',
@@ -414,7 +436,7 @@ class _ParameterFetchDelegate {
     /* Pre-calculate which params are enumerated / mappable / string */
     bool isEnum(int i) => parameters[i].unit == 1;
     bool isString(int i) =>
-        ParameterEditorRegistry.isStringTypeUnit(parameters[i].unit);
+        ParameterUnits.isStringTypeUnit(parameters[i].unit, unitScheme);
     bool isMappable(int i) => parameters[i].unit != -1;
 
     /* ------------------------------------------------------------------ *
@@ -476,6 +498,7 @@ class _ParameterFetchDelegate {
             queueParameterRetry(param, _ParameterRetryType.enumStrings);
           }
         },
+        sync: sync,
       ),
       // Mappings
       _forEachLimited(
@@ -496,6 +519,7 @@ class _ParameterFetchDelegate {
             queueParameterRetry(param, _ParameterRetryType.mappings);
           }
         },
+        sync: sync,
       ),
       // Value strings - fire-and-forget, no retries
       // String-type parameters may not respond (depends on unit type and firmware).
@@ -517,6 +541,7 @@ class _ParameterFetchDelegate {
             // No retry on exception either
           }
         },
+        sync: sync,
       ),
     ]);
     _diag(
@@ -533,18 +558,6 @@ class _ParameterFetchDelegate {
       if (param.isOutputMode && param.parameterNumber >= 0) {
         outputModeParamNumbers.add(param.parameterNumber);
       }
-    }
-
-    final hasAddReplaceEnum = enums.any(
-      (paramEnums) =>
-          paramEnums.values.contains('Add') &&
-          paramEnums.values.contains('Replace'),
-    );
-
-    if (outputModeParamNumbers.isEmpty && hasAddReplaceEnum) {
-      throw StateError(
-        'Output mode parameters missing ioFlags; fallback is not permitted.',
-      );
     }
 
     final outputModeMap = <int, List<int>>{};
@@ -567,16 +580,17 @@ class _ParameterFetchDelegate {
         } catch (e) {
           // Output mode usage is optional; ignore failures.
         }
-      });
+      }, sync: sync);
       _diag(
         'fetchSlot[$algorithmIndex] outputModeUsage done '
         'elapsed=${outputUsageStopwatch.elapsedMilliseconds}ms',
       );
     }
 
-    // Respecification installs this cache only after guarded hydration commits.
-    // A fetch that outlives its target must remain side-effect free.
-    if (outputModeMap.isNotEmpty && respecificationLifetime == null) {
+    // Preset sync and respecification publish routing when their reads commit.
+    if (outputModeMap.isNotEmpty &&
+        sync == null &&
+        respecificationLifetime == null) {
       _cubit._slotStateDelegate.setOutputModeUsageMapForSlot(
         algorithmIndex,
         outputModeMap,
@@ -604,7 +618,7 @@ class _ParameterFetchDelegate {
         } catch (e) {
           // Output mode values are optional; ignore failures.
         }
-      });
+      }, sync: sync);
       _diag(
         'fetchSlot[$algorithmIndex] outputModeValues done '
         'elapsed=${outputValuesStopwatch.elapsedMilliseconds}ms',
@@ -646,8 +660,9 @@ class _ParameterFetchDelegate {
   Future<_ParameterPagesFetchResult> _fetchParameterPagesWithMetadataFallback(
     IDistingMidiManager disting,
     int algorithmIndex,
-    Algorithm? algorithm,
-  ) async {
+    Algorithm? algorithm, {
+    required PresetSlotRead? sync,
+  }) async {
     try {
       final pages = await disting.requestParameterPages(algorithmIndex);
       if (pages != null) {
@@ -658,6 +673,7 @@ class _ParameterFetchDelegate {
       _diag('fetchSlot[$algorithmIndex] pages failed error=$e using metadata');
     }
 
+    sync?._checkCurrent();
     final fallback = await _metadataPagesForAlgorithm(
       algorithmIndex,
       algorithm,
@@ -788,10 +804,12 @@ class _ParameterFetchDelegate {
     Iterable<T> items,
     Future<void> Function(T) worker, {
     int parallel = kParallel,
+    required PresetSlotRead? sync,
   }) async {
     final iterator = items.iterator;
 
     while (true) {
+      sync?._checkCurrent();
       // Collect up to [parallel] tasks for this batch.
       final batch = <Future<void>>[];
       for (var i = 0; i < parallel && iterator.moveNext(); i++) {

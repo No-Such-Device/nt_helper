@@ -41,6 +41,7 @@ class _TestCubit extends DistingCubit {
     IDistingMidiManager disting, {
     bool Function(int, int)? onSlotProgress,
     bool requireComplete = false,
+    PresetSlotRead? sync,
   }) => Future.value([
     for (var i = 0; i < numAlgorithmsInPreset; i++) device.slot(i),
   ]);

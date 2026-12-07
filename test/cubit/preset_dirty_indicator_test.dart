@@ -52,6 +52,7 @@ class TestDistingCubit extends DistingCubit {
     IDistingMidiManager disting, {
     bool Function(int completed, int total)? onSlotProgress,
     bool requireComplete = false,
+    PresetSlotRead? sync,
   }) {
     final override = fetchSlotsOverride;
     if (override != null) return override(numAlgorithmsInPreset, disting);
@@ -60,6 +61,7 @@ class TestDistingCubit extends DistingCubit {
       disting,
       onSlotProgress: onSlotProgress,
       requireComplete: requireComplete,
+      sync: sync,
     );
   }
 }
