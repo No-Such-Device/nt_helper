@@ -39,7 +39,9 @@ class _TestCubit extends DistingCubit {
   Future<List<Slot>> fetchSlots(
     int numAlgorithmsInPreset,
     IDistingMidiManager disting, {
-    void Function(int, int)? onSlotProgress,
+    bool Function(int, int)? onSlotProgress,
+    bool requireComplete = false,
+    PresetSlotRead? sync,
   }) => Future.value([
     for (var i = 0; i < numAlgorithmsInPreset; i++) device.slot(i),
   ]);

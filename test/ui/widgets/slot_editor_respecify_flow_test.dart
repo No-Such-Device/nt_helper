@@ -262,7 +262,9 @@ final class _WidgetDistingCubit extends DistingCubit {
   Future<List<Slot>> fetchSlots(
     int numAlgorithmsInPreset,
     IDistingMidiManager disting, {
-    void Function(int completed, int total)? onSlotProgress,
+    bool Function(int completed, int total)? onSlotProgress,
+    bool requireComplete = false,
+    PresetSlotRead? sync,
   }) async {
     ordinaryRefreshFetches++;
     final manager = disting as _WidgetRespecificationManager;

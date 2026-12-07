@@ -7,11 +7,13 @@ class _PerfPageDelegate {
 
   /// Fetch all 30 performance page items via SysEx 0x57.
   Future<List<PerformancePageItem>> fetchAllPerfPageItems(
-    IDistingMidiManager disting,
-  ) async {
+    IDistingMidiManager disting, {
+    bool Function()? isCurrent,
+  }) async {
     final items = <PerformancePageItem>[];
     var consecutiveFailures = 0;
     for (var i = 0; i < 30; i++) {
+      if (isCurrent?.call() == false) break;
       try {
         final item = await disting.requestPerfPageItem(i);
         if (item == null) {

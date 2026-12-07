@@ -53,7 +53,6 @@ import 'package:nt_helper/models/remote_action.dart';
 import 'package:nt_helper/models/module_settings.dart';
 import 'package:nt_helper/models/remote_control_state.dart';
 import 'package:nt_helper/models/performance_page_item.dart';
-import 'package:nt_helper/models/slot_count_info.dart';
 import 'package:nt_helper/cubit/preset_load_completion.dart';
 import 'package:nt_helper/services/elf_guid_extractor.dart';
 import 'package:nt_helper/services/firmware_version_service.dart';
@@ -110,7 +109,9 @@ abstract class _DistingCubitBase extends Cubit<DistingState> {
   Future<List<Slot>> fetchSlots(
     int numAlgorithmsInPreset,
     IDistingMidiManager disting, {
-    void Function(int completed, int total)? onSlotProgress,
+    bool Function(int completed, int total)? onSlotProgress,
+    bool requireComplete = false,
+    PresetSlotRead? sync,
   });
 
   /// Set [refreshBusNames] when the preset itself may have been replaced.
@@ -1030,12 +1031,16 @@ class DistingCubit extends _DistingCubitBase
   Future<List<Slot>> fetchSlots(
     int numAlgorithmsInPreset,
     IDistingMidiManager disting, {
-    void Function(int completed, int total)? onSlotProgress,
+    bool Function(int completed, int total)? onSlotProgress,
+    bool requireComplete = false,
+    PresetSlotRead? sync,
   }) async {
     return _parameterFetchDelegate.fetchSlots(
       numAlgorithmsInPreset,
       disting,
       onSlotProgress: onSlotProgress,
+      requireComplete: requireComplete,
+      sync: sync,
     );
   }
 

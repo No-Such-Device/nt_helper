@@ -30,7 +30,9 @@ class _Cubit extends DistingCubit {
   Future<List<Slot>> fetchSlots(
     int count,
     IDistingMidiManager manager, {
-    void Function(int completed, int total)? onSlotProgress,
+    bool Function(int completed, int total)? onSlotProgress,
+    bool requireComplete = false,
+    PresetSlotRead? sync,
   }) async => const [];
 }
 
