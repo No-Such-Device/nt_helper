@@ -17,6 +17,7 @@ import 'package:nt_helper/domain/disting_message_scheduler.dart';
 import 'package:nt_helper/domain/disting_nt_sysex.dart';
 import 'package:nt_helper/domain/disting_request_control.dart';
 import 'package:nt_helper/domain/i_disting_midi_manager.dart';
+import 'package:nt_helper/domain/sd_card_operation.dart';
 import 'package:nt_helper/domain/sysex/module_settings_codec.dart';
 import 'package:nt_helper/domain/sysex/sysex_utils.dart';
 import 'package:nt_helper/models/device_io_profile.dart';
@@ -96,6 +97,9 @@ class _FakeMidiCommand extends Fake implements MidiCommand {
   String? throwOnConnectDeviceId;
   Completer<void>? pendingConnect;
   void Function(Uint8List packet)? onPacketSent;
+  List<int>? sdListing;
+  Uint8List? fileReply;
+  bool silenceDownloads = false;
 
   MidiDevice? _activeInputDevice;
   MidiDevice? _activeOutputDevice;
@@ -265,6 +269,7 @@ class _FakeMidiCommand extends Fake implements MidiCommand {
     if (command == DistingNTRequestMessageType.sdCardOperation.value) {
       if (!respondToSd) return;
       final opCode = data[7];
+      if (opCode == 2 && silenceDownloads) return;
       _packetController.add(
         MidiPacket(
           Uint8List.fromList([
@@ -277,6 +282,10 @@ class _FakeMidiCommand extends Fake implements MidiCommand {
             DistingNTRespMessageType.respDirectoryListing.value,
             0,
             opCode,
+            if (opCode == 1) ...?sdListing,
+            if (opCode == 2)
+              if (fileReply case final bytes?)
+                for (final byte in bytes) ...[byte >> 4, byte & 15],
             0xF7,
           ]),
           0,
@@ -551,6 +560,85 @@ void main() {
     }
     await midiCommand.closeControllers();
   });
+
+  testWidgets(
+    'HOLD timed-out SD download recovers after Darwin endpoint loss and reopen',
+    (tester) async {
+      final liveCubit = DistingCubit(database, midiCommand: midiCommand);
+      addTearDown(liveCubit.close);
+      const path = '/Presets/synthetic.json';
+      final port = _makeDuplexEndpoint('synthetic', 'disting NT');
+      midiCommand.availableDevices = [port];
+      midiCommand.sdListing = [
+        0,
+        ...List.filled(6, 0),
+        ...List.filled(9, 0),
+        3,
+        ...ascii.encode('synthetic.json'),
+        0,
+      ];
+      midiCommand.silenceDownloads = true;
+      await liveCubit.initialize();
+      await _awaitWhilePumping(
+        tester,
+        liveCubit.connectToDevices(port, port, 0),
+      );
+      expect(liveCubit.state, isA<DistingStateSynchronized>());
+
+      final original = liveCubit.requireDisting();
+      final failure = expectLater(
+        original.requestFileDownload(path),
+        throwsA(
+          isA<SdCardDownloadException>().having(
+            (error) => error.message,
+            'message',
+            contains('timed out waiting for a reply'),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+      await failure;
+
+      midiCommand.simulateDevicesDisappeared({port.id});
+      await tester.pump();
+      expect(midiCommand.disconnectCalls, contains(port.id));
+      expect(midiCommand.openDeviceIds, isEmpty);
+
+      final reopened = liveCubit.stream.firstWhere(
+        (state) =>
+            state is DistingStateSynchronized &&
+            !identical(state.disting, original),
+      );
+      final replacement = _makeDuplexEndpoint(port.id, port.name);
+      midiCommand.fileReply = Uint8List.fromList([0x46, 0x4e, 0x54]);
+      midiCommand.silenceDownloads = false;
+      midiCommand.simulateDevicesAppeared([replacement]);
+      await _awaitWhilePumping(tester, reopened);
+      expect(midiCommand.connectCalls, [port.id, replacement.id]);
+      expect(
+        midiCommand.sentPackets.where(
+          (packet) => packet[6] == 0x7a && packet[7] == 2,
+        ),
+        hasLength(1),
+      );
+      final bytes = await _awaitWhilePumping(
+        tester,
+        liveCubit.requireDisting().requestFileDownload(path),
+      );
+      expect(bytes, orderedEquals(midiCommand.fileReply!));
+      expect(
+        midiCommand.sentPackets.where(
+          (packet) => packet[6] == 0x7a && packet[7] == 2,
+        ),
+        hasLength(2),
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.iOS,
+    }),
+  );
 
   test('transient MIDI loss and return with re-enumerated IDs and mutated names stays silently synchronized without replaying writes', () async {
     final input1 = _makeEndpoint('nt-in-1', 'disting NT', MidiPortType.IN);

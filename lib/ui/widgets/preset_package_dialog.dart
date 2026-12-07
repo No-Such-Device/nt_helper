@@ -16,6 +16,7 @@ import 'package:nt_helper/ui/theme/app_theme.dart';
 class PresetPackageDialog extends StatefulWidget {
   final String presetFilePath; // e.g., "presets/MyPreset.json"
   final PresetFileSystem fileSystem;
+  final VoidCallback? onCancel;
 
   /// Plugin GUID → SD-card file path map, sourced from live AlgorithmInfo.
   /// Required for community-plugin packaging — without it, plugin binaries
@@ -27,6 +28,7 @@ class PresetPackageDialog extends StatefulWidget {
     required this.presetFilePath,
     required this.fileSystem,
     this.pluginPaths,
+    this.onCancel,
   });
 
   @override
@@ -39,6 +41,7 @@ class _PresetPackageDialogState extends State<PresetPackageDialog> {
   bool isAnalyzing = false;
   bool isEstimating = false;
   bool isPackaging = false;
+  bool _cancelled = false;
   String _status = '';
   FileProgressUpdate? _fileProgress;
   PackageConfig config = const PackageConfig();
@@ -48,6 +51,18 @@ class _PresetPackageDialogState extends State<PresetPackageDialog> {
     super.initState();
     _loadSettings();
     _analyzeDependencies();
+  }
+
+  @override
+  void dispose() {
+    _cancelRead();
+    super.dispose();
+  }
+
+  void _cancelRead() {
+    if (_cancelled) return;
+    _cancelled = true;
+    widget.onCancel?.call();
   }
 
   void _loadSettings() {
@@ -65,6 +80,7 @@ class _PresetPackageDialogState extends State<PresetPackageDialog> {
       final presetBytes = await widget.fileSystem.readFile(
         widget.presetFilePath,
       );
+      if (!mounted || _cancelled) return;
       if (presetBytes == null) throw Exception('Preset file not found');
 
       final presetJson = utf8.decode(presetBytes);
@@ -87,7 +103,7 @@ class _PresetPackageDialogState extends State<PresetPackageDialog> {
       // clicks Export.
       _runEstimate();
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || _cancelled) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Error analyzing preset: $e')));
       setState(() => isAnalyzing = false);
@@ -139,12 +155,17 @@ class _PresetPackageDialogState extends State<PresetPackageDialog> {
       final packageResult = await packageCreator.createPackage(
         presetFilePath: widget.presetFilePath,
         config: config,
-        onProgress: (status) => setState(() => _status = status),
-        onFileProgress: (update) => setState(() => _fileProgress = update),
+        onProgress: (status) {
+          if (mounted && !_cancelled) setState(() => _status = status);
+        },
+        onFileProgress: (update) {
+          if (mounted && !_cancelled) setState(() => _fileProgress = update);
+        },
         estimatedFileCount: estimate?.fileCount,
         estimatedTotalBytes: estimate?.totalBytes,
         pluginPaths: widget.pluginPaths,
       );
+      if (!mounted || _cancelled) return;
       final outputPath = await FilePicker.saveFile(
         dialogTitle: 'Save Preset Package',
         fileName: '${presetName}_package.zip',
@@ -152,7 +173,7 @@ class _PresetPackageDialogState extends State<PresetPackageDialog> {
         bytes: packageResult.zipBytes,
       );
 
-      if (outputPath != null) {
+      if (mounted && !_cancelled && outputPath != null) {
         navigator.pop();
 
         if (packageResult.hasWarnings && rootNavigator.mounted) {
@@ -167,6 +188,7 @@ class _PresetPackageDialogState extends State<PresetPackageDialog> {
         }
       }
     } catch (e) {
+      if (!mounted || _cancelled) return;
       scaffoldMessenger.showSnackBar(
         SnackBar(content: Text('Error creating package: $e')),
       );
@@ -216,7 +238,10 @@ class _PresetPackageDialogState extends State<PresetPackageDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: isPackaging ? null : () => Navigator.of(context).pop(),
+          onPressed: () {
+            _cancelRead();
+            Navigator.of(context).pop();
+          },
           child: const Text('Cancel'),
         ),
         ElevatedButton(

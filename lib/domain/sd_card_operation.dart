@@ -52,3 +52,19 @@ class SdCardOperationException implements Exception {
   @override
   String toString() => 'SD ${operation.name} failed: $message';
 }
+
+/// Failure of a whole-file download whose size came from the SD listing.
+final class SdCardDownloadException implements Exception {
+  const SdCardDownloadException(this.message);
+
+  static const recoveryInstructions =
+      'If the reply never arrives, power-cycle the disting NT and its MIDI '
+      'interface, reopen NT Helper, then retry.';
+
+  static const maxFileBytes = 50 * 1024 * 1024;
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

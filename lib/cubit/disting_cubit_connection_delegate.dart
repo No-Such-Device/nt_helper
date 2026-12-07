@@ -760,7 +760,9 @@ class _ConnectionDelegate {
     final sessionToken = _connectionSessionToken;
     final List<MidiDevice> rawDevices;
     try {
-      rawDevices = await _cubit._midiCommand.devices ?? <MidiDevice>[];
+      final devices = await _cubit._midiCommand.devices;
+      if (devices == null) return;
+      rawDevices = devices;
     } catch (_) {
       return;
     }
@@ -787,6 +789,15 @@ class _ConnectionDelegate {
     // endpoint against that unobservable close, and never reuse pre-teardown
     // snapshot objects.
     final hadSurvivingEndpoint = hasInput || hasOutput;
+    final darwinEndpointsRemoved =
+        (defaultTargetPlatform == TargetPlatform.macOS ||
+            defaultTargetPlatform == TargetPlatform.iOS) &&
+        inputDevice.type == MidiDeviceType.serial &&
+        outputDevice.type == MidiDeviceType.serial &&
+        !rawDevices.any(
+          (device) =>
+              device.id == target.inputId || device.id == target.outputId,
+        );
 
     _pendingReconnectTarget = target;
     _teardownOnlineConnection(
@@ -794,6 +805,7 @@ class _ConnectionDelegate {
       outputDevice: outputDevice,
       manager: manager,
       preserveCheckpoints: state is DistingStateSynchronized,
+      darwinEndpointsRemoved: darwinEndpointsRemoved,
     );
     final teardownToken = ++_connectionSessionToken;
     _setupCheckPending = false;
@@ -969,6 +981,7 @@ class _ConnectionDelegate {
     required MidiDevice? outputDevice,
     required IDistingMidiManager? manager,
     bool preserveCheckpoints = false,
+    bool darwinEndpointsRemoved = false,
   }) {
     _syncGeneration++;
     _clearActiveDeviceListeners();
@@ -996,7 +1009,11 @@ class _ConnectionDelegate {
       _disconnectMidiDevice(outputDevice);
     }
     try {
-      manager?.dispose();
+      if (darwinEndpointsRemoved && manager is DistingMidiManager) {
+        manager.disposeAfterDarwinEndpointRemoval();
+      } else {
+        manager?.dispose();
+      }
     } catch (_) {}
   }
 
