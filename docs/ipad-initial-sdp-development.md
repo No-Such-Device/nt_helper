@@ -12,7 +12,7 @@ protocol response, not firmware-update feasibility.
 
 ## Setup and local build
 
-Use a Mac with Xcode, its iOS/DriverKit SDKs, Flutter and CocoaPods. Sign into
+Use a Mac with Xcode, its iOS/DriverKit SDKs, and Flutter. Sign into
 Xcode with the authorized developer account/team **KN424RZG26**. Connect/register
 the intended iPad with Xcode and enable Developer Mode on the iPad when prompted.
 Do not substitute a personal team, distribution certificate, unsigned build,
@@ -47,7 +47,6 @@ From the repository root:
 ```sh
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs
-(cd ios && pod install)
 xcodebuild -workspace ios/Runner.xcworkspace -scheme RunnerInitialSdp \
   -configuration Debug -destination 'generic/platform=iOS' \
   -derivedDataPath build/initial-sdp -allowProvisioningUpdates build

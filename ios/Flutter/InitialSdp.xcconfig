@@ -1,2 +1,1 @@
-#include? "Pods/Target Support Files/Pods-RunnerInitialSdp/Pods-RunnerInitialSdp.debug.xcconfig"
 #include "Generated.xcconfig"
