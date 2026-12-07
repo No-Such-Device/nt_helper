@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nt_helper/cubit/disting_cubit.dart';
@@ -19,7 +21,32 @@ class _Metadata extends Mock implements MetadataDao {}
 class _Manager extends Mock
     implements IDistingMidiManager, BusNamesReader, BusNamesWriter {}
 
+class _Cubit extends DistingCubit {
+  _Cubit(super.database)
+    : super(midiCommand: MockMidiCommand(), pacingDelay: (_) async {});
+
+  /// What a refresh reads: the replacement preset has no algorithms.
+  @override
+  Future<List<Slot>> fetchSlots(
+    int count,
+    IDistingMidiManager manager, {
+    void Function(int completed, int total)? onSlotProgress,
+  }) async => const [];
+}
+
 const _extended = DeviceIoProfile.distingExtended;
+
+ParameterInfo _enumParameter(int number, {int ioFlags = 0}) => ParameterInfo(
+  algorithmIndex: 0,
+  parameterNumber: number,
+  min: 0,
+  max: 64,
+  defaultValue: 0,
+  unit: 1,
+  name: 'P$number',
+  powerOfTen: 0,
+  ioFlags: ioFlags,
+);
 
 List<String> _deviceNames(Map<int, String> custom) => [
   for (final bus in _extended.buses)
@@ -27,12 +54,17 @@ List<String> _deviceNames(Map<int, String> custom) => [
 ];
 
 /// A bus parameter whose enum strings list "None" then every bus by name,
-/// and an unrelated enum parameter.
+/// an unrelated enum parameter, and a non-bus enum whose entry 22 is
+/// "Triangle".
 Slot _slot(Map<int, String> custom) => Slot(
   algorithm: Algorithm(algorithmIndex: 0, guid: 'mix2', name: 'Mixer'),
   routing: RoutingInfo.filler(),
   pages: ParameterPages(algorithmIndex: 0, pages: const []),
-  parameters: const [],
+  parameters: [
+    _enumParameter(0, ioFlags: 1),
+    _enumParameter(1),
+    _enumParameter(2),
+  ],
   values: const [],
   enums: [
     ParameterEnumStrings(
@@ -45,6 +77,11 @@ Slot _slot(Map<int, String> custom) => Slot(
       parameterNumber: 1,
       values: const ['Off', 'On'],
     ),
+    ParameterEnumStrings(
+      algorithmIndex: 0,
+      parameterNumber: 2,
+      values: [for (var i = 0; i < 22; i++) 'Shape $i', 'Triangle'],
+    ),
   ],
   mappings: const [],
   valueStrings: const [],
@@ -53,6 +90,8 @@ Slot _slot(Map<int, String> custom) => Slot(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  setUpAll(() => registerFallbackValue(<AlgorithmInfo>[]));
 
   late _Manager manager;
   late DistingCubit cubit;
@@ -66,7 +105,13 @@ void main() {
     when(() => database.metadataDao).thenReturn(_Metadata());
     manager = _Manager();
     when(() => manager.setBusName(any(), any())).thenAnswer((_) async {});
-    cubit = DistingCubit(database, midiCommand: MockMidiCommand());
+    when(() => manager.requestNewPreset()).thenAnswer((_) async {});
+    when(() => manager.requestNumAlgorithmsInPreset())
+        .thenAnswer((_) async => 0);
+    when(() => manager.requestPresetName()).thenAnswer((_) async => 'Init');
+    when(() => manager.requestPerfPageItem(any()))
+        .thenAnswer((_) async => null);
+    cubit = _Cubit(database);
     addTearDown(cubit.close);
     cubit.emit(
       DistingState.synchronized(
@@ -292,5 +337,150 @@ void main() {
       () => manager.requestBusNames(),
     ]);
     expect(synced().deviceIoProfile.customBusNames, {21: 'Kick', 22: 'Snare'});
+  });
+
+  test('a bus enum rewrite never touches a non-bus enum', () async {
+    start(custom: {22: 'Triangle'});
+    deviceReports({22: 'Bass'});
+
+    await cubit.renameBus(22, 'Bass');
+
+    final enums = synced().slots.single.enums;
+    expect(enums[0].values[22], 'Bass');
+    expect(enums[2].values[22], 'Triangle');
+  });
+
+  test('typing a bus\'s own default name changes nothing', () async {
+    start();
+
+    final result = await cubit.renameBus(21, 'Aux 1 ');
+
+    expect((result as BusNameEditApplied).written, isFalse);
+    expect(synced().isDirty, isFalse);
+    verifyNever(() => manager.setBusName(any(), any()));
+    verifyNever(() => manager.requestBusNames());
+  });
+
+  test('a write the module ignored leaves the preset clean', () async {
+    start(custom: {21: 'Kick'});
+    deviceReports({21: 'Kick'});
+
+    final result = await cubit.renameBus(21, 'Snare');
+
+    expect(result, isA<BusNameEditApplied>());
+    expect(synced().deviceIoProfile.customBusNames, {21: 'Kick'});
+    expect(synced().isDirty, isFalse);
+  });
+
+  group('when the preset is replaced during an edit', () {
+    late Completer<List<String>?> readBack;
+
+    void readBackWaits({Map<int, String> newPreset = const {}}) {
+      readBack = Completer<List<String>?>();
+      final answers = <Future<List<String>?>>[
+        readBack.future,
+        Future.value(_deviceNames(newPreset)),
+      ];
+      when(() => manager.requestBusNames())
+          .thenAnswer((_) => answers.removeAt(0));
+    }
+
+    Matcher presetChanged = isA<BusNameEditFailed>().having(
+      (f) => f.message,
+      'message',
+      contains('preset changed'),
+    );
+
+    test('the old preset\'s read-back is not applied to the new one', () async {
+      start();
+      readBackWaits(newPreset: {22: 'Bass'});
+      final edit = cubit.renameBus(21, 'Kick');
+      await pumpEventQueue();
+
+      await cubit.newPreset();
+      readBack.complete(_deviceNames({21: 'Kick'}));
+
+      expect(await edit, presetChanged);
+      expect(synced().presetName, 'Init');
+      expect(synced().deviceIoProfile.customBusNames, {22: 'Bass'});
+      expect(synced().isDirty, isFalse);
+    });
+
+    test('a read-back with no reply does not dirty the new preset', () async {
+      start();
+      readBackWaits();
+      final edit = cubit.renameBus(21, 'Kick');
+      await pumpEventQueue();
+
+      await cubit.newPreset();
+      readBack.complete(null);
+
+      expect(await edit, presetChanged);
+      expect(synced().isDirty, isFalse);
+    });
+
+    test('loading a preset file overtakes the edit', () async {
+      start();
+      readBackWaits();
+      when(() => manager.requestFileDownload(any()))
+          .thenAnswer((_) async => null);
+      when(() => manager.requestLoadPreset(any(), any()))
+          .thenAnswer((_) => Completer<void>().future);
+      final edit = cubit.renameBus(21, 'Kick');
+      await pumpEventQueue();
+
+      unawaited(cubit.loadPreset('/presets/Next.json', false));
+      await pumpEventQueue();
+      readBack.complete(_deviceNames({21: 'Kick'}));
+
+      expect(await edit, presetChanged);
+    });
+
+    test('a refresh also overtakes the edit', () async {
+      start();
+      readBackWaits();
+      final edit = cubit.renameBus(21, 'Kick');
+      await pumpEventQueue();
+
+      await cubit.refresh();
+      readBack.complete(_deviceNames({21: 'Kick'}));
+
+      expect(await edit, presetChanged);
+      expect(synced().deviceIoProfile.hasCustomBusNames, isFalse);
+      expect(synced().isDirty, isFalse);
+    });
+
+    test('reset all stops sending blank names', () async {
+      start(custom: {1: 'Mic', 21: 'Kick', 22: 'Bass'});
+      deviceReports({});
+      final firstWrite = Completer<void>();
+      when(() => manager.setBusName(1, ''))
+          .thenAnswer((_) => firstWrite.future);
+      final edit = cubit.resetAllBusNames();
+      await pumpEventQueue();
+
+      final replaced = cubit.newPreset();
+      firstWrite.complete();
+      await replaced;
+
+      expect(await edit, presetChanged);
+      verify(() => manager.setBusName(1, '')).called(1);
+      verifyNever(() => manager.setBusName(21, any()));
+      verifyNever(() => manager.setBusName(22, any()));
+      expect(synced().isDirty, isFalse);
+    });
+  });
+
+  test('an edit that finishes after close changes nothing', () async {
+    start();
+    final readBack = Completer<List<String>?>();
+    when(() => manager.requestBusNames()).thenAnswer((_) => readBack.future);
+    final edit = cubit.renameBus(21, 'Kick');
+    await pumpEventQueue();
+
+    await cubit.close();
+    readBack.complete(_deviceNames({21: 'Kick'}));
+
+    expect(await edit, isA<BusNameEditFailed>());
   });
 }

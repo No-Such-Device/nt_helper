@@ -65,6 +65,20 @@ void main() {
     expect(rename.description, contains('persisted=false'));
   });
 
+  test('requested_name appears whenever the stored name differs', () async {
+    connect({21: 'Kick'});
+    for (final requested in ['   ', 'Aux 1 ']) {
+      when(() => cubit.renameBus(21, requested))
+          .thenAnswer((_) async => applied({}, 21));
+
+      final result = await run('rename_bus', {'bus': 21, 'name': requested});
+
+      expect(result['name'], 'Aux 1', reason: requested);
+      expect(result['is_custom'], isFalse, reason: requested);
+      expect(result['requested_name'], requested);
+    }
+  });
+
   test('rename_bus returns the name the module stored', () async {
     connect({});
     when(() => cubit.renameBus(21, 'Kick   '))

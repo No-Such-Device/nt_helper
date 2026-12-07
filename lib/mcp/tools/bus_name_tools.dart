@@ -79,7 +79,7 @@ class BusNameTools {
           'default_name': stored.defaultLabelForBus(bus),
           'name': stored.labelForBus(bus),
           'is_custom': custom != null,
-          if (requested != null && custom != null && requested != custom)
+          if (requested != null && requested != stored.labelForBus(bus))
             'requested_name': requested,
           if (shared.isNotEmpty)
             'warning':

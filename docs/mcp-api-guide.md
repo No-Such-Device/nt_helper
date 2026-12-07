@@ -554,8 +554,10 @@ Give one bus a custom name in the current preset. Requires a connected module
 running firmware 1.21 or later that reports bus names; demo and offline modes
 refuse. The module does not acknowledge the write, so the app reads every name
 back and the reply's `name` is what the module stored. The module drops
-trailing spaces (leading and inner spaces are kept). The edit marks the preset
-as modified but does not save it; use `save` to keep it.
+trailing spaces (leading and inner spaces are kept). When the names read back
+differ from those before the edit, the preset is marked as modified but not
+saved; use `save` to keep it. A name the bus already shows, including its own
+default name, sends nothing and returns `changed: false`.
 
 **Parameters**:
 - `bus` (required, integer or string): Bus number (1 to the module's bus
@@ -579,7 +581,9 @@ Duplicate names are accepted by the module; the reply then carries a
 `edit_parameter`) cannot resolve a shared name. A default name such as
 `"Aux 1"` always means its own bus. If the read-back gets no reply the call
 fails with `details.sent_to_module: true`: the module may have changed, so read
-the names again with `show_routing` after a refresh.
+the names again with `show_routing` after a refresh. If the preset is replaced
+(loaded, new, refreshed) or the module disconnects before the read-back, the
+call fails and nothing is applied to the new preset.
 
 ---
 

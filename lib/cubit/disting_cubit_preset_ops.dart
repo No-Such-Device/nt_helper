@@ -17,6 +17,7 @@ mixin _DistingCubitPresetOps on _DistingCubitBase {
     final currentState = state;
     if (currentState is DistingStateSynchronized) {
       final disting = requireDisting();
+      _presetReplaced();
       await disting.requestNewPreset();
       _forgetSlotSpecificationsAfterPresetReplacement(disting);
       await _refreshStateFromManager(refreshBusNames: true);
@@ -29,6 +30,7 @@ mixin _DistingCubitPresetOps on _DistingCubitBase {
       return;
     }
     final disting = requireDisting();
+    _presetReplaced();
 
     // Loading a file changes the whole preset. Leave the old synchronized view
     // before sending it, then use the same full sync as a device connection.

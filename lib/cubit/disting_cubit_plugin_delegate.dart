@@ -211,6 +211,7 @@ class _PluginDelegate {
       final isPluginInUse = _isPluginInUseByPreset(targetPath, currentState);
       if (isPluginInUse) {
         savedPresetName = currentState.presetName;
+        _cubit._presetReplaced();
         await disting.requestNewPreset();
       }
     }

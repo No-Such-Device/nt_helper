@@ -19,6 +19,7 @@ class _StateRefreshDelegate {
     }
 
     final generation = ++_refreshGeneration;
+    if (refreshBusNames) _cubit._presetReplaced();
     _cubit._emitState(currentState.copyWith(loading: true));
     final guardedState = _cubit.state;
     if (delay > Duration.zero) {

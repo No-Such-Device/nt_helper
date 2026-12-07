@@ -18,6 +18,18 @@ bool busNamesEditable(DistingState state) =>
     !state.demo &&
     state.deviceIoProfile.busNamesRead;
 
+/// Why bus names cannot be changed in [state], or null when they can.
+String? _unavailableReason(DistingState state) {
+  if (busNamesEditable(state)) return null;
+  if (state is DistingStateConnected) {
+    return 'Bus names cannot be changed while the module syncs.';
+  }
+  if (state is DistingStateSynchronized && !state.offline && !state.demo) {
+    return 'Bus names need firmware 1.21 or later.';
+  }
+  return 'Bus names cannot be changed: the module is not connected.';
+}
+
 /// The routing toolbar entry for [BusNamesDialog]. It stays in place, disabled,
 /// when the module cannot name buses.
 class BusNamesButton extends StatelessWidget {
@@ -68,8 +80,11 @@ class _BusNamesDialogState extends State<BusNamesDialog> {
   static const double _rowHeight = 56;
   static const double _statusHeight = 20;
 
-  late DeviceIoProfile _profile;
-  late bool _available;
+  /// The last profile a synchronized state reported; until one arrives the
+  /// fields show the default layout, disabled.
+  DeviceIoProfile _profile = DeviceIoProfile.distingExtended;
+  String? _unavailable;
+  bool get _available => _unavailable == null;
   late StreamSubscription<DistingState> _subscription;
   FlutterView? _view;
 
@@ -87,13 +102,21 @@ class _BusNamesDialogState extends State<BusNamesDialog> {
   String? _status;
   bool _disposed = false;
 
+  /// Set once the route is popping: edited fields have been sent, and focus
+  /// leaving them during the exit must not send them again.
+  bool _closing = false;
+
   @override
   void initState() {
     super.initState();
     _apply(widget.cubit.state);
     _subscription = widget.cubit.stream.listen((state) {
       if (!mounted) return;
+      final wasUnavailable = _unavailable;
       setState(() => _apply(state));
+      if (_unavailable != wasUnavailable) {
+        _announce(_unavailable ?? 'Bus names can be changed again.');
+      }
     });
   }
 
@@ -117,7 +140,7 @@ class _BusNamesDialogState extends State<BusNamesDialog> {
   }
 
   void _apply(DistingState state) {
-    _available = busNamesEditable(state);
+    _unavailable = _unavailableReason(state);
     if (state is! DistingStateSynchronized) return;
     _profile = state.deviceIoProfile;
     for (final MapEntry(key: bus, value: controller) in _controllers.entries) {
@@ -139,7 +162,7 @@ class _BusNamesDialogState extends State<BusNamesDialog> {
   FocusNode _focusNodeFor(int bus) => _focusNodes.putIfAbsent(bus, () {
     final node = FocusNode(debugLabel: 'Bus name $bus');
     node.addListener(() {
-      if (!_disposed && !node.hasFocus) _commit(bus);
+      if (!_disposed && !_closing && !node.hasFocus) _commit(bus);
     });
     return node;
   });
@@ -171,23 +194,50 @@ class _BusNamesDialogState extends State<BusNamesDialog> {
       return;
     }
     if (_sending[bus] == text) return;
-    _sending[bus] = text;
-    try {
-      await _run(
-        [bus],
-        () => widget.cubit.renameBus(bus, text),
-        typed: {bus: text},
-      );
-    } finally {
-      if (_sending[bus] == text) _sending.remove(bus);
-    }
+    await _send(
+      [bus],
+      text,
+      () => widget.cubit.renameBus(bus, text),
+      restoreOnFailure: false,
+    );
   }
 
   Future<void> _reset(int bus) async {
-    _setText(bus, '');
-    await _run([bus], () => widget.cubit.resetBusName(bus), typed: {bus: ''});
+    await _send(
+      [bus],
+      '',
+      () => widget.cubit.resetBusName(bus),
+      restoreOnFailure: true,
+    );
     if (!_disposed && _profile.customBusName(bus) == null) {
       _focusNodes[bus]?.requestFocus();
+    }
+  }
+
+  /// Shows [text] in each of [buses] while [edit] sends it, and records it as
+  /// being sent so focus loss in the meantime does not send it again. A reset
+  /// that fails shows the name the module still has, since the cleared field
+  /// was never the user's text.
+  Future<void> _send(
+    List<int> buses,
+    String text,
+    Future<BusNameEditResult> Function() edit, {
+    required bool restoreOnFailure,
+    bool all = false,
+  }) async {
+    for (final bus in buses) {
+      _sending[bus] = text;
+      if (_controllers[bus]?.text != text) _setText(bus, text);
+    }
+    final result = await _run(buses, text, edit, all: all);
+    if (_disposed) return;
+    for (final bus in buses) {
+      if (_sending[bus] == text) _sending.remove(bus);
+      if (restoreOnFailure &&
+          result is BusNameEditFailed &&
+          _controllers[bus]?.text == text) {
+        _setText(bus, _profile.customBusName(bus) ?? '');
+      }
     }
   }
 
@@ -216,21 +266,21 @@ class _BusNamesDialogState extends State<BusNamesDialog> {
       ),
     );
     if (confirmed != true || _disposed) return;
-    for (final bus in buses) {
-      _setText(bus, '');
-    }
-    await _run(
+    await _send(
       buses,
+      '',
       widget.cubit.resetAllBusNames,
-      typed: {for (final bus in buses) bus: ''},
+      restoreOnFailure: true,
       all: true,
     );
   }
 
-  Future<void> _run(
+  /// Runs [edit] with [buses] shown as pending. Once the dialog is disposed
+  /// the edit still completes in the cubit, but nothing here is touched.
+  Future<BusNameEditResult> _run(
     List<int> buses,
+    String text,
     Future<BusNameEditResult> Function() edit, {
-    required Map<int, String> typed,
     bool all = false,
   }) async {
     setState(() {
@@ -241,6 +291,7 @@ class _BusNamesDialogState extends State<BusNamesDialog> {
       _status = null;
     });
     final result = await edit();
+    if (_disposed) return result;
     for (final bus in buses) {
       final left = (_pending[bus] ?? 1) - 1;
       if (left > 0) {
@@ -251,9 +302,9 @@ class _BusNamesDialogState extends State<BusNamesDialog> {
     }
     switch (result) {
       case BusNameEditApplied(:final profile):
-        if (!_disposed) _profile = profile;
+        _profile = profile;
         for (final bus in buses) {
-          if (_controllers[bus]?.text == typed[bus]) {
+          if (_controllers[bus]?.text == text) {
             _setText(bus, profile.customBusName(bus) ?? '');
           }
         }
@@ -271,6 +322,7 @@ class _BusNamesDialogState extends State<BusNamesDialog> {
         _announce('$subject. $message');
     }
     if (mounted) setState(() {});
+    return result;
   }
 
   String _describeApplied(int bus, DeviceIoProfile profile) {
@@ -279,8 +331,13 @@ class _BusNamesDialogState extends State<BusNamesDialog> {
     return custom == null ? '$label name reset' : '$label renamed $custom';
   }
 
-  /// Closes the dialog, first sending any edited name, as focus loss would.
-  void _close() {
+  void _close() => Navigator.of(context).maybePop();
+
+  /// However the dialog closes, each edited name is sent once, as focus loss
+  /// would have sent it; the edit then completes in the cubit.
+  void _sendEditedOnClose() {
+    if (_closing) return;
+    _closing = true;
     final edited = [
       for (final MapEntry(key: bus, value: controller) in _controllers.entries)
         if (controller.text != _shown[bus]) bus,
@@ -288,7 +345,6 @@ class _BusNamesDialogState extends State<BusNamesDialog> {
     for (final bus in edited) {
       unawaited(_commit(bus));
     }
-    Navigator.of(context).pop();
   }
 
   /// Buses whose custom name is also another bus's name, by [busForLabel]'s
@@ -330,111 +386,112 @@ class _BusNamesDialogState extends State<BusNamesDialog> {
     final shared = _sharedNames();
     final anyCustom = _profile.hasCustomBusNames;
     final busy = _pending.isNotEmpty;
-    final status =
-        _status ??
-        (_available
-            ? null
-            : 'Bus names cannot be changed: the module is not connected.');
+    final status = _status ?? _unavailable;
 
-    return Actions(
-      actions: {
-        DismissIntent: CallbackAction<DismissIntent>(
-          onInvoke: (_) {
-            _close();
-            return null;
-          },
-        ),
+    return PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _sendEditedOnClose();
       },
-      child: Dialog(
-        insetPadding: narrow
-            ? const EdgeInsets.symmetric(horizontal: 8, vertical: 16)
-            : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 720),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          'Bus names',
-                          style: theme.textTheme.titleLarge,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    TextButton.icon(
-                      key: const ValueKey('bus-names-reset-all'),
-                      onPressed: anyCustom && !busy && _available
-                          ? _resetAll
-                          : null,
-                      icon: const Icon(Icons.restart_alt),
-                      label: const Text('Reset all'),
-                    ),
-                    IconButton(
-                      key: const ValueKey('bus-names-close'),
-                      tooltip: 'Close',
-                      icon: const Icon(Icons.close),
-                      onPressed: _close,
-                    ),
-                  ],
-                ),
-                SizedBox(
-                  key: const ValueKey('bus-names-status'),
-                  height: _statusHeight,
-                  child: status == null
-                      ? const SizedBox.shrink()
-                      : Tooltip(
-                          message: status,
-                          excludeFromSemantics: true,
+      child: Actions(
+        actions: {
+          DismissIntent: CallbackAction<DismissIntent>(
+            onInvoke: (_) {
+              _close();
+              return null;
+            },
+          ),
+        },
+        child: Dialog(
+          insetPadding: narrow
+              ? const EdgeInsets.symmetric(horizontal: 8, vertical: 16)
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560, maxHeight: 720),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
                           child: Text(
-                            status,
-                            maxLines: 1,
+                            'Bus names',
+                            style: theme.textTheme.titleLarge,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.error,
-                            ),
                           ),
                         ),
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: ListView.builder(
-                    key: const ValueKey('bus-names-list'),
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      final bus = item.bus;
-                      if (bus == null) {
-                        return _GroupHeader(title: item.title!);
-                      }
-                      return _BusNameRow(
-                        key: ValueKey('bus-name-row-$bus'),
-                        height: _rowHeight,
-                        defaultLabel: _defaultLabel(bus),
-                        defaultLabelWidth: narrow ? 64 : 96,
-                        controller: _controllerFor(bus),
-                        focusNode: _focusNodeFor(bus),
-                        enabled: _available,
-                        customised: _profile.customBusName(bus) != null,
-                        pending: _pending.containsKey(bus),
-                        error: _errors[bus],
-                        sharedWith: [
-                          for (final other in shared[bus] ?? const <int>[])
-                            _profile.qualifiedLabelForBus(other)!,
-                        ],
-                        onSubmitted: () => _commit(bus),
-                        onReset: () => _reset(bus),
-                      );
-                    },
+                      ),
+                      TextButton.icon(
+                        key: const ValueKey('bus-names-reset-all'),
+                        onPressed: anyCustom && !busy && _available
+                            ? _resetAll
+                            : null,
+                        icon: const Icon(Icons.restart_alt),
+                        label: const Text('Reset all'),
+                      ),
+                      IconButton(
+                        key: const ValueKey('bus-names-close'),
+                        tooltip: 'Close',
+                        icon: const Icon(Icons.close),
+                        onPressed: _close,
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                  SizedBox(
+                    key: const ValueKey('bus-names-status'),
+                    height: _statusHeight,
+                    child: status == null
+                        ? const SizedBox.shrink()
+                        : Tooltip(
+                            message: status,
+                            excludeFromSemantics: true,
+                            child: Text(
+                              status,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.error,
+                              ),
+                            ),
+                          ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: ListView.builder(
+                      key: const ValueKey('bus-names-list'),
+                      itemCount: items.length,
+                      itemBuilder: (context, index) {
+                        final item = items[index];
+                        final bus = item.bus;
+                        if (bus == null) {
+                          return _GroupHeader(title: item.title!);
+                        }
+                        return _BusNameRow(
+                          key: ValueKey('bus-name-row-$bus'),
+                          height: _rowHeight,
+                          defaultLabel: _defaultLabel(bus),
+                          defaultLabelWidth: narrow ? 64 : 96,
+                          controller: _controllerFor(bus),
+                          focusNode: _focusNodeFor(bus),
+                          enabled: _available,
+                          customised: _profile.customBusName(bus) != null,
+                          pending: _pending.containsKey(bus),
+                          error: _errors[bus],
+                          sharedWith: [
+                            for (final other in shared[bus] ?? const <int>[])
+                              _profile.qualifiedLabelForBus(other)!,
+                          ],
+                          onSubmitted: () => _commit(bus),
+                          onReset: () => _reset(bus),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -1113,6 +1113,7 @@ class _ConnectionDelegate {
     );
     final currentState = _cubit.state;
     final generation = ++_syncGeneration;
+    _cubit._presetReplaced();
     final session = _cubit._algorithmLibraryDelegate.session;
     var syncCommitted = false;
     MidiDevice? inputDevice; // Variables to hold devices from state

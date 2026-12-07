@@ -1069,8 +1069,9 @@ class ToolRegistry {
             'connected only). The module keeps at most 11 printable ASCII '
             'characters and drops trailing spaces; the reply\'s name is what '
             'it stored, read back from the module. Duplicate names are allowed '
-            'but make name lookups ambiguous. Marks the preset as modified but '
-            'does not save it (persisted=false).',
+            'but make name lookups ambiguous. Marks the preset as modified '
+            'when the stored name changes, but does not save it '
+            '(persisted=false).',
         inputSchema: {
           'properties': {
             'bus': {

@@ -59,6 +59,14 @@ class _Harness {
     states.add(_state);
   }
 
+  void emit(DistingState state) {
+    _state = state;
+    states.add(state);
+  }
+
+  DistingState synced({Map<int, String> custom = const {}}) =>
+      _stateFor(custom);
+
   DeviceIoProfile get profile =>
       (_state as DistingStateSynchronized).deviceIoProfile;
 
@@ -374,6 +382,123 @@ void main() {
     expect(find.textContaining('not connected'), findsOneWidget);
     expect(tester.getRect(row(1)), rowRect);
     expect(tester.getRect(field('Input 1')), fieldRect);
+    expect(
+      _announcements,
+      contains('Bus names cannot be changed: the module is not connected.'),
+    );
+  });
+
+  testWidgets('opens safely while the module is not synchronized', (
+    tester,
+  ) async {
+    final harness = _Harness();
+    harness.emit(DistingState.connected(disting: harness.manager));
+    await showEditor(tester, harness);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(BusNamesDialog), findsOneWidget);
+    expect(tester.widget<TextField>(field('Input 1')).enabled, isFalse);
+    expect(find.textContaining('cannot be changed'), findsOneWidget);
+
+    harness.emit(harness.synced(custom: {1: 'Mic'}));
+    await tester.pump();
+    expect(tester.widget<TextField>(field('Input 1')).enabled, isTrue);
+    expect(textOf(tester, 'Input 1'), 'Mic');
+    expect(find.textContaining('cannot be changed'), findsNothing);
+    expect(_announcements, contains('Bus names can be changed again.'));
+  });
+
+  testWidgets('focus leaving a field during its reset sends nothing more', (
+    tester,
+  ) async {
+    final harness = _Harness(custom: {1: 'Mic'});
+    final reply = Completer<BusNameEditResult>();
+    when(() => harness.cubit.resetBusName(1)).thenAnswer((_) => reply.future);
+    when(() => harness.cubit.renameBus(any(), any()))
+        .thenAnswer((_) async => const BusNameEditFailed('unexpected'));
+    await showEditor(tester, harness);
+    final node = tester.widget<TextField>(field('Input 1')).focusNode!;
+    node.requestFocus();
+    await tester.pump();
+
+    await tester.tap(reset('Input 1'));
+    await tester.pump();
+    node.unfocus();
+    await tester.pump();
+
+    verify(() => harness.cubit.resetBusName(1)).called(1);
+    verifyNever(() => harness.cubit.renameBus(any(), any()));
+    reply.complete(harness.deviceStores({}, [1]));
+    await tester.pump();
+  });
+
+  testWidgets('a failed reset shows the name the module still has', (
+    tester,
+  ) async {
+    final harness = _Harness(custom: {1: 'Mic'});
+    when(() => harness.cubit.resetBusName(1)).thenAnswer(
+      (_) async => const BusNameEditFailed('The module did not answer.'),
+    );
+    when(() => harness.cubit.renameBus(any(), any()))
+        .thenAnswer((_) async => const BusNameEditFailed('unexpected'));
+    await showEditor(tester, harness);
+
+    await tester.tap(reset('Input 1'));
+    await tester.pump();
+
+    expect(textOf(tester, 'Input 1'), 'Mic');
+    expect(
+      find.textContaining('Could not change Input 1 name'),
+      findsOneWidget,
+    );
+    final node = tester.widget<TextField>(field('Input 1')).focusNode!;
+    node.requestFocus();
+    await tester.pump();
+    node.unfocus();
+    await tester.pump();
+    verifyNever(() => harness.cubit.renameBus(any(), any()));
+  });
+
+  testWidgets('closing sends an edited name once, even if it fails at once', (
+    tester,
+  ) async {
+    final harness = _Harness();
+    when(() => harness.cubit.renameBus(2, 'Line')).thenAnswer(
+      (_) async => const BusNameEditFailed('The module did not answer.'),
+    );
+    await showEditor(tester, harness);
+
+    await tester.enterText(field('Input 2'), 'Line');
+    await tester.tap(find.byKey(const ValueKey('bus-names-close')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(BusNamesDialog), findsNothing);
+    verify(() => harness.cubit.renameBus(2, 'Line')).called(1);
+  });
+
+  testWidgets('an edit still in flight finishes without the closed dialog', (
+    tester,
+  ) async {
+    final harness = _Harness();
+    final reply = Completer<BusNameEditResult>();
+    when(() => harness.cubit.renameBus(2, 'Line'))
+        .thenAnswer((_) => reply.future);
+    await showEditor(tester, harness);
+
+    await tester.enterText(field('Input 2'), 'Line');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(BusNamesDialog), findsNothing);
+    _announcements.clear();
+
+    reply.complete(const BusNameEditFailed('The module did not answer.'));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(_announcements, isEmpty);
+    verify(() => harness.cubit.renameBus(2, 'Line')).called(1);
   });
 
   testWidgets('a shared name gets a quiet hint without moving the row', (

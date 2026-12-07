@@ -33,6 +33,7 @@ import 'package:nt_helper/domain/offline_disting_midi_manager.dart';
 import 'package:nt_helper/domain/parameter_update_queue.dart';
 import 'package:nt_helper/domain/sd_card_operation.dart';
 import 'package:nt_helper/domain/sysex/preset_data_codec.dart';
+import 'package:nt_helper/mcp/utils/bus_mapping.dart';
 import 'package:nt_helper/models/algorithm_respecification.dart';
 import 'package:nt_helper/models/bus_name_edit.dart';
 import 'package:nt_helper/models/cpu_usage.dart';
@@ -117,6 +118,9 @@ abstract class _DistingCubitBase extends Cubit<DistingState> {
   Future<void> _performSyncAndEmit({
     DistingStateSynchronized? preserveSlotSpecificationsFrom,
   });
+
+  /// Call before anything replaces the preset on the module.
+  void _presetReplaced();
   Future<_SlotRefreshStatus> _refreshSlotWithResult(
     int algorithmIndex, {
     _SlotHydrationExpectation? expectation,
@@ -467,6 +471,9 @@ class DistingCubit extends _DistingCubitBase
     _cancelRespecificationForConnectionChange();
     return _connectionDelegate.disconnect();
   }
+
+  @override
+  void _presetReplaced() => _busNamesDelegate.presetReplaced();
 
   // Private helper to perform the full synchronization and emit the state
   @override
