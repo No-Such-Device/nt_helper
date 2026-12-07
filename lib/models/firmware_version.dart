@@ -36,6 +36,18 @@ class FirmwareVersion {
     return recognized && FirmwareVersion(version).isSupported('1.20.0');
   }
 
+  /// Firmware 1.21, betas included, answers screenshot request `01 01` with a
+  /// run-length-encoded frame. Observed on 1.21.0beta; what earlier firmware
+  /// does with the extra request byte is not known, so it is never sent there.
+  bool get hasRleScreenshots {
+    final version = versionString.split('\n').first.trim();
+    final recognized = RegExp(
+      r'^v?\d+\.\d+(?:\.\d+)?(?:-?beta(?:\.?\d+)?)?$',
+      caseSensitive: false,
+    ).hasMatch(version);
+    return recognized && FirmwareVersion(version).isSupported('1.21.0');
+  }
+
   /// A read-only discovery is still required: early 1.20 betas may not reply.
   bool get isModuleSettingsCandidate {
     final version = versionString.split('\n').first.trim();

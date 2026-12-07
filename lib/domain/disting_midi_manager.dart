@@ -410,12 +410,14 @@ class DistingMidiManager
       messageType: DistingNTRespMessageType.respMessage,
     );
 
-    return await _scheduler.sendRequest<String>(
+    final version = await _scheduler.sendRequest<String>(
       packet,
       key,
       responseExpectation: ResponseExpectation.required,
       cancellation: cancellation,
     );
+    if (version != null) _firmwareVersion = version;
+    return version;
   }
 
   @override
@@ -1020,7 +1022,11 @@ class DistingMidiManager
 
   @override
   Future<Uint8List?> encodeTakeScreenshot() {
-    final message = TakeScreenshotMessage(sysExId: sysExId);
+    final message = TakeScreenshotMessage(
+      sysExId: sysExId,
+      runLengthEncoded: FirmwareVersion(_firmwareVersion ?? '')
+          .hasRleScreenshots,
+    );
     final packet = message.encode();
     final key = RequestKey(
       sysExId: sysExId,
