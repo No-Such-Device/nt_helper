@@ -61,6 +61,19 @@ class FirmwareVersion {
     return recognized && FirmwareVersion(version).isSupported('1.21.0');
   }
 
+  /// Firmware 1.21, betas included, enters USB mass storage mode on reboot
+  /// command `7F 01`. Observed on 1.21.0beta; what earlier firmware does with
+  /// the payload byte is not known (it may simply reboot), so it is never
+  /// sent there.
+  bool get hasUsbMassStorage {
+    final version = versionString.split('\n').first.trim();
+    final recognized = RegExp(
+      r'^v?\d+\.\d+(?:\.\d+)?(?:-?beta(?:\.?\d+)?)?$',
+      caseSensitive: false,
+    ).hasMatch(version);
+    return recognized && FirmwareVersion(version).isSupported('1.21.0');
+  }
+
   /// A read-only discovery is still required: early 1.20 betas may not reply.
   bool get isModuleSettingsCandidate {
     final version = versionString.split('\n').first.trim();

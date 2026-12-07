@@ -17,6 +17,15 @@ void main() {
     });
   });
 
+  test('documents USB mass storage mode under reboot with its gate', () {
+    final reference = File('docs/SYSEX_REFERENCE.md').readAsStringSync();
+
+    expect(reference, contains('F0 00 21 27 6D <id> 7F 01 F7'));
+    expect(reference, contains('0d5b611adab6ca6bbbd57c26a3eb3e926e5ef3fe'));
+    expect(reference, contains('Observed on `v1.21.0beta`'));
+    expect(reference, contains('what firmware before 1.21 does with the `01`'));
+  });
+
   test('documents the 1.21 preset data messages and their gate', () {
     final reference = File('docs/SYSEX_REFERENCE.md').readAsStringSync();
 

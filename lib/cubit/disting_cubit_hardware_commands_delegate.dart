@@ -37,6 +37,15 @@ class _HardwareCommandsDelegate {
     await disting.requestReboot();
   }
 
+  /// Switches the module to USB mass storage mode. It disconnects from MIDI
+  /// until the user leaves the mode on the module, and the normal silent
+  /// reconnect picks it up again. Throws [UsbMassStorageRefused], having sent
+  /// nothing, when the module cannot do this.
+  Future<void> enterUsbMassStorageMode() async {
+    final disting = _cubit.requireDisting();
+    await disting.requestUsbMassStorage();
+  }
+
   /// Remounts the SD card file system.
   /// This refreshes the file system without a full reboot.
   Future<void> remountSd() async {

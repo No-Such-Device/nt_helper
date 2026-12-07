@@ -67,6 +67,7 @@ import 'package:nt_helper/domain/sysex/requests/set_preset_name.dart';
 import 'package:nt_helper/domain/sysex/requests/set_real_time_clock.dart';
 import 'package:nt_helper/domain/sysex/requests/set_slot_name.dart';
 import 'package:nt_helper/domain/sysex/requests/enter_bootloader.dart';
+import 'package:nt_helper/domain/sysex/requests/enter_usb_mass_storage.dart';
 import 'package:nt_helper/domain/sysex/requests/request_reboot.dart';
 import 'package:nt_helper/domain/sysex/requests/take_screenshot.dart';
 import 'package:nt_helper/domain/sysex/requests/wake.dart';
@@ -104,6 +105,7 @@ class DistingMidiManager
         ModuleSettingsTransport,
         BusNamesReader,
         BusNamesWriter,
+        UsbMassStorageSwitch,
         PatchMapTransport,
         SdCardFileActivityOwner {
   @override
@@ -978,6 +980,26 @@ class DistingMidiManager
     final packet = message.encode();
     return _scheduler.sendRequest<void>(
       packet,
+      RequestKey(sysExId: sysExId),
+      responseExpectation: ResponseExpectation.none,
+    );
+  }
+
+  @override
+  Future<void> requestUsbMassStorage() async {
+    final firmware = _firmwareVersion ?? await _requestVersionOnce();
+    if (firmware == null) {
+      throw const UsbMassStorageRefused(
+        'The module did not report its firmware version.',
+      );
+    }
+    if (!FirmwareVersion(firmware).hasUsbMassStorage) {
+      throw const UsbMassStorageRefused(
+        'USB mass storage mode needs firmware 1.21 or later.',
+      );
+    }
+    await _scheduler.sendRequest<void>(
+      EnterUsbMassStorageMessage(sysExId: sysExId).encode(),
       RequestKey(sysExId: sysExId),
       responseExpectation: ResponseExpectation.none,
     );

@@ -147,6 +147,32 @@ F0 00 21 27 6D <id> 7F F7
 
 Reboots the device. No response (device restarts).
 
+A payload byte after `7F` selects another kind of restart:
+
+```
+F0 00 21 27 6D <id> 7F 7F F7    enter bootloader (firmware 1.15+)
+F0 00 21 27 6D <id> 7F 01 F7    enter USB mass storage mode (firmware 1.21+)
+```
+
+**USB mass storage mode (`7F 01`).** Source: `massStorage()` in
+`tools/dnt_sdcard_tool.html` at upstream commit
+[`0d5b611adab6ca6bbbd57c26a3eb3e926e5ef3fe`](https://github.com/expertsleepersltd/distingNT/commit/0d5b611adab6ca6bbbd57c26a3eb3e926e5ef3fe)
+("Add button to enter USB mass storage mode").
+
+Observed on `v1.21.0beta`: there is no reply. Within about a second the
+module's MIDI port disappears, it re-enumerates over USB as
+"disting NT MSC", and its SD card mounts on the host (as a volume named
+"DISTING NT"). The host cannot end the mode, because there is no MIDI
+connection while it is active; the user leaves it on the module by pressing
+both encoders at the same time, after ejecting the drive on the host.
+
+Unknown: what firmware before 1.21 does with the `01` payload byte (it may
+ignore it and simply reboot), and whether the module keeps unsaved preset
+edits across the mode. `nt_helper` sends `7F 01` only when the firmware
+version reads as 1.21 or later, betas included (`FirmwareVersion.hasUsbMassStorage`),
+asking for the version once if it is not yet known, and sends nothing
+otherwise.
+
 ---
 
 ## Lua Console Commands
@@ -1329,7 +1355,7 @@ Triggers a rescan of the `/programs/plug-ins/` directory. Required after uploadi
 | Get Routing Info | `61` | X | | | | | |
 | Get CPU Usage | `62` | X | | | | | |
 | File Operations | `7A` | | X | | | | X |
-| Reboot | `7F` | | X | | | | |
+| Reboot / USB mass storage | `7F` | | X | | | | |
 | Screenshot Response | `33` | | | X | | | |
 
 **Python tools** = `file_send.py`, `file_receive.py`, `push_plugin_to_device.py`
