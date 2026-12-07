@@ -1,6 +1,8 @@
 """Exercise the per-file test time budget and keep its baseline tidy."""
 import json
+import os
 from pathlib import Path
+import tempfile
 import unittest
 
 import time_budget
@@ -56,6 +58,54 @@ class TestFileDurations(unittest.TestCase):
                   done(1, 5000), start(2, 0, "never finishes", 5000)]
         self.assertEqual(time_budget.file_durations(events, Path("/work")), {"test/a_test.dart": 0})
 
+    def test_stream_split_anywhere_with_unterminated_final_line(self):
+        raw = stream(suite(0, "/work/test/a_test.dart"), start(1, 0, "loading /work/test/a_test.dart", 0),
+                     done(1, 900), {"type": "print", "time": 1, "message": "x\ny"},
+                     start(2, 0, "case", 900), done(2, 1400))
+        for size in (1, 7, len(raw)):
+            with self.subTest(size=size):
+                durations = time_budget.Durations(Path("/work"))
+                for offset in range(0, len(raw), size):
+                    durations.feed(raw[offset:offset + size])
+                durations.finish()
+                self.assertEqual((durations.totals, durations.timed, durations.error),
+                                 ({"test/a_test.dart": 500}, 1, None))
+
+    def test_suites_without_a_usable_path_are_skipped(self):
+        durations = time_budget.Durations("/work")
+        durations.feed(stream(
+            {"type": "suite", "time": 0, "suite": {"id": 0, "path": None}},
+            {"type": "suite", "time": 0, "suite": {"id": 1, "path": 7}},
+            {"type": "suite", "time": 0, "suite": {"id": 2}},
+            suite(3, "test/b_test.dart"),
+            start(1, 0, "case", 0), done(1, 50_000),
+            start(2, 1, "case", 0), done(2, 50_000),
+            start(3, 2, "case", 0), done(3, 50_000),
+            start(4, 3, "case", 0), done(4, 100),
+        ))
+        durations.finish()
+        self.assertEqual((durations.totals, durations.error), ({"test/b_test.dart": 100}, None))
+
+    def test_unexpected_stream_problems_are_recorded_not_raised(self):
+        for raw in (b'{"type":"testStart"\n', b'["testDone"]\n', b'{"type":"testStart","test":{"suiteID":9}}\n',
+                    b'{"type":"suite","suite":"x"}\n', b'{"type":"testDone","testID":[1]}\n', b"\xff\"suite\"\n"):
+            with self.subTest(raw=raw):
+                durations = time_budget.Durations("/work")
+                durations.feed(raw)
+                durations.finish()
+                self.assertIsNotNone(durations.error)
+
+    def test_suite_paths_match_through_a_symlinked_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            real = Path(directory).resolve() / "real"
+            real.mkdir()
+            link = Path(directory) / "link"
+            os.symlink(real, link)
+            self.assertEqual(time_budget.relative_path(str(link / "test/a_test.dart"), [real]), "test/a_test.dart")
+            self.assertEqual(time_budget.relative_path(str(real / "test/a_test.dart"), [link]), "test/a_test.dart")
+        self.assertEqual(time_budget.relative_path("./test/a_test.dart", ["/work"]), "test/a_test.dart")
+        self.assertIsNone(time_budget.relative_path(None, ["/work"]))
+
     def test_unreadable_streams_raise(self):
         with self.assertRaises(ValueError):
             time_budget.parse_events(b"not json")
@@ -85,6 +135,14 @@ class TestViolations(unittest.TestCase):
                      "split", "test/time_budget.json"):
             self.assertIn(text, message)
         self.assertIn("(the default)", time_budget.report(time_budget.Violation("test/a_test.dart", 12, 10, False)))
+
+    def test_report_escapes_control_characters_in_paths(self):
+        violation = time_budget.Violation("test/a\n::error::b\r_test.dart", 12, 10, False)
+        lines = time_budget.report(violation).split("\n")
+        self.assertEqual(len(lines), 2)
+        self.assertIn("test/a\\n::error::b\\r_test.dart spent", lines[0])
+        self.assertFalse(any(line.lstrip().startswith("::") for line in lines))
+        self.assertNotIn("\n", time_budget.annotation(violation))
 
     def test_annotation_is_one_escaped_workflow_command(self):
         line = time_budget.annotation(time_budget.Violation("test/a,b_test.dart", 12, 10, False))

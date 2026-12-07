@@ -35,13 +35,17 @@ class TimingError(ValueError):
     pass
 
 
-def drain(source, capture):
+def drain(source, capture, durations=None):
     while chunk := os.read(source, 64 * 1024):
         if len(capture) <= MAX_RAW:
             capture.extend(chunk)
+        if durations is not None:
+            durations.feed(chunk)
+    if durations is not None:
+        durations.finish()
 
 
-def run_suite(directory, arguments=()):
+def run_suite(directory, arguments=(), durations=None):
     command = [*COMMAND, *arguments]
     fifo = directory / "events.fifo"
     capture = bytearray()
@@ -50,7 +54,7 @@ def run_suite(directory, arguments=()):
         anchor = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
         try:
             reader = os.open(fifo, os.O_RDONLY)
-            thread = Thread(target=drain, args=(reader, capture))
+            thread = Thread(target=drain, args=(reader, capture, durations))
             try:
                 thread.start()
             except RuntimeError:
@@ -59,7 +63,7 @@ def run_suite(directory, arguments=()):
         except (OSError, RuntimeError):
             os.close(anchor)
             raise
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError, AttributeError):
         return subprocess.call(command), None
 
     try:
@@ -201,23 +205,24 @@ def annotate(kind, message, file=None):
         print(f"{kind}: {message}", flush=True)
 
 
-def check_budget(raw, root):
+def check_budget(durations, root):
     """Return 1 when a file exceeds its time budget, otherwise 0."""
-    if not raw:
+    if durations.error:
+        annotate("warning", f"Test time budget not checked: the reporter stream could not be read ({durations.error}).")
+        return 0
+    if not durations.events:
         annotate("warning", "Test time budget not checked: the Flutter reporter stream was not captured.")
         return 0
-    try:
-        durations = time_budget.file_durations(time_budget.parse_events(bytes(raw)), root)
-    except (ValueError, KeyError, TypeError) as error:
-        annotate("warning", f"Test time budget not checked: the reporter stream could not be read ({type(error).__name__}).")
+    if not durations.timed:
+        annotate("warning", "Test time budget not checked: the reporter stream contained no test timings.")
         return 0
     try:
         budget = time_budget.load_budget(root / time_budget.BUDGET_FILE)
     except (OSError, ValueError) as error:
         annotate("error", f"Test time budget not checked: {error}", time_budget.BUDGET_FILE)
         return 1
-    found = time_budget.violations(durations, budget)
-    print(f"Test time budget: {len(durations)} files checked, {len(found)} over budget.", flush=True)
+    found = time_budget.violations(durations.totals, budget)
+    print(f"Test time budget: {len(durations.totals)} files checked, {len(found)} over budget.", flush=True)
     for violation in found:
         message = time_budget.report(violation)
         print(message, flush=True)
@@ -248,6 +253,18 @@ def shard_files(files, shard):
     return files[index::total]
 
 
+def roots():
+    """Forms of the working directory that Flutter may use in suite paths."""
+    found = [str(Path.cwd().resolve()), os.getcwd()]
+    logical = os.getenv("PWD")
+    try:
+        if logical and os.path.samefile(logical, os.getcwd()):
+            found.append(logical)
+    except OSError:
+        pass
+    return list(dict.fromkeys(found))
+
+
 def parse_arguments(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--local", action="store_true", help="label any exported report as a local run")
@@ -269,7 +286,11 @@ def main(argv=None):
     root = Path.cwd().resolve()
     arguments = [*args.paths]
     if shard:
-        arguments = shard_files(test_files(args.paths, root), shard)
+        files = test_files(args.paths, root)
+        if not files:
+            annotate("error", f"No test files found under {' '.join(args.paths) or 'test'}; nothing to shard.")
+            return 1
+        arguments = shard_files(files, shard)
         print(f"Shard {shard[0]} of {shard[1]}: {len(arguments)} test files.", flush=True)
         if not arguments:
             return 0
@@ -283,9 +304,10 @@ def main(argv=None):
         return status if status >= 0 else 128 - status
     with scratch as path:
         directory = Path(path).resolve()
-        status, raw = run_suite(directory, arguments)
+        durations = time_budget.Durations(roots())
+        status, raw = run_suite(directory, arguments, durations)
         status = status if status >= 0 else 128 - status
-        over_budget = check_budget(raw, root)
+        over_budget = check_budget(durations, root)
         result = status or over_budget
         try:
             if raw and destination and (args.local or main_push):

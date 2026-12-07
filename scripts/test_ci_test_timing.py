@@ -25,6 +25,41 @@ class TestCiTiming(unittest.TestCase):
                     self.assertEqual(timing.run_suite(root), (1, None))
                 run.assert_called_once()
 
+    def test_budget_survives_a_stream_over_the_capture_cap(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "test").mkdir()
+            (root / "test/time_budget.json").write_text('{"default_seconds": 10, "files": {}}')
+            path = str(root / "test/a_test.dart")
+            rows = [
+                {"type": "suite", "time": 0, "suite": {"id": 0, "path": path}},
+                {"type": "testStart", "time": 0, "test": {"id": 1, "suiteID": 0, "name": "case"}},
+                {"type": "print", "time": 1, "testID": 1, "message": "noise " * 50_000},
+                {"type": "testDone", "time": 12_000, "testID": 1, "result": "success",
+                 "hidden": False, "skipped": False},
+            ]
+
+            def flutter(command):
+                fifo = Path(command[-1].removeprefix("json:"))
+                fifo.write_bytes(b"\n".join(json.dumps(row).encode() for row in rows))
+                return 0
+
+            durations = timing.time_budget.Durations([root])
+            with patch.object(timing.subprocess, "call", side_effect=flutter):
+                with patch.object(timing, "MAX_RAW", 1024):
+                    self.assertEqual(timing.run_suite(root, (), durations), (0, None))
+            self.assertEqual((durations.totals, durations.timed, durations.error), ({"test/a_test.dart": 12_000}, 1, None))
+            with patch("sys.stdout", new_callable=io.StringIO) as output:
+                self.assertEqual(timing.check_budget(durations, root), 1)
+            self.assertIn("test/a_test.dart spent 12.0 s", output.getvalue())
+
+    def test_missing_fifo_support_runs_plain_suite_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(timing.os, "mkfifo", side_effect=AttributeError):
+                with patch.object(timing.subprocess, "call", return_value=0) as run:
+                    self.assertEqual(timing.run_suite(Path(directory)), (0, None))
+                    run.assert_called_once_with(["flutter", "test", "--no-pub"])
+
     def test_capture_setup_failure_runs_plain_suite_once(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(timing.os, "mkfifo", side_effect=OSError):
@@ -125,8 +160,11 @@ class TestCiBudgetRun(unittest.TestCase):
     def run_main(self, argv, status, raw):
         calls = []
 
-        def suite(directory, arguments):
+        def suite(directory, arguments, durations):
             calls.append(arguments)
+            if raw is not None:
+                durations.feed(bytes(raw))
+                durations.finish()
             return status, raw
 
         with patch.object(timing, "run_suite", side_effect=suite), patch.object(timing, "pack") as pack:
@@ -163,16 +201,26 @@ class TestCiBudgetRun(unittest.TestCase):
         self.assertIn("test/a_test.dart spent 12.0 s", output)
         self.assertIn("::error file=test/a_test.dart,title=Test time budget::", output)
 
+    def test_no_test_files_at_all_fails_a_sharded_run(self):
+        result, calls, _, output = self.run_main(["--total-shards", "4", "--shard-index", "0"], 0, None)
+        self.assertEqual((result, calls), (1, []))
+        self.assertIn("::error::No test files found under test", output)
+
     def test_test_failure_status_wins(self):
         self.assertEqual(self.run_main([], 3, self.stream(12_000))[0], 3)
         self.assertEqual(self.run_main([], -9, None)[0], 137)
 
     def test_missing_or_unreadable_stream_warns_without_failing(self):
-        for raw in (None, bytearray(), bytearray(b"{truncated")):
+        suites_only = json.dumps({"type": "suite", "time": 0, "suite": {"id": 0, "path": "test/a_test.dart"}})
+        for raw in (None, bytearray(), bytearray(b"{truncated"), bytearray(b'{"type":"testStart"'),
+                    bytearray(b'{"type":"suite","time":0,"suite":{"id":0,"path":null}}\n'
+                              b'{"type":"testStart","time":0,"test":{"id":1,"suiteID":0,"name":"case"}}'),
+                    bytearray(suites_only.encode())):
             with self.subTest(raw=raw):
                 result, _, _, output = self.run_main([], 0, raw)
                 self.assertEqual(result, 0)
                 self.assertIn("::warning::Test time budget not checked", output)
+        self.assertIn("contained no test timings", self.run_main([], 0, bytearray(suites_only.encode()))[3])
 
     def test_main_push_exports_shard_report_with_final_status(self):
         for name in ("a_test.dart", "b_test.dart"):

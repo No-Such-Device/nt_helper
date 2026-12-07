@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import json
 import math
+import os
 from pathlib import PurePosixPath
 
 BUDGET_FILE = "test/time_budget.json"
@@ -66,32 +67,96 @@ def parse_events(raw):
     return events
 
 
-def relative_path(path, root):
-    prefix = str(root).rstrip("/") + "/"
-    return path[len(prefix):] if path.startswith(prefix) else str(PurePosixPath(path))
+def relative_path(path, roots):
+    """Return path relative to the first root containing it, or None if unusable."""
+    if not isinstance(path, str) or not path:
+        return None
+    if not path.startswith("/"):
+        return PurePosixPath(path).as_posix()
+    for root in roots:
+        prefix = str(root).rstrip("/") + "/"
+        if path.startswith(prefix):
+            return path[len(prefix):]
+    real = os.path.realpath(path)
+    for root in roots:
+        prefix = os.path.realpath(root).rstrip("/") + "/"
+        if real.startswith(prefix):
+            return real[len(prefix):]
+    return path
 
 
-def file_durations(events, root):
-    """Sum each file's test time in milliseconds, excluding its loading entry."""
-    suites = {}
-    starts = {}
-    totals = {}
-    for event in events:
+class Durations:
+    """Accumulate each file's test time in milliseconds from a reporter stream.
+
+    The loading entry (compilation) is excluded; setUpAll and tearDownAll count.
+    feed() and finish() never raise: an unreadable stream sets `error` instead.
+    """
+
+    NEEDED = (b'"suite"', b'"testStart"', b'"testDone"')
+
+    def __init__(self, roots):
+        self.roots = [roots] if isinstance(roots, (str, os.PathLike)) else list(roots)
+        self.suites = {}
+        self.starts = {}
+        self.totals = {}
+        self.events = 0
+        self.timed = 0
+        self.error = None
+        self._pending = b""
+
+    def feed(self, chunk):
+        if self.error:
+            return
+        lines = (self._pending + chunk).split(b"\n")
+        self._pending = lines.pop()
+        for line in lines:
+            self._line(line)
+
+    def finish(self):
+        line, self._pending = self._pending, b""
+        self._line(line)
+
+    def _line(self, line):
+        if self.error or not line.strip():
+            return
+        try:
+            self.events += 1
+            if any(marker in line for marker in self.NEEDED):
+                event = json.loads(line)
+                if not isinstance(event, dict):
+                    raise ValueError("reporter event is not an object")
+                self.event(event)
+        except Exception as error:  # an unreadable stream must not stop the drain
+            self.error = type(error).__name__
+
+    def event(self, event):
         kind = event.get("type")
         if kind == "suite":
             suite = event["suite"]
-            suites[suite["id"]] = suite["path"]
+            source = suite.get("path")
+            path = relative_path(source, self.roots)
+            self.suites[suite["id"]] = None if path is None else (source, path)
         elif kind == "testStart":
             test = event["test"]
-            source = suites[test["suiteID"]]
-            path = relative_path(source, root)
-            totals.setdefault(path, 0)
+            suite = self.suites[test["suiteID"]]
+            if suite is None:
+                return
+            source, path = suite
+            self.totals.setdefault(path, 0)
             if test["name"] != f"loading {source}":
-                starts[test["id"]] = (path, event["time"])
-        elif kind == "testDone" and event["testID"] in starts:
-            path, started = starts.pop(event["testID"])
-            totals[path] += event["time"] - started
-    return totals
+                self.starts[test["id"]] = (path, event["time"])
+        elif kind == "testDone" and event["testID"] in self.starts:
+            path, started = self.starts.pop(event["testID"])
+            self.totals[path] += event["time"] - started
+            self.timed += 1
+
+
+def file_durations(events, roots):
+    """Sum each file's test time in milliseconds, excluding its loading entry."""
+    durations = Durations(roots)
+    for event in events:
+        durations.event(event)
+    return durations.totals
 
 
 def violations(durations, budget):
@@ -112,10 +177,14 @@ def escape_property(value):
     return escape_data(value).replace(":", "%3A").replace(",", "%2C")
 
 
+def printable(value):
+    return "".join(char if char.isprintable() else repr(char)[1:-1] for char in value)
+
+
 def summary(violation):
     source = "its entry in " + BUDGET_FILE if violation.explicit else "the default"
     return (
-        f"{violation.path} spent {violation.seconds:.1f} s in its tests, over "
+        f"{printable(violation.path)} spent {violation.seconds:.1f} s in its tests, over "
         f"its {violation.ceiling:g} s ceiling ({source})."
     )
 
