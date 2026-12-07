@@ -13,12 +13,14 @@ path.
 Classification used the Substrate `buildability-classifier` on complete
 individual test invocations. A test was tagged when the classifier's
 regression probability was at least **0.70**. This threshold was chosen to
-favor precision: CI should run only tests with strong evidence of regression
-value. Classifier scores are advisory; wire, race, persistence, migration,
+favor precision: a tagged test should carry strong evidence of regression value.
+Classifier scores are advisory; wire, race, persistence, migration,
 accessibility, layout, and platform-specific tests were retained when their
 source showed a distinct failure mode even if the score was below the cutoff.
 
-The CI workflow runs only tagged tests:
+The tag is classification only. CI has run the full default suite, tagged and
+untagged tests alike, since PR #222; it does not filter by `--tags regression`.
+To run only tagged tests locally:
 
 ```sh
 flutter test --no-pub --tags regression

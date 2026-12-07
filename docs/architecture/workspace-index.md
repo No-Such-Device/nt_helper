@@ -334,18 +334,19 @@ dart run build_runner build --delete-conflicting-outputs
 dart format --output=none --set-exit-if-changed <changed-dart-files>
 flutter analyze --no-pub
 flutter test --no-pub test/path/to/affected_test.dart
-# Current CI selection (different from full release-local suite):
-flutter test --no-pub --tags regression
+# CI runs the full default suite in four file shards, with the per-file time
+# budget (test/time_budget.json); this checks one file or folder locally:
+python3 scripts/ci_test_timing.py test/path/to/affected_test.dart
 # Release-local full suite, required by root instructions:
 flutter test --no-pub
 # Scripts have separate Python tests:
 python3 -m unittest discover -s scripts -p 'test_*.py' -v
 ```
 
-**Documentation drift observed:** `AGENTS.md`, `test/AGENTS.md` and parts of
-`developer-feedback.md` describe full/default ordinary CI tests; the inspected
-`ci.yml` actually uses `--tags regression`, as does
-[testing-regression-classification.md](../testing-regression-classification.md).
+CI (`ci.yml`) runs the full default suite on every PR and main push, split by
+whole test file across four shards, with analysis once in shard 0; see
+[developer-feedback.md](../developer-feedback.md). The `regression` tag is
+classification only ([testing-regression-classification.md](../testing-regression-classification.md)).
 Use workflow source for what CI executes; do not silently weaken release checks.
 
 Tests mirror `domain`, `cubit`, `services`, `core/routing`, `ui`, `mcp`, `chat`,
