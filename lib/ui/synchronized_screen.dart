@@ -3079,10 +3079,6 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
   ) async {
     final supportsWaveCacheTroubleshooting =
         widget.firmwareVersion.hasWaveCacheListing;
-    final usbMassStorageUnavailable = usbMassStorageUnavailableReason(
-      cubit.state,
-      widget.firmwareVersion,
-    );
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => BlocProvider<DistingCubit>.value(
@@ -3140,25 +3136,13 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
                 contentPadding: EdgeInsets.zero,
               ),
             ),
-            SimpleDialogOption(
-              key: const ValueKey('system-usb-mass-storage'),
-              onPressed: usbMassStorageUnavailable == null
-                  ? () {
-                      Navigator.of(dialogContext).pop();
-                      unawaited(showUsbMassStorageModeFlow(context, cubit));
-                    }
-                  : null,
-              child: ExcludeFocus(
-                child: ListTile(
-                  enabled: usbMassStorageUnavailable == null,
-                  leading: const Icon(Icons.usb),
-                  title: const Text(usbMassStorageTitle),
-                  subtitle: Text(
-                    usbMassStorageUnavailable ?? 'Show the SD card as a drive',
-                  ),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
+            UsbMassStorageSystemOption(
+              cubit: cubit,
+              firmwareVersion: widget.firmwareVersion,
+              onSelected: () {
+                Navigator.of(dialogContext).pop();
+                unawaited(showUsbMassStorageModeFlow(context, cubit));
+              },
             ),
             SimpleDialogOption(
               onPressed:

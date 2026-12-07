@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/domain/i_disting_midi_manager.dart';
+import 'package:nt_helper/domain/sd_card_file_activity.dart';
 import 'package:nt_helper/models/firmware_version.dart';
 import 'package:nt_helper/ui/theme/app_theme.dart';
 
@@ -34,8 +35,9 @@ const usbMassStorageReturnedAnnouncement = 'Disting NT reconnected';
 /// Why USB mass storage mode cannot be entered, or null when it can.
 String? usbMassStorageUnavailableReason(
   DistingState state,
-  FirmwareVersion firmwareVersion,
-) {
+  FirmwareVersion firmwareVersion, {
+  bool sdCardBusy = false,
+}) {
   if (state is! DistingStateSynchronized || state.offline) {
     return 'Needs a connected module';
   }
@@ -43,25 +45,105 @@ String? usbMassStorageUnavailableReason(
   if (!firmwareVersion.hasUsbMassStorage) {
     return 'Requires firmware 1.21 or later';
   }
+  if (sdCardBusy) return 'SD card in use';
   return null;
 }
 
+void _popOnce<T>(BuildContext context, [T? result]) {
+  final route = ModalRoute.of(context);
+  if (route == null || !route.isCurrent) return;
+  Navigator.of(context).pop(result);
+}
+
+/// The System dialog entry. It is disabled, with the reason as its subtitle,
+/// while the mode is unavailable, including while the SD card is being
+/// changed, and it reacts to the first activation only.
+class UsbMassStorageSystemOption extends StatefulWidget {
+  const UsbMassStorageSystemOption({
+    super.key,
+    required this.cubit,
+    required this.firmwareVersion,
+    required this.onSelected,
+  });
+
+  final DistingCubit cubit;
+  final FirmwareVersion firmwareVersion;
+  final VoidCallback onSelected;
+
+  @override
+  State<UsbMassStorageSystemOption> createState() =>
+      _UsbMassStorageSystemOptionState();
+}
+
+class _UsbMassStorageSystemOptionState
+    extends State<UsbMassStorageSystemOption> {
+  bool _selected = false;
+
+  Widget _option(bool sdCardBusy) {
+    final unavailable = usbMassStorageUnavailableReason(
+      widget.cubit.state,
+      widget.firmwareVersion,
+      sdCardBusy: sdCardBusy,
+    );
+    return SimpleDialogOption(
+      key: const ValueKey('system-usb-mass-storage'),
+      onPressed: unavailable == null
+          ? () {
+              if (_selected) return;
+              _selected = true;
+              widget.onSelected();
+            }
+          : null,
+      child: ExcludeFocus(
+        child: ListTile(
+          enabled: unavailable == null,
+          leading: const Icon(Icons.usb),
+          title: const Text(usbMassStorageTitle),
+          subtitle: Text(unavailable ?? 'Show the SD card as a drive'),
+          contentPadding: EdgeInsets.zero,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.cubit.state;
+    if (state is! DistingStateSynchronized) return _option(false);
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: SdCardFileActivity.forManager(state.disting),
+      builder: (_, busyPaths, _) => _option(busyPaths.isNotEmpty),
+    );
+  }
+}
+
+final _flowInProgress = Expando<bool>('usbMassStorageFlow');
+
 /// Confirms, sends the command and then explains how to get back until the
-/// module reconnects.
+/// module reconnects. While one flow runs for [cubit], another does nothing.
 Future<void> showUsbMassStorageModeFlow(
   BuildContext context,
   DistingCubit cubit,
 ) async {
+  if (_flowInProgress[cubit] ?? false) return;
+  _flowInProgress[cubit] = true;
+  try {
+    await _runFlow(context, cubit);
+  } finally {
+    _flowInProgress[cubit] = null;
+  }
+}
+
+Future<void> _runFlow(BuildContext context, DistingCubit cubit) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (_) => const UsbMassStorageConfirmationDialog(),
   );
   if (confirmed != true || !context.mounted) return;
 
-  final state = cubit.state;
-  final manager = state is DistingStateSynchronized ? state.disting : null;
+  final IDistingMidiManager sentThrough;
   try {
-    await cubit.enterUsbMassStorageMode();
+    sentThrough = await cubit.enterUsbMassStorageMode();
   } catch (error) {
     if (!context.mounted) return;
     final message = error is UsbMassStorageRefused
@@ -86,7 +168,8 @@ Future<void> showUsbMassStorageModeFlow(
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => UsbMassStorageActiveDialog(cubit: cubit, manager: manager),
+    builder: (_) =>
+        UsbMassStorageActiveDialog(cubit: cubit, manager: sentThrough),
   );
 }
 
@@ -112,7 +195,7 @@ class UsbMassStorageConfirmationDialog extends StatelessWidget {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
+          onPressed: () => _popOnce(context, false),
           child: const Text('Cancel'),
         ),
         FilledButton(
@@ -120,7 +203,7 @@ class UsbMassStorageConfirmationDialog extends StatelessWidget {
             backgroundColor: colorScheme.error,
             foregroundColor: colorScheme.onError,
           ),
-          onPressed: () => Navigator.of(context).pop(true),
+          onPressed: () => _popOnce(context, true),
           child: const Text('Enter USB Mode'),
         ),
       ],
@@ -129,7 +212,7 @@ class UsbMassStorageConfirmationDialog extends StatelessWidget {
 }
 
 /// Stays open while the module is away and closes itself once the normal
-/// reconnect has replaced [manager], the connection it was sent through.
+/// reconnect has replaced [manager], the connection the command went out on.
 class UsbMassStorageActiveDialog extends StatefulWidget {
   const UsbMassStorageActiveDialog({
     super.key,
@@ -138,7 +221,7 @@ class UsbMassStorageActiveDialog extends StatefulWidget {
   });
 
   final DistingCubit cubit;
-  final IDistingMidiManager? manager;
+  final IDistingMidiManager manager;
 
   @override
   State<UsbMassStorageActiveDialog> createState() =>
@@ -154,6 +237,9 @@ class _UsbMassStorageActiveDialogState
   void initState() {
     super.initState();
     _subscription = widget.cubit.stream.listen(_onState);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _onState(widget.cubit.state),
+    );
   }
 
   void _onState(DistingState state) {
@@ -205,7 +291,7 @@ class _UsbMassStorageActiveDialogState
         TextButton(
           onPressed: () {
             _closed = true;
-            Navigator.of(context).pop();
+            _popOnce(context);
           },
           child: const Text('Close'),
         ),

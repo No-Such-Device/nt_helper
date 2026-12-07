@@ -6,6 +6,7 @@ import 'package:nt_helper/domain/sysex/module_settings_codec.dart';
 
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
 import 'package:nt_helper/domain/patch_map/patch_map_client.dart';
 import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:path/path.dart' as p;
@@ -340,6 +341,26 @@ class DistingMidiManager
     }
   }
 
+  /// SD-card requests queued or awaiting their reply.
+  int _sdRequestsPending = 0;
+
+  /// When an SD-card request or preset save last started or finished. A
+  /// multi-request transfer (a chunked upload, a backup) pauses between its
+  /// requests, so the card counts as in use for [sdCardQuietPeriod] after.
+  DateTime? _sdCardLastUsed;
+
+  static const sdCardQuietPeriod = Duration(seconds: 2);
+
+  void _markSdCardUsed() => _sdCardLastUsed = clock.now();
+
+  bool get _sdCardInUse {
+    final lastUsed = _sdCardLastUsed;
+    return _sdRequestsPending > 0 ||
+        fileActivity.value.isNotEmpty ||
+        (lastUsed != null &&
+            clock.now().difference(lastUsed) < sdCardQuietPeriod);
+  }
+
   Future<T?> _sendSdRequest<T>(
     Uint8List packet,
     SdCardOperation operation, {
@@ -347,7 +368,9 @@ class DistingMidiManager
     void Function()? preflight,
     DistingRequestCancellation? cancellation,
   }) {
-    return _scheduler.sendRequest<T>(
+    _sdRequestsPending++;
+    _markSdCardUsed();
+    final request = _scheduler.sendRequest<T>(
       packet,
       RequestKey(
         sysExId: sysExId,
@@ -364,6 +387,10 @@ class DistingMidiManager
       preflight: preflight,
       cancellation: cancellation,
     );
+    return request.whenComplete(() {
+      _sdRequestsPending--;
+      _markSdCardUsed();
+    });
   }
 
   @override
@@ -985,23 +1012,59 @@ class DistingMidiManager
     );
   }
 
+  Future<void>? _usbMassStorageRequest;
+
+  static const _sdCardBusy = UsbMassStorageRefused(
+    UsbMassStorageRefusalReason.sdCardBusy,
+    'The SD card is in use. Wait for the file transfer or save to finish, '
+    'then try again.',
+  );
+
+  void _requireSdCardIdle() {
+    if (_sdCardInUse) throw _sdCardBusy;
+  }
+
   @override
-  Future<void> requestUsbMassStorage() async {
+  Future<void> requestUsbMassStorage() {
+    if (_usbMassStorageRequest != null) {
+      return Future.error(
+        const UsbMassStorageRefused(
+          UsbMassStorageRefusalReason.inProgress,
+          'USB mass storage mode is already being requested.',
+        ),
+      );
+    }
+    final request = _requestUsbMassStorage();
+    _usbMassStorageRequest = request;
+    return request.whenComplete(() {
+      if (identical(_usbMassStorageRequest, request)) {
+        _usbMassStorageRequest = null;
+      }
+    });
+  }
+
+  Future<void> _requestUsbMassStorage() async {
+    _requireSdCardIdle();
     final firmware = _firmwareVersion ?? await _requestVersionOnce();
     if (firmware == null) {
       throw const UsbMassStorageRefused(
+        UsbMassStorageRefusalReason.unsupported,
         'The module did not report its firmware version.',
       );
     }
     if (!FirmwareVersion(firmware).hasUsbMassStorage) {
       throw const UsbMassStorageRefused(
+        UsbMassStorageRefusalReason.unsupported,
         'USB mass storage mode needs firmware 1.21 or later.',
       );
     }
+    _requireSdCardIdle();
     await _scheduler.sendRequest<void>(
       EnterUsbMassStorageMessage(sysExId: sysExId).encode(),
       RequestKey(sysExId: sysExId),
       responseExpectation: ResponseExpectation.none,
+      replayPolicy: RequestReplayPolicy.never,
+      preflight: _requireSdCardIdle,
     );
   }
 
@@ -1111,11 +1174,14 @@ class DistingMidiManager
     final packet = message.encode();
     final key = RequestKey(sysExId: sysExId);
 
-    return _scheduler.sendRequest<void>(
+    // The module does not say when it has written the preset.
+    _markSdCardUsed();
+    final request = _scheduler.sendRequest<void>(
       packet,
       key,
       responseExpectation: ResponseExpectation.none,
     );
+    return request.whenComplete(_markSdCardUsed);
   }
 
   @override

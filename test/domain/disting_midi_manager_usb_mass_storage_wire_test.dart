@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -49,6 +50,18 @@ Future<void> _learnVersion(MemoryWireHarness harness, String version) async {
 }
 
 final Matcher _refused = throwsA(isA<UsbMassStorageRefused>());
+
+Matcher _refusedFor(UsbMassStorageRefusalReason reason) => throwsA(
+  isA<UsbMassStorageRefused>().having((e) => e.reason, 'reason', reason),
+);
+
+void _learnVersionNow(MemoryWireHarness harness, FakeAsync time) {
+  final future = harness.manager.requestVersionString();
+  time.flushMicrotasks();
+  _injectVersion(harness, 'v1.21.0beta');
+  time.flushMicrotasks();
+  expect(future, completes);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -132,6 +145,154 @@ void main() {
       harness.close();
       time.flushMicrotasks();
     });
+  });
+
+  test('a send that fails after the bytes went out is not repeated', () async {
+    final harness = MemoryWireHarness();
+    addTearDown(harness.close);
+    await _learnVersion(harness, 'v1.21.0beta');
+    harness.throwAfterSendCommands.add(_reboot);
+
+    await expectLater(
+      harness.manager.requestUsbMassStorage(),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(harness.packetsForCommand(_reboot), [_massStorageRequest]);
+  });
+
+  test('a held SD-card path refuses and sends nothing', () async {
+    final harness = MemoryWireHarness();
+    addTearDown(harness.close);
+    await _learnVersion(harness, 'v1.21.0beta');
+    final release = Completer<void>();
+    final hold = harness.manager.fileActivity.hold({
+      '/programs/plug-ins/a.o',
+    }, () => release.future);
+
+    await expectLater(
+      harness.manager.requestUsbMassStorage(),
+      _refusedFor(UsbMassStorageRefusalReason.sdCardBusy),
+    );
+    expect(harness.packetsForCommand(_reboot), isEmpty);
+
+    release.complete();
+    await hold;
+  });
+
+  test('a hold taken while the command waits in the queue stops it', () async {
+    final harness = MemoryWireHarness();
+    addTearDown(harness.close);
+    await _learnVersion(harness, 'v1.21.0beta');
+    final ahead = harness.manager.requestVersionString();
+    await harness.waitForCommandRequests(_versionRequest, 2);
+
+    final request = expectLater(
+      harness.manager.requestUsbMassStorage(),
+      _refusedFor(UsbMassStorageRefusalReason.sdCardBusy),
+    );
+    final release = Completer<void>();
+    final hold = harness.manager.fileActivity.hold({
+      '/presets/a.json',
+    }, () => release.future);
+    _injectVersion(harness, 'v1.21.0beta');
+    await ahead;
+    await request;
+
+    expect(harness.packetsForCommand(_reboot), isEmpty);
+    release.complete();
+    await hold;
+  });
+
+  test('the card counts as in use until a quiet period after SD traffic', () {
+    fakeAsync((time) {
+      final harness = MemoryWireHarness();
+      _learnVersionNow(harness, time);
+
+      Object? remountError;
+      harness.manager.requestRemountSd().catchError((Object e) {
+        remountError = e;
+      });
+      time.flushMicrotasks();
+      expect(harness.packetsForCommand(0x7A), hasLength(1));
+
+      Object? whilePending;
+      harness.manager.requestUsbMassStorage().catchError((Object e) {
+        whilePending = e;
+      });
+      time.flushMicrotasks();
+      expect(whilePending, isA<UsbMassStorageRefused>());
+
+      time.elapse(const Duration(seconds: 11));
+      expect(remountError, isNull);
+      Object? justAfter;
+      harness.manager.requestUsbMassStorage().catchError((Object e) {
+        justAfter = e;
+      });
+      time.flushMicrotasks();
+      expect(
+        justAfter,
+        isA<UsbMassStorageRefused>().having(
+          (e) => e.reason,
+          'reason',
+          UsbMassStorageRefusalReason.sdCardBusy,
+        ),
+      );
+      expect(harness.packetsForCommand(_reboot), isEmpty);
+
+      time.elapse(const Duration(seconds: 2));
+      var sent = false;
+      harness.manager.requestUsbMassStorage().then((_) => sent = true);
+      time.flushMicrotasks();
+      expect(sent, isTrue);
+      expect(harness.packetsForCommand(_reboot), [_massStorageRequest]);
+      harness.close();
+      time.flushMicrotasks();
+    });
+  });
+
+  test('a preset save keeps the card busy for the quiet period', () {
+    fakeAsync((time) {
+      final harness = MemoryWireHarness();
+      _learnVersionNow(harness, time);
+      harness.manager.requestSavePreset();
+      time.flushMicrotasks();
+
+      Object? error;
+      harness.manager.requestUsbMassStorage().catchError((Object e) {
+        error = e;
+      });
+      time.flushMicrotasks();
+      expect(error, isA<UsbMassStorageRefused>());
+
+      time.elapse(const Duration(seconds: 2));
+      var sent = false;
+      harness.manager.requestUsbMassStorage().then((_) => sent = true);
+      time.flushMicrotasks();
+      expect(sent, isTrue);
+      harness.close();
+      time.flushMicrotasks();
+    });
+  });
+
+  test('a second request while the first is under way is refused', () async {
+    final harness = MemoryWireHarness();
+    addTearDown(harness.close);
+
+    final first = harness.manager.requestUsbMassStorage();
+    await harness.waitForCommandRequests(_versionRequest, 1);
+    await expectLater(
+      harness.manager.requestUsbMassStorage(),
+      _refusedFor(UsbMassStorageRefusalReason.inProgress),
+    );
+    _injectVersion(harness, 'v1.21.0beta');
+    await first;
+
+    expect(harness.packetsForCommand(_versionRequest), hasLength(1));
+    expect(harness.packetsForCommand(_reboot), [_massStorageRequest]);
+
+    await harness.manager.requestUsbMassStorage();
+    expect(harness.packetsForCommand(_reboot), hasLength(2));
   });
 
   test('managers without live MIDI refuse', () async {

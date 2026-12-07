@@ -41,12 +41,12 @@ void main() {
     return cubit;
   }
 
-  test('asks the live manager once and nothing else', () async {
+  test('asks the live manager once and returns that connection', () async {
     final manager = _LiveManager();
     when(() => manager.requestUsbMassStorage()).thenAnswer((_) async {});
     final cubit = start(manager);
 
-    await cubit.enterUsbMassStorageMode();
+    expect(await cubit.enterUsbMassStorageMode(), same(manager));
 
     verify(() => manager.requestUsbMassStorage()).called(1);
     verifyNoMoreInteractions(manager);
@@ -57,7 +57,8 @@ void main() {
     final manager = _LiveManager();
     when(() => manager.requestUsbMassStorage()).thenThrow(
       const UsbMassStorageRefused(
-        'USB mass storage mode needs firmware 1.21 or later.',
+        UsbMassStorageRefusalReason.sdCardBusy,
+        'The SD card is in use.',
       ),
     );
     final cubit = start(manager);

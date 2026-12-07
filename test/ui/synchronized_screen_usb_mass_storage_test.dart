@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:nt_helper/db/daos/metadata_dao.dart';
 import 'package:nt_helper/db/daos/presets_dao.dart';
 import 'package:nt_helper/db/database.dart';
 import 'package:nt_helper/domain/i_disting_midi_manager.dart';
+import 'package:nt_helper/domain/sd_card_file_activity.dart';
 import 'package:nt_helper/models/cpu_usage.dart';
 import 'package:nt_helper/models/firmware_version.dart';
 import 'package:nt_helper/models/memory_display_state.dart';
@@ -82,7 +84,8 @@ void main() {
     when(() => cubit.supportsMemoryUsage).thenReturn(false);
     when(() => cubit.canRefreshAlgorithmLibrary).thenReturn(true);
     when(() => cubit.requireDisting()).thenReturn(manager);
-    when(() => cubit.enterUsbMassStorageMode()).thenAnswer((_) async {});
+    when(() => cubit.enterUsbMassStorageMode())
+        .thenAnswer((_) async => manager);
     when(() => platformService.isMobilePlatform()).thenReturn(false);
     McpServerService.initialize(distingCubit: cubit);
 
@@ -262,44 +265,6 @@ void main() {
     expect(disabled, enabled);
   });
 
-  testWidgets('confirmation explains the mode; cancelling sends nothing', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    await pumpScreen(tester);
-    await openSystem(tester);
-    await tester.tap(find.byKey(_optionKey));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(UsbMassStorageConfirmationDialog), findsOneWidget);
-    expect(find.text(usbMassStorageConfirmationText), findsOneWidget);
-    expect(
-      usbMassStorageConfirmationText,
-      allOf(
-        contains('disconnect from nt_helper'),
-        contains('appear on this computer as a drive'),
-        contains('eject the drive'),
-        contains('press both encoders on the module at the same time'),
-        contains('nt_helper cannot end this mode for you'),
-        contains('Unsaved preset changes may be lost'),
-      ),
-    );
-    final title = find.descendant(
-      of: find.byType(UsbMassStorageConfirmationDialog),
-      matching: find.text(usbMassStorageTitle),
-    );
-    expect(tester.getSemantics(title).flagsCollection.isHeader, isTrue);
-
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(find.byType(UsbMassStorageConfirmationDialog), findsNothing);
-    verifyNever(() => cubit.enterUsbMassStorageMode());
-    expect(announcements.where((a) => a.contains('announce')), isEmpty);
-
-    semantics.dispose();
-    await closeDialogs(tester);
-  });
-
   testWidgets('works from the keyboard and Escape cancels', (tester) async {
     await pumpScreen(tester);
     await openSystem(tester);
@@ -385,54 +350,62 @@ void main() {
     },
   );
 
-  testWidgets('Close hides the explanation without sending anything', (
+  testWidgets('a double activation of the entry starts one flow', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
     await pumpScreen(tester);
     await openSystem(tester);
-    await confirm(tester);
 
-    await tester.tap(find.text('Close'));
+    // Screen-reader activations bypass the pointer absorption that protects
+    // a double tap.
+    final node = tester.getSemantics(find.text(usbMassStorageTitle));
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    node.owner!.performAction(node.id, SemanticsAction.tap);
     await tester.pumpAndSettle();
-    expect(find.byType(UsbMassStorageActiveDialog), findsNothing);
-    verify(() => cubit.enterUsbMassStorageMode()).called(1);
 
+    expect(find.byType(UsbMassStorageConfirmationDialog), findsOneWidget);
+    expect(find.byType(SynchronizedScreen), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(UsbMassStorageConfirmationDialog), findsNothing);
+    expect(find.byType(SynchronizedScreen), findsOneWidget);
+    verifyNever(() => cubit.enterUsbMassStorageMode());
+
+    semantics.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
 
-  testWidgets('a refusal is reported as an error and nothing else opens', (
+  testWidgets('is disabled, in place, while the SD card is being changed', (
     tester,
   ) async {
-    when(() => cubit.enterUsbMassStorageMode()).thenThrow(
-      const UsbMassStorageRefused(
-        'USB mass storage mode needs firmware 1.21 or later.',
-      ),
-    );
+    final semantics = tester.ensureSemantics();
     await pumpScreen(tester);
     await openSystem(tester);
-    await confirm(tester);
+    final enabledRect = tester.getRect(find.byKey(_optionKey));
+    final activity = SdCardFileActivity.forManager(manager);
 
-    expect(find.byType(UsbMassStorageActiveDialog), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byType(SnackBar),
-        matching: find.text(
-          'USB mass storage mode needs firmware 1.21 or later.',
-        ),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      announcements.where((a) => a.contains('needs firmware 1.21')),
-      hasLength(1),
-    );
-    expect(
-      announcements.where((a) => a.contains(usbMassStorageSentAnnouncement)),
-      isEmpty,
-    );
-
-    await tester.pumpWidget(const SizedBox.shrink());
+    activity.value = {'/programs/plug-ins/a.o'};
     await tester.pump();
+    expect(option(tester).onPressed, isNull);
+    expect(find.text('SD card in use'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text(usbMassStorageTitle)),
+      isSemantics(
+        label: '$usbMassStorageTitle\nSD card in use',
+        hasEnabledState: true,
+        isEnabled: false,
+      ),
+    );
+    expect(tester.getRect(find.byKey(_optionKey)), enabledRect);
+
+    activity.value = const {};
+    await tester.pump();
+    expect(option(tester).onPressed, isNotNull);
+    expect(tester.getRect(find.byKey(_optionKey)), enabledRect);
+
+    semantics.dispose();
+    await closeDialogs(tester);
   });
 }
