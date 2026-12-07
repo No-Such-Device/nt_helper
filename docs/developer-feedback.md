@@ -32,17 +32,18 @@ requirement. Report selected commands, results, and untested areas honestly.
 
 `ci.yml` runs on every pull request (including forks), pushes to main (not tags),
 and manual dispatch, without path filters. Feature-branch pushes do not create a
-second run beside the PR run. Each run executes analysis and the full
-default Flutter suite once on GitHub-hosted Ubuntu. Superseded PR runs are cancelled
-by PR number. Main/manual groups are isolated by event and commit, and running
-non-PR jobs are not cancelled; repeated manual runs of the same commit share a
-group and can replace an older pending run. The always-running `CI success` aggregate requires the analysis/test job
-result to be exactly successful; a failed, skipped, or cancelled dependency
-cannot produce a green aggregate.
+second run beside the PR run. Each run splits the full default Flutter suite
+across four parallel shards on GitHub-hosted Ubuntu, by whole test file, so every
+file runs exactly once; shard 0 also runs the script unit tests and analysis.
+Superseded PR runs are cancelled by PR number. Main/manual groups are isolated by
+event and commit, and running non-PR jobs are not cancelled; repeated manual runs
+of the same commit share a group and can replace an older pending run. The
+always-running `CI success` aggregate requires every shard to succeed; a failed,
+skipped, or cancelled shard cannot produce a green aggregate.
 
 | Validation work | Labels | Registered machine |
 | --- | --- | --- |
-| Analysis, full tests | ubuntu-24.04 | GitHub-hosted Ubuntu |
+| Analysis (shard 0), test shards 0–3 | ubuntu-24.04 | GitHub-hosted Ubuntu |
 | Aggregate | self-hosted, Linux, X64 | dev |
 
 Normal CI does not build binaries. All binary builds remain exclusively in
@@ -56,15 +57,28 @@ permission, no signing secrets, and checkouts without persisted credentials.
 Only the fixed aggregate shell command runs on the self-hosted machine; it does
 not check out or execute PR code.
 
-Analysis and tests share one setup. A measured uncached run spent 61 seconds on
-SDK setup, 18 seconds on dependency resolution, 69 seconds on code generation,
-26 seconds on analysis, and 544 seconds on the full suite. Splitting analysis
-and tests would repeat setup for little critical-path benefit. Test tiers and
-sharding are not introduced by this change.
+Before sharding, one job ran everything: a measured uncached run spent 61
+seconds on SDK setup, 18 seconds on dependency resolution, 69 seconds on code
+generation, 26 seconds on analysis, and 544 seconds on the full suite; the
+reporter recorded 535 to 666 seconds for the suite across five main runs between
+2026-11-30 and 2026-12-05. Each shard now repeats setup and code generation but
+runs about a quarter of the test files; per-shard timings are to be measured on
+the first sharded runs. There are no test tiers or tag filters.
+
+## Test time budget
+
+Each shard checks every test file it ran against `test/time_budget.json`: the
+sum of its tests' durations (including `setUpAll`/`tearDownAll`, excluding
+compilation) must not exceed 10 seconds unless the file has an explicit, higher
+ceiling there. A passing shard with an over-budget file fails, with an error
+annotation on the file; failing tests keep their own exit status. If the
+reporter stream cannot be read, the shard warns instead of failing. The initial
+ceilings are 1.5 times each slow file's maximum over five main runs, rounded up
+to 5 seconds. See `test/AGENTS.md` for the local check.
 
 ## Download caching
 
-The hosted validation job enables the Flutter action's built-in SDK and pub
+Each hosted test shard enables the Flutter action's built-in SDK and pub
 package caches. Its default keys include OS, architecture, channel, Flutter
 version, and SDK hash; the action additionally appends the `pubspec.lock` hash to
 the pub key. There is one cache layer per download type, with no broad fallback
@@ -92,7 +106,7 @@ branch rule / ruleset requiring:
 - Enforcement for administrators as well; no bypass or automatic merge.
 - Existing review/security policies, if configured elsewhere, preserved.
 
-The aggregate covers analysis and the full default test suite. Verify a failed
-dependency blocks merging after enabling protection. Workflow YAML alone does
+The aggregate covers analysis, every test shard, and the time budget. Verify a
+failed dependency blocks merging after enabling protection. Workflow YAML alone does
 **not** configure or enforce branch protection. Policy changes require separate
 owner authorization; this workflow does not apply them.

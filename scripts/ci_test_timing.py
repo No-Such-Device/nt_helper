@@ -1,4 +1,6 @@
-"""Run the full Flutter suite and export a bounded, timing-only report."""
+"""Run the Flutter suite, check the per-file time budget, and on main pushes
+export a bounded, timing-only report."""
+import argparse
 import hashlib
 import json
 import os
@@ -9,7 +11,10 @@ import sys
 import tempfile
 from threading import Thread
 
+import time_budget
+
 COMMAND = ["flutter", "test", "--no-pub"]
+JOB_NAME = "Test shard {index} of {total}"
 MAX_RAW = 16 * 1024 * 1024
 MAX_REPORT = 12 * 1024 * 1024
 MAX_CASES = 25_000
@@ -36,7 +41,8 @@ def drain(source, capture):
             capture.extend(chunk)
 
 
-def run_suite(directory):
+def run_suite(directory, arguments=()):
+    command = [*COMMAND, *arguments]
     fifo = directory / "events.fifo"
     capture = bytearray()
     try:
@@ -54,10 +60,10 @@ def run_suite(directory):
             os.close(anchor)
             raise
     except (OSError, RuntimeError):
-        return subprocess.call(COMMAND), None
+        return subprocess.call(command), None
 
     try:
-        status = subprocess.call([*COMMAND, "--file-reporter", f"json:{fifo}"])
+        status = subprocess.call([*command, "--file-reporter", f"json:{fifo}"])
     finally:
         os.close(anchor)
         thread.join()
@@ -137,9 +143,19 @@ def project_events(raw, root):
         yield row
 
 
-def manifest(root, local, status):
+def shard_label(shard):
+    return "all" if shard is None else f"{shard[0]}/{shard[1]}"
+
+
+def job_name(shard, local):
+    if local:
+        return "local"
+    return "Tests" if shard is None else JOB_NAME.format(index=shard[0], total=shard[1])
+
+
+def manifest(root, local, status, shard=None):
     version = json.loads(subprocess.check_output(["flutter", "--version", "--machine"]))
-    digest = hashlib.sha256(b"ci-test-timing-v1\nflutter\nregression\n")
+    digest = hashlib.sha256(b"ci-test-timing-v1\nflutter\n" + shard_label(shard).encode() + b"\n")
     for name in (".github/workflows/ci.yml", "pubspec.lock", "dart_test.yaml", "scripts/ci_test_timing.py"):
         digest.update(name.encode() + b"\0" + hashlib.sha256((root / name).read_bytes()).digest())
     image = [os.getenv(name) for name in ("RUNNER_OS", "RUNNER_ARCH", "ImageOS", "ImageVersion")]
@@ -149,7 +165,7 @@ def manifest(root, local, status):
         "run": None if local else int(os.environ["GITHUB_RUN_ID"]),
         "attempt": None if local else int(os.environ["GITHUB_RUN_ATTEMPT"]),
         "sha": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-        "shard": "regression", "job": "Analyze and regression suite",
+        "shard": shard_label(shard), "job": job_name(shard, local),
         "jobStatus": "success" if status == 0 else "failure", "workspace": "",
         "toolchain": f"Flutter {version['frameworkVersion']} Dart {version['dartSdkVersion']}",
         "runner": " ".join(image) if not local and all(image) else None,
@@ -157,9 +173,9 @@ def manifest(root, local, status):
     }
 
 
-def pack(raw, directory, output, local, status):
+def pack(raw, directory, output, local, status, shard=None):
     root = Path.cwd().resolve()
-    meta = manifest(root, local, status)
+    meta = manifest(root, local, status, shard)
     if not local and meta["sha"] != os.environ["GITHUB_SHA"]:
         raise TimingError("checkout differs from the main-push SHA")
     upload = directory / "upload"
@@ -177,26 +193,108 @@ def pack(raw, directory, output, local, status):
     upload.rename(output)
 
 
-def main():
-    local = sys.argv[1:] == ["--local"]
-    if not local and (os.getenv("GITHUB_EVENT_NAME"), os.getenv("GITHUB_REF")) != ("push", "refs/heads/main"):
-        os.execvp(COMMAND[0], COMMAND)
+def annotate(kind, message, file=None):
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        location = f" file={time_budget.escape_property(file)}" if file else ""
+        print(f"::{kind}{location}::{time_budget.escape_data(message)}", flush=True)
+    else:
+        print(f"{kind}: {message}", flush=True)
+
+
+def check_budget(raw, root):
+    """Return 1 when a file exceeds its time budget, otherwise 0."""
+    if not raw:
+        annotate("warning", "Test time budget not checked: the Flutter reporter stream was not captured.")
+        return 0
     try:
-        destination = Path(os.environ["RUNNER_TEMP"])
+        durations = time_budget.file_durations(time_budget.parse_events(bytes(raw)), root)
+    except (ValueError, KeyError, TypeError) as error:
+        annotate("warning", f"Test time budget not checked: the reporter stream could not be read ({type(error).__name__}).")
+        return 0
+    try:
+        budget = time_budget.load_budget(root / time_budget.BUDGET_FILE)
+    except (OSError, ValueError) as error:
+        annotate("error", f"Test time budget not checked: {error}", time_budget.BUDGET_FILE)
+        return 1
+    found = time_budget.violations(durations, budget)
+    print(f"Test time budget: {len(durations)} files checked, {len(found)} over budget.", flush=True)
+    for violation in found:
+        message = time_budget.report(violation)
+        print(message, flush=True)
+        if os.getenv("GITHUB_ACTIONS") == "true":
+            print(time_budget.annotation(violation), flush=True)
+    return 1 if found else 0
+
+
+def test_files(paths, root):
+    """List test files the way `flutter test` discovers them, relative to root."""
+    found = set()
+    for path in paths or ["test"]:
+        target = root / path
+        if target.is_dir():
+            for directory, _, names in os.walk(target):
+                found.update(
+                    Path(directory, name).relative_to(root).as_posix()
+                    for name in names
+                    if name.endswith("_test.dart") and os.path.isfile(os.path.join(directory, name))
+                )
+        else:
+            found.add(Path(path).as_posix())
+    return sorted(found)
+
+
+def shard_files(files, shard):
+    index, total = shard
+    return files[index::total]
+
+
+def parse_arguments(argv):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--local", action="store_true", help="label any exported report as a local run")
+    parser.add_argument("--total-shards", type=int,
+                        help="split the test files (not the tests inside them) into this many shards")
+    parser.add_argument("--shard-index", type=int, help="zero-based shard to run")
+    parser.add_argument("paths", nargs="*", help="test files or folders (default: the whole suite)")
+    args = parser.parse_args(argv)
+    if (args.total_shards is None) != (args.shard_index is None) or (
+        args.total_shards is not None and not 0 <= args.shard_index < args.total_shards
+    ):
+        parser.error("--total-shards and --shard-index go together, with 0 <= index < total")
+    return args
+
+
+def main(argv=None):
+    args = parse_arguments(sys.argv[1:] if argv is None else argv)
+    shard = None if args.total_shards is None else (args.shard_index, args.total_shards)
+    root = Path.cwd().resolve()
+    arguments = [*args.paths]
+    if shard:
+        arguments = shard_files(test_files(args.paths, root), shard)
+        print(f"Shard {shard[0]} of {shard[1]}: {len(arguments)} test files.", flush=True)
+        if not arguments:
+            return 0
+    main_push = (os.getenv("GITHUB_EVENT_NAME"), os.getenv("GITHUB_REF")) == ("push", "refs/heads/main")
+    destination = Path(os.environ["RUNNER_TEMP"]) if os.getenv("RUNNER_TEMP") else None
+    try:
         scratch = tempfile.TemporaryDirectory(prefix="nt-helper-timing-", dir=destination, ignore_cleanup_errors=True)
-    except (KeyError, OSError):
-        os.execvp(COMMAND[0], COMMAND)
+    except OSError:
+        annotate("warning", "Test time budget not checked: no scratch directory for the reporter stream.")
+        status = subprocess.call([*COMMAND, *arguments])
+        return status if status >= 0 else 128 - status
     with scratch as path:
         directory = Path(path).resolve()
-        status, raw = run_suite(directory)
+        status, raw = run_suite(directory, arguments)
+        status = status if status >= 0 else 128 - status
+        over_budget = check_budget(raw, root)
+        result = status or over_budget
         try:
-            if raw:
-                pack(raw, directory, destination / "nt-helper-ci-timing", local, status)
+            if raw and destination and (args.local or main_push):
+                pack(raw, directory, destination / "nt-helper-ci-timing", args.local, result, shard)
         except TimingError as error:
             print(f"CI timing report unavailable ({error}).", file=sys.stderr)
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
             print(f"CI timing report unavailable ({type(error).__name__}).", file=sys.stderr)
-    return status if status >= 0 else 128 - status
+    return result
 
 
 if __name__ == "__main__":

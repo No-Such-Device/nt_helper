@@ -20,7 +20,25 @@ Start narrow, then expand to neighboring callers when interfaces or shared
 fixtures change. Keep new regressions, assertions, and asynchronous geometry /
 semantics checks. Fix flaky behavior rather than deleting tests or adding skips.
 Hardware/live-service tests retain their existing explicit opt-ins; ordinary CI
-runs the complete default suite without file, name, or tag exclusions.
+runs the complete default suite, split by file across four shards, without file,
+name, or tag exclusions.
+
+## Time budget
+
+CI fails a test file whose tests (including `setUpAll`/`tearDownAll`, excluding
+compilation) take more than 10 seconds in total, unless `test/time_budget.json`
+gives it a higher ceiling. Check new or changed tests before pushing:
+
+```bash
+python3 scripts/ci_test_timing.py test/path/to/file_test.dart   # or a folder
+```
+
+It runs `flutter test` from `PATH` and prints any file over budget. Local timings
+differ from CI's, so treat the result as indicative. Make a slow test faster
+before raising its ceiling: drive time with `fakeAsync` or `pump(duration)`
+rather than real waits, avoid `pumpAndSettle` on long animations, share expensive
+setup, and split oversized files. Raising a ceiling, or adding one, is an edit to
+`test/time_budget.json` that reviewers see; remove entries for deleted files.
 
 ## Timing audit and local categories
 
