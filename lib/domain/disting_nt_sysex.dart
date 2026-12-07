@@ -616,6 +616,9 @@ enum DistingNTRequestMessageType {
 
   /// Set performance page item (SysEx 0x58, firmware v1.16+)
   setPerfPageItem(0x58),
+
+  /// Request preset data such as bus names (SysEx 0x59, firmware 1.21+)
+  requestPresetData(0x59),
   requestNumAlgorithmsInPreset(0x60),
   requestRouting(0x61),
   requestCpuUsage(0x62),
@@ -673,6 +676,9 @@ enum DistingNTRespMessageType {
 
   /// Response to performance page item request (SysEx 0x57, firmware v1.16+)
   respPerfPageItem(0x57),
+
+  /// Preset data reply; the first payload byte is its kind (SysEx 0x59)
+  respPresetData(0x59),
   respNumAlgorithmsInPreset(0x60),
   respRouting(0x61),
   respCpuUsage(0x62),

@@ -35,6 +35,25 @@ void main() {
       expect(a.toJson(profile)['scope'], 'first_channel_group');
     },
   );
+  test('custom bus names keep NTX-8CV taps identifiable', () {
+    final named = profile.withBusNames([
+      ...profile.inputBuses.map((bus) => 'Input $bus'),
+      for (var i = 1; i <= 8; i++) 'Output $i',
+      'Kick',
+    ]);
+    final routing = Ntx8cvRouting.fromSettings(ntxSettings(), named);
+
+    expect(routing, isNotNull, reason: 'names do not change the bus layout');
+    expect(
+      routing!.ports(named).first.description,
+      startsWith('NTX-8CV 1: Kick, Aux 1'),
+    );
+    expect(routing.ports(named)[1].description, startsWith('NTX-8CV 2: Aux 2'));
+    final outputs = routing.toJson(named)['outputs'] as List;
+    expect((outputs.first as Map)['bus_name'], 'Kick, Aux 1');
+    expect((outputs.first as Map)['bus'], 21);
+  });
+
   test('sparse mask retains fixed holes and never packs enabled bits', () {
     final a = config(ntxSettings(mask: BigInt.from(0x85)));
     expect(

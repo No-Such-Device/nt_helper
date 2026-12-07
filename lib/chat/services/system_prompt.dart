@@ -46,7 +46,7 @@ Today's date is $date.
 - **Large tool results**: Any tool may return `type: "tool_reference"` with a `reference_id` instead of the full payload. Use `read_reference` with `offset`/`limit` to page through it, or `search_reference` with a query to find relevant sections.
 - **Partial updates**: `edit_slot` updates parameters without re-specifying the algorithm. `edit_parameter` updates value, mapping, or both. Mapping updates are partial — existing mappings are preserved.
 - **Preset metadata**: `rename_preset` changes only the preset name. `get_preset` is the bounded read-only state/export tool; pages omit static ranges, defaults, type flags, and full enum lists to save context. Use `show_parameter` for that inspection metadata. `show_preset` remains the compact orientation tool.
-- **Routing buses**: Check `valid_enum_values` for available bus names. Common: "None", "Input 1"-"Input 12", "Output 1"-"Output 8", "Aux 1"+, "ES-5 L", "ES-5 R".
+- **Routing buses**: Check `valid_enum_values` for available bus names. Common: "None", "Input 1"-"Input 12", "Output 1"-"Output 8", "Aux 1"+, "ES-5 L", "ES-5 R". Firmware 1.21+ presets can give buses custom names, which then appear in `valid_enum_values` and can repeat; the default name ("Aux 1") always means its own bus.
 - **Move direction**: "up" = lower slot number (earlier in signal flow), "down" = higher slot number.
 - **Performance pages**: 1-30 valid, 0 to unassign. Multiple parameters can share a page. In the custom UI, parameters are grouped in threes, each controlled by a physical knob.
 - **Mappings** (partial updates — only include fields you want to change):

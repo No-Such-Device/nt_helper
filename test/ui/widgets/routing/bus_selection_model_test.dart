@@ -137,4 +137,28 @@ void main() {
     expect(model.allowNone, isFalse);
     expect(model.isSelectable(6), isFalse);
   });
+
+  test('carries custom bus names without changing compact labels', () {
+    final model = BusSelectionModel.fromProfile(
+      deviceIoProfile: DeviceIoProfile.distingExtended.withBusNames([
+        for (var i = 1; i <= 12; i++) 'Input $i',
+        for (var i = 1; i <= 8; i++) 'Output $i',
+        'Kick',
+      ]),
+      currentValue: 21,
+      minimum: 0,
+      maximum: 22,
+      allowNone: true,
+    );
+
+    expect(model.labelFor(21), 'A1');
+    expect(model.spokenLabelFor(21), 'A1, Kick');
+    expect(model.spokenLabelFor(22), 'A2');
+    expect(model.spokenLabelFor(0), 'None');
+    expect(model.spokenLabelFor(40), 'Bus 40 (Unavailable)');
+    expect(model.choicesFor(BusSelectionGroup.aux).map((c) => c.customName), [
+      'Kick',
+      null,
+    ]);
+  });
 }

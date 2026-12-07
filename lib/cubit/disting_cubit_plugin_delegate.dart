@@ -306,7 +306,9 @@ class _PluginDelegate {
       throw PluginCatalogRefreshFailed(targetPath, refreshFailure);
     }
     if (_cubit._algorithmLibraryDelegate.ownsSession(disting, catalogSession)) {
-      await _cubit._refreshStateFromManager();
+      await _cubit._refreshStateFromManager(
+        refreshBusNames: savedPresetName != null,
+      );
     }
 
     return cleanupOutcome;

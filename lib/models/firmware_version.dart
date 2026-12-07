@@ -48,6 +48,19 @@ class FirmwareVersion {
     return recognized && FirmwareVersion(version).isSupported('1.21.0');
   }
 
+  /// Firmware 1.21, betas included, answers preset data requests (`59`),
+  /// whose directory says whether custom bus names are available. Observed
+  /// on 1.21.0beta; whether earlier firmware answers `59` is not known, so it
+  /// is never sent there.
+  bool get hasPresetData {
+    final version = versionString.split('\n').first.trim();
+    final recognized = RegExp(
+      r'^v?\d+\.\d+(?:\.\d+)?(?:-?beta(?:\.?\d+)?)?$',
+      caseSensitive: false,
+    ).hasMatch(version);
+    return recognized && FirmwareVersion(version).isSupported('1.21.0');
+  }
+
   /// A read-only discovery is still required: early 1.20 betas may not reply.
   bool get isModuleSettingsCandidate {
     final version = versionString.split('\n').first.trim();

@@ -313,7 +313,9 @@ class MCPAlgorithmTools {
                 {
                   'jack': port.hardwareIndex,
                   'bus': port.busValue,
-                  'bus_name': state.deviceIoProfile.labelForBus(port.busValue!),
+                  'bus_name': state.deviceIoProfile.qualifiedLabelForBus(
+                    port.busValue!,
+                  ),
                   'scope': 'first_channel_group',
                   'hardware_presence': 'not_detected',
                   'local_audio_enable': ntx.mode?.name == 'cv'

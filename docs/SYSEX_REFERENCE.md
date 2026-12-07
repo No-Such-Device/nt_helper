@@ -903,6 +903,74 @@ Returns the current preset path and related information as null-terminated strin
 
 ---
 
+### `0x59` — Get Preset Data
+
+**Direction:** Host → Device (request), Device → Host (response)
+**Used by:** `dnt_preset_editor.html`
+**Source:** [upstream tools commit e72aad88](https://github.com/expertsleepersltd/distingNT/commit/e72aad88eb88c3c00bcde7480cb9f987334f13c1)
+("support for custom bus names"). No checksum.
+
+**Request:**
+```
+F0 00 21 27 6D <id> 59 <kind> F7
+```
+
+| Kind | Meaning |
+|------|---------|
+| `0` | Preset data directory |
+| `1` | Bus names |
+
+Every reply is command `59` and starts with the kind and that kind's version,
+so the two replies are told apart by their first payload byte.
+
+**Directory reply (kind 0, version 1):**
+```
+F0 00 21 27 6D <id> 59 00 01 <count> [<kind> <version>]×count F7
+```
+
+**Bus names reply (kind 1, version 1):**
+```
+F0 00 21 27 6D <id> 59 01 01 <count> [<name ASCII...> 00]×count F7
+```
+
+Names are in bus order from bus 1. A bus without a custom name reports its
+default name ("Input 1"…"Input 12", "Output 1"…"Output 8", "Aux 1"…"Aux 44" on
+a standard module). Names are stored with the preset.
+
+Observed on firmware `v1.21.0beta` (2026-12-06): the directory payload was
+`00 01 01 01 01` (one entry: kind 1, version 1) and the bus names reply held 64
+names. After bus 21 was renamed "PROBE", enum strings (`0x49`) for a bus
+parameter read `… 'Output 8', 'PROBE', 'Aux 2' …`, so algorithm bus lists carry
+custom names too.
+
+Not known: whether firmware before 1.21 answers `59` at all. `nt_helper` sends
+`59` only to firmware 1.21 or later (betas included), reads bus names only when
+the directory lists kind 1 with version 1, and treats a wrong version, a
+truncated reply, a count larger than the data, or non-printable bytes as no
+names (default labels). It reads names at connection sync and when a preset is
+loaded, created or refreshed.
+
+---
+
+### `0x5A` — Set Preset Data
+
+**Direction:** Host → Device
+**Used by:** `dnt_preset_editor.html`
+**Source:** upstream tools commit e72aad88. No checksum. Not sent by `nt_helper` yet.
+
+**Set one bus name (kind 1, version 1):**
+```
+F0 00 21 27 6D <id> 5A 01 01 <bus, 1-based> <name ASCII...> 00 F7
+```
+
+There is no reply; the preset editor re-reads `59 01` afterwards because the
+module tidies the name. Observed on `v1.21.0beta`: the module keeps at most 11
+characters and drops trailing spaces (leading and inner spaces are kept); a
+blank name restores the default; it accepted "Input 2" as the name of Aux 1, so
+two buses can show the same name. Bus numbers, not names, identify a bus.
+
+---
+
 ## Routing
 
 ### `0x60` — Get Slot Count
@@ -1244,6 +1312,8 @@ Triggers a rescan of the `/programs/plug-ins/` directory. Required after uploadi
 | Set Perf Mapping / Visual Style | `54` | X | | | | | |
 | Get Output Mode Usage | `55` | X | | | | | |
 | Query Paths | `56` | X | | | | | X |
+| Get Preset Data (bus names) | `59` | X | | | | | |
+| Set Preset Data (bus name) | `5A` | X | | | | | |
 | Get Slot Count | `60` | X | | | | | |
 | Get Routing Info | `61` | X | | | | | |
 | Get CPU Usage | `62` | X | | | | | |

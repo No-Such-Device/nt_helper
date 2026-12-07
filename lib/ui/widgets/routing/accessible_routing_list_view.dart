@@ -310,7 +310,7 @@ class AccessibleRoutingListView extends StatelessWidget {
     required DeviceIoProfile deviceIoProfile,
   }) {
     if (busNumber == null) return 'Unknown bus';
-    final label = deviceIoProfile.labelForBus(busNumber);
+    final label = deviceIoProfile.qualifiedLabelForBus(busNumber);
     if (label != null) return label;
     final es5Index = deviceIoProfile.contextualEs5Buses.indexOf(busNumber);
     if (es5Index == 0) return 'ES-5 Left';

@@ -78,7 +78,8 @@ class _OfflineDemoDelegate {
     } else if (currentState is DistingStateSynchronized) {
       currentInputDevice = currentState.inputDevice;
       currentOutputDevice = currentState.outputDevice;
-      currentDeviceIoProfile = currentState.deviceIoProfile;
+      // Bus names belong to the live preset, not the offline one.
+      currentDeviceIoProfile = currentState.deviceIoProfile.withBusNames(null);
     }
 
     _cubit._emitState(

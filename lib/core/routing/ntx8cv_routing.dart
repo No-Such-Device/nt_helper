@@ -52,7 +52,7 @@ class Ntx8cvRouting {
       busValue: profile.busForLocalNumber(DeviceBusGroup.aux, i + 1),
       isActive: enabled(i + 1),
       description:
-          'NTX-8CV ${i + 1}: ${profile.labelForBus(profile.auxStart + i)}${!available
+          'NTX-8CV ${i + 1}: ${profile.qualifiedLabelForBus(profile.auxStart + i)}${!available
               ? ', unavailable'
               : !enabled(i + 1)
               ? ', disabled'
@@ -77,7 +77,7 @@ class Ntx8cvRouting {
         {
           'jack': port.hardwareIndex,
           'bus': port.busValue,
-          'bus_name': profile.labelForBus(port.busValue!),
+          'bus_name': profile.qualifiedLabelForBus(port.busValue!),
           'enabled': port.isActive,
         },
     ],
@@ -88,7 +88,7 @@ class Ntx8cvRouting {
     DeviceIoProfile profile,
   ) {
     if (state.unavailableReason != null ||
-        profile != DeviceIoProfile.distingExtended) {
+        !profile.hasSameBusLayout(DeviceIoProfile.distingExtended)) {
       return null;
     }
     final groups = state.tree?.groups;

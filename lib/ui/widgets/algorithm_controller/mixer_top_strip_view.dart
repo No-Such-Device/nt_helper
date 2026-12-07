@@ -1058,7 +1058,7 @@ final class _MixerTopStripViewState extends State<MixerTopStripView> {
       final profile = _deviceIoProfile(parameterMax: info.max);
       final busLabel = newBus == 0
           ? 'None'
-          : (profile.labelForBus(newBus) ?? 'Bus $newBus');
+          : (profile.qualifiedLabelForBus(newBus) ?? 'Bus $newBus');
       SemanticsService.sendAnnouncement(
         View.of(context),
         '$portLabel routed to $busLabel',

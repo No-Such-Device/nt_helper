@@ -45,6 +45,8 @@ import 'package:nt_helper/domain/sysex/requests/request_parameter_value.dart';
 import 'package:nt_helper/domain/sysex/requests/request_parameter_value_string.dart';
 import 'package:nt_helper/domain/sysex/requests/request_output_mode_usage.dart';
 import 'package:nt_helper/domain/sysex/requests/request_preset_name.dart';
+import 'package:nt_helper/domain/sysex/requests/request_preset_data.dart';
+import 'package:nt_helper/domain/sysex/preset_data_codec.dart';
 import 'package:nt_helper/domain/sysex/requests/request_routing_information.dart';
 import 'package:nt_helper/domain/sysex/requests/request_unit_strings.dart';
 import 'package:nt_helper/domain/sysex/requests/request_version_string.dart';
@@ -99,6 +101,7 @@ class DistingMidiManager
         AlgorithmRespecificationWriter,
         RemoteControlWriter,
         ModuleSettingsTransport,
+        BusNamesReader,
         PatchMapTransport,
         SdCardFileActivityOwner {
   @override
@@ -419,6 +422,66 @@ class DistingMidiManager
     if (version != null) _firmwareVersion = version;
     return version;
   }
+
+  /// The firmware version whose `59` directory listed bus names.
+  String? _busNamesFirmware;
+
+  @override
+  Future<List<String>?> requestBusNames() async {
+    final firmware = _firmwareVersion ?? await _requestVersionOnce();
+    if (firmware == null || !FirmwareVersion(firmware).hasPresetData) {
+      return null;
+    }
+    if (_busNamesFirmware != firmware) {
+      final directory = await _requestPresetData(
+        RequestPresetDataMessage.directory(sysExId: sysExId),
+      );
+      if (directory is! PresetDataDirectory || !directory.hasBusNames) {
+        return null;
+      }
+      _busNamesFirmware = firmware;
+    }
+    final reply = await _requestPresetData(
+      RequestPresetDataMessage.busNames(sysExId: sysExId),
+    );
+    return reply is BusNamesReply ? reply.names : null;
+  }
+
+  /// A single attempt at the version string; null when there is no answer.
+  Future<String?> _requestVersionOnce() async {
+    try {
+      final version = await _scheduler.sendRequest<String>(
+        RequestVersionStringMessage(sysExId: sysExId).encode(),
+        RequestKey(
+          sysExId: sysExId,
+          messageType: DistingNTRespMessageType.respMessage,
+        ),
+        responseExpectation: ResponseExpectation.optional,
+        maxRetries: 1,
+      );
+      if (version != null) _firmwareVersion = version;
+      return version;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<PresetDataReply?> _requestPresetData(
+    RequestPresetDataMessage message,
+  ) => _scheduler.sendRequest<PresetDataReply>(
+    message.encode(),
+    RequestKey(
+      sysExId: sysExId,
+      messageType: DistingNTRespMessageType.respPresetData,
+      presetDataKind: message.kind,
+    ),
+    responseExpectation: ResponseExpectation.optional,
+    maxRetries: 1,
+    // 64 names can fill most of a 1024-byte reply, about 330ms over DIN MIDI.
+    timeout: _scheduler.defaultTimeout < const Duration(seconds: 1)
+        ? const Duration(seconds: 1)
+        : _scheduler.defaultTimeout,
+  );
 
   @override
   Future<int?> requestNumberOfAlgorithms({

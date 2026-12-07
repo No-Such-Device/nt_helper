@@ -143,6 +143,23 @@ void main() {
     },
   );
 
+  test('a custom bus name keeps the bus identifiable', () {
+    final profile = DeviceIoProfile.distingExtended.withBusNames([
+      for (var i = 1; i <= 12; i++) 'Input $i',
+      for (var i = 1; i <= 8; i++) 'Output $i',
+      for (var i = 1; i <= 11; i++) 'Aux $i',
+      'LFO',
+    ]);
+    final relation = cvProjection([
+      cvSlot(0, cvBuses: [32]),
+    ], profile: profile).single;
+
+    expect(relation.busLabel, 'LFO, Aux 12');
+    expect(relation.description, startsWith('LFO, Aux 12 → Slot 1'));
+    expect(relation.toJson()['bus_label'], 'LFO, Aux 12');
+    expect(relation.bus, 32);
+  });
+
   test('filler storage positions retain targets; contradictory IDs fail attribution', () {
     final slot = cvSlot(1, cvBuses: [32]);
     final data = slot.mappings.single.packedMappingData;

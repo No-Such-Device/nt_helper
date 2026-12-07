@@ -211,6 +211,7 @@ class _BusPickerDialogState extends State<BusPickerDialog> {
                       : null,
                   bus: choice.value,
                   label: choice.label,
+                  customName: choice.customName,
                   deviceIoProfile: widget.model.deviceIoProfile,
                   selected: choice.value == widget.model.currentValue,
                   selectionAnimation: widget.selectionAnimation,
@@ -229,6 +230,7 @@ class _BusPickerDialogState extends State<BusPickerDialog> {
 class _BusTile extends StatefulWidget {
   final int bus;
   final String label;
+  final String? customName;
   final DeviceIoProfile deviceIoProfile;
   final bool selected;
   final Animation<double>? selectionAnimation;
@@ -237,6 +239,7 @@ class _BusTile extends StatefulWidget {
     super.key,
     required this.bus,
     required this.label,
+    this.customName,
     required this.deviceIoProfile,
     required this.selected,
     required this.selectionAnimation,
@@ -370,10 +373,27 @@ class _BusTileState extends State<_BusTile> {
               )!
             : baseColor;
         final fillAlpha = widget.selected ? 0.45 : (_hovered ? 0.35 : 0.18);
+        final customName = widget.customName;
+        final spokenLabel = customName == null
+            ? widget.label
+            : '${widget.label}, $customName';
+        final tile = Container(
+          width: 48,
+          height: 34,
+          decoration: BoxDecoration(
+            color: baseColor.withValues(alpha: fillAlpha),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            widget.label,
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          ),
+        );
         return Semantics(
           label: widget.selected
-              ? 'Current bus ${widget.label}'
-              : 'Route to ${widget.label}',
+              ? 'Current bus $spokenLabel'
+              : 'Route to $spokenLabel',
           button: true,
           selected: widget.selected,
           enabled: widget.onTap != null,
@@ -392,22 +412,9 @@ class _BusTileState extends State<_BusTile> {
                 onHover: (h) {
                   if (h != _hovered) setState(() => _hovered = h);
                 },
-                child: Container(
-                  width: 48,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: baseColor.withValues(alpha: fillAlpha),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    widget.label,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
+                child: customName == null
+                    ? tile
+                    : Tooltip(message: customName, child: tile),
               ),
             ),
           ),

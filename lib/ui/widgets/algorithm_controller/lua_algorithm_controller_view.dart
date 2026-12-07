@@ -1238,18 +1238,37 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
     required DeviceIoProfile profile,
     required bool inPlaceWhenNone,
     int width = 1,
+    bool qualified = false,
   }) {
     final bus = binding.value;
     if (bus == 0) {
       return inPlaceWhenNone ? 'In-place (Replace)' : 'Disconnected';
     }
+    String? enumLabel(int value) =>
+        value > 0 &&
+            value < binding.enumValues.length &&
+            binding.enumValues[value].isNotEmpty
+        ? binding.enumValues[value]
+        : null;
+    // The device's enum strings carry custom bus names as of the last read;
+    // names read into the profile are newer, including a cleared name.
+    String? shownLabel(int value) => profile.busNamesRead
+        ? profile.labelForBus(value) ?? enumLabel(value)
+        : profile.customBusName(value) ??
+              enumLabel(value) ??
+              profile.labelForBus(value);
     String? labelFor(int value) {
-      if (value > 0 &&
-          value < binding.enumValues.length &&
-          binding.enumValues[value].isNotEmpty) {
-        return binding.enumValues[value];
+      final text = shownLabel(value);
+      final fallback = profile.defaultLabelForBus(value);
+      if (!qualified || text == null || fallback == null || text == fallback) {
+        return text;
       }
-      return profile.labelForBus(value);
+      return '$text, $fallback';
+    }
+
+    bool hasDefaultLabel(int value) {
+      final text = shownLabel(value);
+      return text == null || text == profile.defaultLabelForBus(value);
     }
 
     final startLabel = labelFor(bus);
@@ -1266,12 +1285,10 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
       final startLocal = profile.localNumber(bus);
       final endLocal = profile.localNumber(endBus);
       if (startLocal != null && endLocal != null) {
-        final hasCustomEnum =
-            bus > 0 &&
-            bus < binding.enumValues.length &&
-            binding.enumValues[bus].isNotEmpty &&
-            binding.enumValues[bus] != profile.labelForBus(bus);
-        if (!hasCustomEnum) {
+        final allDefault = [
+          for (var value = bus; value <= endBus; value++) value,
+        ].every(hasDefaultLabel);
+        if (allDefault) {
           final groupPrefix = switch (startGroup) {
             DeviceBusGroup.input => 'Input',
             DeviceBusGroup.output => 'Output',
@@ -1315,6 +1332,13 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
       inPlaceWhenNone: node.inPlaceWhenNone,
       width: effectiveWidth,
     );
+    final spokenSummary = _busIdentitySummary(
+      binding: binding,
+      profile: profile,
+      inPlaceWhenNone: node.inPlaceWhenNone,
+      width: effectiveWidth,
+      qualified: true,
+    );
 
     final modeBinding = node.modeParameterNumber == null
         ? null
@@ -1328,7 +1352,7 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
       key: ValueKey('algorithm-controller-routing-field:$path'),
       container: true,
       label: '${node.label} route',
-      value: summary,
+      value: spokenSummary,
       child: Wrap(
         spacing: 8,
         runSpacing: 6,
@@ -1389,6 +1413,7 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
                 profile: profile,
                 inPlaceWhenNone: node.inPlaceWhenNone,
                 width: effectiveWidth,
+                qualified: true,
               );
               SemanticsService.sendAnnouncement(
                 View.of(context),
@@ -1554,7 +1579,8 @@ class _AlgorithmControllerDocumentBody extends StatelessWidget {
                           parameterMax: liveBinding.maximum,
                         );
                         final busLabel =
-                            profile.labelForBus(newBus) ?? 'Bus $newBus';
+                            profile.qualifiedLabelForBus(newBus) ??
+                            'Bus $newBus';
                         SemanticsService.sendAnnouncement(
                           View.of(context),
                           '${send.label} routed to $busLabel',

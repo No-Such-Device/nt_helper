@@ -2583,7 +2583,8 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
                 mappings: snapshotMappings
                     .where((m) => m.bus == mapping.bus)
                     .toList(),
-                displayLabel: mapping.busLabel,
+                displayLabel:
+                    profile.labelForBus(mapping.bus) ?? mapping.busLabel,
                 onInspect: _clearSelectedConnection,
               ),
             ),

@@ -13,6 +13,7 @@ class RequestKey {
   final int? settingId;
   final int? libraryIndex; // Optional - algorithm library index (0-N)
   final SdCardOperation? sdCardOperation; // Optional - SD operation (1-8)
+  final int? presetDataKind; // Optional - 0x59 reply kind (payload[0])
 
   RequestKey({
     required this.sysExId,
@@ -22,6 +23,7 @@ class RequestKey {
     this.libraryIndex,
     this.settingId,
     this.sdCardOperation,
+    this.presetDataKind,
   });
 
   factory RequestKey.fromDistingNTParsedMessage(DistingNTParsedMessage msg) {
@@ -30,6 +32,7 @@ class RequestKey {
     int? settingId;
     int? libraryIndex;
     SdCardOperation? sdCardOperation;
+    int? presetDataKind;
 
     switch (msg.messageType) {
       case DistingNTRespMessageType.respSettingInfo:
@@ -89,6 +92,13 @@ class RequestKey {
         }
         break;
 
+      // Directory and bus names share 0x59; the kind keeps them apart.
+      case DistingNTRespMessageType.respPresetData:
+        if (msg.payload.isNotEmpty) {
+          presetDataKind = msg.payload[0];
+        }
+        break;
+
       case DistingNTRespMessageType.respAlgorithmInfo:
         if (msg.payload.length >= 3 && msg.payload[0] <= 3) {
           libraryIndex = decode16Unsigned(msg.payload, 0);
@@ -108,6 +118,7 @@ class RequestKey {
       sdCardOperation: sdCardOperation,
       settingId: settingId,
       libraryIndex: libraryIndex,
+      presetDataKind: presetDataKind,
     );
   }
 
@@ -139,6 +150,10 @@ class RequestKey {
       return false;
     }
     if (settingId != null && settingId != responseKey.settingId) return false;
+    if (presetDataKind != null &&
+        presetDataKind != responseKey.presetDataKind) {
+      return false;
+    }
 
     if (!_matchesSdCardOperation(msg, responseKey)) {
       return false;
@@ -170,6 +185,10 @@ class RequestKey {
       return false;
     }
     if (settingId != null && settingId != responseKey.settingId) return false;
+    if (presetDataKind != null &&
+        presetDataKind != responseKey.presetDataKind) {
+      return false;
+    }
 
     if (!_matchesSdCardOperation(msg, responseKey)) {
       return false;
@@ -208,7 +227,8 @@ class RequestKey {
           parameterNumber == other.parameterNumber &&
           libraryIndex == other.libraryIndex &&
           settingId == other.settingId &&
-          sdCardOperation == other.sdCardOperation;
+          sdCardOperation == other.sdCardOperation &&
+          presetDataKind == other.presetDataKind;
 
   @override
   int get hashCode => Object.hash(
@@ -219,9 +239,10 @@ class RequestKey {
     libraryIndex,
     settingId,
     sdCardOperation,
+    presetDataKind,
   );
 
   @override
   String toString() =>
-      "RequestKey(settingId: $settingId, sysExId: $sysExId, algorithmIndex: $algorithmIndex, parameterNumber: $parameterNumber, libraryIndex: $libraryIndex, sdCardOperation: $sdCardOperation, messageType: $messageType)";
+      "RequestKey(settingId: $settingId, sysExId: $sysExId, algorithmIndex: $algorithmIndex, parameterNumber: $parameterNumber, libraryIndex: $libraryIndex, sdCardOperation: $sdCardOperation, presetDataKind: $presetDataKind, messageType: $messageType)";
 }
