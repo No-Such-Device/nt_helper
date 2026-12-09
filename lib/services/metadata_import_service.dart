@@ -1,13 +1,192 @@
 import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:nt_helper/db/database.dart';
 import 'package:nt_helper/models/algorithm_repeat_grammar.dart';
+import 'package:nt_helper/services/algorithm_guid_utils.dart';
 
 class MetadataImportService {
   final AppDatabase database;
 
   MetadataImportService(this.database);
+
+  /// Computes a deterministic signature for a bundled `full_metadata.json`
+  /// payload so startup can skip parsing when the same bundle is already applied.
+  static String computeBundleSignature(String jsonString) {
+    final length = jsonString.length;
+    final buffer = StringBuffer()..write('v1:$length:');
+    if (length <= 4096) {
+      buffer.write(jsonString);
+    } else {
+      buffer
+        ..write(jsonString.substring(0, 1024))
+        ..write('|')
+        ..write(jsonString.substring(length - 1024));
+      const sampleCount = 8;
+      const sampleWidth = 256;
+      final stride = (length - sampleWidth) ~/ (sampleCount + 1);
+      for (var i = 1; i <= sampleCount; i++) {
+        final start = i * stride;
+        buffer
+          ..write('|')
+          ..write(jsonString.substring(start, start + sampleWidth));
+      }
+    }
+    return sha256.convert(utf8.encode(buffer.toString())).toString();
+  }
+
+  /// Synchronizes factory algorithm metadata from a bundled `full_metadata`
+  /// JSON payload into an empty or existing database.
+  ///
+  /// Preserves user presets, community plugins, existing unit IDs, and live
+  /// device metadata synced more recently than the bundle's `exportDate`
+  /// (while still backfilling any missing or parameterless factory algorithms).
+  Future<bool> upgradeFromJson(
+    String jsonString, {
+    String? bundleSignature,
+  }) async {
+    try {
+      final decoded = json.decode(jsonString);
+      if (decoded is! Map<String, dynamic>) return false;
+      final data = decoded;
+
+      if (data['exportType'] != 'full_metadata') {
+        return false;
+      }
+
+      final exportVersion = (data['exportVersion'] as int?) ?? 1;
+      if (exportVersion < 1 || exportVersion > 3) return false;
+
+      final tables = data['tables'];
+      if (tables is! Map<String, dynamic> || tables.isEmpty) {
+        return false;
+      }
+
+      final bundleExportDate = _parseExportDate(data['exportDate']);
+
+      final rawAlgorithms =
+          (tables['algorithms'] as List<dynamic>?)
+              ?.cast<Map<String, dynamic>>() ??
+          const <Map<String, dynamic>>[];
+      final factoryAlgorithms = rawAlgorithms
+          .where(
+            (algo) => AlgorithmGuidUtils.isFactoryGuid(algo['guid'] as String),
+          )
+          .toList();
+      final factoryGuids = {
+        for (final algo in factoryAlgorithms) algo['guid'] as String,
+      };
+
+      // Validate every grammar before opening the transaction so malformed
+      // bundles fail atomically without modifying the database.
+      final allGrammars = exportVersion >= 3
+          ? _parseAlgorithmRepeatGrammars(
+              tables['algorithmRepeatGrammars'] as List<dynamic>?,
+            ).where((g) => factoryGuids.contains(g.algorithmGuid)).toList()
+          : const <AlgorithmRepeatGrammarEntry>[];
+
+      final dao = database.metadataDao;
+      final existingAlgorithms = await dao.getAllAlgorithms();
+      final existingGuids = {for (final a in existingAlgorithms) a.guid};
+      final existingParamCounts = await dao.getAlgorithmParameterCounts();
+      final lastDeviceSync = await dao.getLastDeviceSyncTimestamp();
+
+      final bundleIsNewerThanDeviceSync =
+          lastDeviceSync == null ||
+          bundleExportDate == null ||
+          bundleExportDate.isAfter(lastDeviceSync);
+
+      final targetGuids = bundleIsNewerThanDeviceSync
+          ? factoryGuids
+          : {
+              for (final guid in factoryGuids)
+                if (!existingGuids.contains(guid) ||
+                    (existingParamCounts[guid] ?? 0) == 0)
+                  guid,
+            };
+
+      final effectiveSignature =
+          bundleSignature ?? computeBundleSignature(jsonString);
+
+      await database.transaction(() async {
+        final unitIdMap = await _upsertAndMapUnits(
+          tables['units'] as List<dynamic>?,
+        );
+
+        if (targetGuids.isNotEmpty) {
+          await _clearChildMetadataForGuids(targetGuids);
+
+          await _importAlgorithms(
+            factoryAlgorithms
+                .where((a) => targetGuids.contains(a['guid']))
+                .toList(),
+          );
+          await _importSpecifications(
+            _filterByAlgorithmGuid(
+              tables['specifications'] as List<dynamic>?,
+              targetGuids,
+            ),
+          );
+          await _importParameters(
+            _filterByAlgorithmGuid(
+              tables['parameters'] as List<dynamic>?,
+              targetGuids,
+            ),
+            unitIdMap: unitIdMap,
+          );
+          await _importParameterEnums(
+            _filterByAlgorithmGuid(
+              tables['parameterEnums'] as List<dynamic>?,
+              targetGuids,
+            ),
+          );
+          await _importParameterPages(
+            _filterByAlgorithmGuid(
+              tables['parameterPages'] as List<dynamic>?,
+              targetGuids,
+            ),
+          );
+          await _importParameterPageItems(
+            _filterByAlgorithmGuid(
+              tables['parameterPageItems'] as List<dynamic>?,
+              targetGuids,
+            ),
+          );
+          await _importParameterOutputModeUsage(
+            _filterByAlgorithmGuid(
+              tables['parameterOutputModeUsage'] as List<dynamic>?,
+              targetGuids,
+            ),
+          );
+          if (exportVersion >= 3) {
+            final targetGrammars = allGrammars
+                .where((g) => targetGuids.contains(g.algorithmGuid))
+                .toList();
+            if (targetGrammars.isNotEmpty) {
+              await database.batch((batch) {
+                batch.insertAllOnConflictUpdate(
+                  database.algorithmRepeatGrammars,
+                  targetGrammars,
+                );
+              });
+            }
+          }
+        }
+
+        await _syncBundledCacheEntries(
+          tables['metadataCache'] as List<dynamic>?,
+          overwriteOrderedUnits: bundleIsNewerThanDeviceSync,
+        );
+        await dao.saveBundledMetadataSignature(effectiveSignature);
+      });
+
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
 
   /// Imports metadata from a bundled JSON asset file
   /// This is used to pre-populate the database on first launch
@@ -190,7 +369,111 @@ class MetadataImportService {
     });
   }
 
-  Future<void> _importParameters(List<dynamic>? paramsList) async {
+  DateTime? _parseExportDate(Object? value) {
+    if (value is! String || value.isEmpty) return null;
+    return DateTime.tryParse(value)?.toUtc();
+  }
+
+  List<dynamic>? _filterByAlgorithmGuid(
+    List<dynamic>? rows,
+    Set<String> targetGuids,
+  ) {
+    if (rows == null || rows.isEmpty) return null;
+    return rows
+        .where((row) => targetGuids.contains((row as Map)['algorithmGuid']))
+        .toList();
+  }
+
+  Future<Map<int, int>> _upsertAndMapUnits(List<dynamic>? unitsList) async {
+    final existingUnits = await database.metadataDao.getAllUnits();
+    final existingByString = <String, int>{
+      for (final unit in existingUnits) unit.unitString: unit.id,
+    };
+    final idMap = <int, int>{};
+    if (unitsList == null || unitsList.isEmpty) {
+      return idMap;
+    }
+
+    for (final raw in unitsList) {
+      final unitData = raw as Map<String, dynamic>;
+      final bundleId = unitData['id'] as int;
+      final unitString = unitData['unitString'] as String;
+      final existingId = existingByString[unitString];
+      if (existingId != null) {
+        idMap[bundleId] = existingId;
+      } else {
+        final insertedId = await database
+            .into(database.units)
+            .insert(UnitsCompanion.insert(unitString: unitString));
+        existingByString[unitString] = insertedId;
+        idMap[bundleId] = insertedId;
+      }
+    }
+    return idMap;
+  }
+
+  Future<void> _clearChildMetadataForGuids(Set<String> guids) async {
+    final guidList = guids.toList();
+    const chunkSize = 200;
+    for (var i = 0; i < guidList.length; i += chunkSize) {
+      final chunk = guidList.sublist(
+        i,
+        (i + chunkSize).clamp(0, guidList.length),
+      );
+      await (database.delete(
+        database.algorithmRepeatGrammars,
+      )..where((t) => t.algorithmGuid.isIn(chunk))).go();
+      await (database.delete(
+        database.parameterOutputModeUsage,
+      )..where((t) => t.algorithmGuid.isIn(chunk))).go();
+      await (database.delete(
+        database.parameterPageItems,
+      )..where((t) => t.algorithmGuid.isIn(chunk))).go();
+      await (database.delete(
+        database.parameterPages,
+      )..where((t) => t.algorithmGuid.isIn(chunk))).go();
+      await (database.delete(
+        database.parameterEnums,
+      )..where((t) => t.algorithmGuid.isIn(chunk))).go();
+      await (database.delete(
+        database.parameters,
+      )..where((t) => t.algorithmGuid.isIn(chunk))).go();
+      await (database.delete(
+        database.specifications,
+      )..where((t) => t.algorithmGuid.isIn(chunk))).go();
+    }
+  }
+
+  Future<void> _syncBundledCacheEntries(
+    List<dynamic>? cacheList, {
+    required bool overwriteOrderedUnits,
+  }) async {
+    if (cacheList == null || cacheList.isEmpty) return;
+
+    for (final raw in cacheList) {
+      final cacheData = raw as Map<String, dynamic>;
+      final key = cacheData['cacheKey'] as String;
+      if (key != 'unit_strings_ordered_list') continue;
+
+      final existing = await database.metadataDao.getOrderedUnitStrings();
+      if (existing == null || existing.isEmpty || overwriteOrderedUnits) {
+        await database
+            .into(database.metadataCache)
+            .insert(
+              MetadataCacheCompanion(
+                cacheKey: Value(key),
+                cacheValue: Value(cacheData['cacheValue'] as String),
+              ),
+              mode: InsertMode.insertOrReplace,
+            );
+      }
+    }
+  }
+
+  Future<void> _importParameters(
+    List<dynamic>? paramsList, {
+    Map<int, int>? unitIdMap,
+  }) async {
     if (paramsList == null || paramsList.isEmpty) {
       return;
     }
@@ -207,6 +490,11 @@ class MetadataImportService {
         ioFlags = null;
       }
 
+      final rawUnitId = paramData['unitId'] as int?;
+      final mappedUnitId = rawUnitId == null
+          ? null
+          : (unitIdMap != null ? unitIdMap[rawUnitId] : rawUnitId);
+
       entries.add(
         ParametersCompanion(
           algorithmGuid: Value(paramData['algorithmGuid'] as String),
@@ -215,7 +503,7 @@ class MetadataImportService {
           minValue: Value(paramData['minValue'] as int?),
           maxValue: Value(paramData['maxValue'] as int?),
           defaultValue: Value(paramData['defaultValue'] as int?),
-          unitId: Value(paramData['unitId'] as int?),
+          unitId: Value(mappedUnitId),
           powerOfTen: Value(paramData['powerOfTen'] as int?),
           rawUnitIndex: Value(paramData['rawUnitIndex'] as int?),
           ioFlags: Value(ioFlags), // I/O flags from firmware (null or 0-15)

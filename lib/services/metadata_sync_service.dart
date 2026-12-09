@@ -398,6 +398,7 @@ class MetadataSyncService {
     final metadataDao = _database.metadataDao;
     int totalAlgorithms = 0;
     int algorithmsProcessed = 0;
+    bool hadErrors = false;
     late final FirmwareVersion firmwareVersion;
 
     void reportProgress(
@@ -665,6 +666,7 @@ class MetadataSyncService {
             }
           } else {
             // Non-timeout error — report and clean up
+            hadErrors = true;
             onError?.call(
               "Error processing ${algoInfo.name}: $instantiationError",
             );
@@ -713,6 +715,7 @@ class MetadataSyncService {
               );
               reportProgress(retryMsg, "Final retry succeeded.");
             } catch (finalError) {
+              hadErrors = true;
               onError?.call(
                 "Failed to scan ${algoInfo.name} after all retries: $finalError",
               );
@@ -790,6 +793,9 @@ class MetadataSyncService {
       if (checkCancel()) {
         reportProgress("Synchronization Cancelled", "Process stopped by user.");
       } else {
+        if (!hadErrors) {
+          await metadataDao.saveLastDeviceSyncTimestamp(DateTime.now().toUtc());
+        }
         reportProgress("Synchronization Complete", "Finished all algorithms.");
       }
     } catch (e, stackTrace) {

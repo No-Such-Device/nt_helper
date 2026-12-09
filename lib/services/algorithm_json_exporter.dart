@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nt_helper/db/daos/metadata_dao.dart';
 import 'package:nt_helper/db/database.dart';
 import 'package:nt_helper/services/algorithm_guid_utils.dart';
 
@@ -128,7 +129,12 @@ class AlgorithmJsonExporter {
       // Fetch all data from all metadata tables
       final allAlgorithms = await dao.getAllAlgorithms();
       final units = await dao.getAllUnits();
-      final metadataCache = await dao.getMetadataCacheEntries();
+      final metadataCache = (await dao.getMetadataCacheEntries())
+          .where(
+            (entry) =>
+                !MetadataDao.localTrackingCacheKeys.contains(entry.cacheKey),
+          )
+          .toList();
 
       // Filter to factory algorithms only (lowercase GUIDs) that have parameters
       final allParameters = await dao.getAllParameters();
