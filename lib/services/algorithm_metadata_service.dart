@@ -1,4 +1,6 @@
 import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle, AssetManifest;
 import 'package:nt_helper/models/algorithm_metadata.dart';
 import 'package:nt_helper/models/algorithm_feature.dart';
@@ -25,8 +27,9 @@ class AlgorithmMetadataService {
   Future<void> initialize(AppDatabase database) async {
     if (_isInitialized) return;
 
-    // Check if database is empty and we have a bundled metadata asset
-    await _checkAndImportBundledMetadata(database);
+    // Import bundled metadata on fresh installs or refresh factory metadata
+    // when a newer bundled asset ships with an app update.
+    await _syncBundledMetadata(database);
 
     // Upgrade existing databases with I/O flags from bundled metadata if needed
     await _upgradeIoFlagsIfNeeded(database);
@@ -41,16 +44,18 @@ class AlgorithmMetadataService {
     _isInitialized = true;
   }
 
-  /// Checks if the database is empty and imports bundled metadata if available
-  Future<void> _checkAndImportBundledMetadata(AppDatabase database) async {
-    try {
-      // Check if we already have metadata in the database
-      final hasMetadata = await database.metadataDao.hasCachedAlgorithms();
-      if (hasMetadata) {
-        return;
-      }
+  @visibleForTesting
+  void resetForTesting() {
+    _algorithms.clear();
+    _features.clear();
+    _searchIndex = null;
+    _isInitialized = false;
+  }
 
-      // Try to import bundled metadata
+  /// Imports bundled metadata when the database is empty or upgrades factory
+  /// metadata when a newer bundled asset is shipped with an app update.
+  Future<void> _syncBundledMetadata(AppDatabase database) async {
+    try {
       const bundledMetadataPath = 'assets/metadata/full_metadata.json';
 
       // Check if the asset exists using AssetManifest API (Flutter 3.x)
@@ -62,15 +67,22 @@ class AlgorithmMetadataService {
           return;
         }
 
-        // Import the bundled metadata
-        final importService = MetadataImportService(database);
-        final success = await importService.importFromAsset(
-          bundledMetadataPath,
+        final jsonString = await rootBundle.loadString(bundledMetadataPath);
+        final signature = MetadataImportService.computeBundleSignature(
+          jsonString,
         );
-
-        if (success) {
-          // Successfully imported
+        final hasMetadata = await database.metadataDao.hasCachedAlgorithms();
+        final storedSignature = await database.metadataDao
+            .getBundledMetadataSignature();
+        if (hasMetadata && storedSignature == signature) {
+          return;
         }
+
+        final importService = MetadataImportService(database);
+        await importService.upgradeFromJson(
+          jsonString,
+          bundleSignature: signature,
+        );
       } catch (e) {
         // Asset doesn't exist, which is normal if metadata hasn't been exported yet
       }
@@ -165,8 +177,7 @@ class AlgorithmMetadataService {
         final newAlgo = AlgorithmMetadata(
           guid: entry.guid,
           name: entry.name,
-          description:
-              "Synced from device. Full documentation may be unavailable locally.",
+          description: "Synced from device. Full documentation may be unavailable locally.",
           categories: ["Synced From Device"],
           features: [],
           parameters: [],

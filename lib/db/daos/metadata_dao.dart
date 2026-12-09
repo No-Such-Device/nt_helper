@@ -242,11 +242,64 @@ class MetadataDao extends DatabaseAccessor<AppDatabase>
     await delete(units).go(); // Units might be shared, consider if needed
     await delete(specifications).go();
     await delete(algorithms).go();
+    await (delete(metadataCache)..where(
+          (tbl) => tbl.cacheKey.isIn([
+            _bundledMetadataSignatureKey,
+            _lastDeviceSyncTimestampKey,
+          ]),
+        ))
+        .go();
   }
 
   // --- Methods for MetadataCache ---
 
   static const String _orderedUnitsKey = 'unit_strings_ordered_list';
+  static const String _bundledMetadataSignatureKey =
+      'bundled_metadata_signature';
+  static const String _lastDeviceSyncTimestampKey =
+      'last_device_sync_timestamp';
+
+  /// Keys in [MetadataCache] that track local sync/upgrade state and should
+  /// not be exported into bundled metadata assets.
+  static const Set<String> localTrackingCacheKeys = {
+    _bundledMetadataSignatureKey,
+    _lastDeviceSyncTimestampKey,
+  };
+
+  Future<String?> getBundledMetadataSignature() async {
+    final entry =
+        await (select(metadataCache)..where(
+              (tbl) => tbl.cacheKey.equals(_bundledMetadataSignatureKey),
+            ))
+            .getSingleOrNull();
+    return entry?.cacheValue;
+  }
+
+  Future<void> saveBundledMetadataSignature(String signature) {
+    final entry = MetadataCacheCompanion.insert(
+      cacheKey: _bundledMetadataSignatureKey,
+      cacheValue: signature,
+    );
+    return into(metadataCache).insert(entry, mode: InsertMode.insertOrReplace);
+  }
+
+  Future<DateTime?> getLastDeviceSyncTimestamp() async {
+    final entry =
+        await (select(
+              metadataCache,
+            )..where((tbl) => tbl.cacheKey.equals(_lastDeviceSyncTimestampKey)))
+            .getSingleOrNull();
+    if (entry == null) return null;
+    return DateTime.tryParse(entry.cacheValue)?.toUtc();
+  }
+
+  Future<void> saveLastDeviceSyncTimestamp(DateTime timestamp) {
+    final entry = MetadataCacheCompanion.insert(
+      cacheKey: _lastDeviceSyncTimestampKey,
+      cacheValue: timestamp.toUtc().toIso8601String(),
+    );
+    return into(metadataCache).insert(entry, mode: InsertMode.insertOrReplace);
+  }
 
   /// Saves the ordered list of unit strings retrieved during sync.
   Future<void> saveOrderedUnitStrings(List<String> unitStrings) {
@@ -557,9 +610,8 @@ class MetadataDao extends DatabaseAccessor<AppDatabase>
     // --- Fetch all necessary data in parallel ---
 
     // Parameters with Units
-    final paramsBase = select(
-      parameters,
-    ).join([leftOuterJoin(units, units.id.equalsExp(parameters.unitId))]);
+    final paramsBase = select(parameters)
+        .join([leftOuterJoin(units, units.id.equalsExp(parameters.unitId))]);
     paramsBase.where(parameters.algorithmGuid.equals(guid));
     paramsBase.orderBy([OrderingTerm.asc(parameters.parameterNumber)]);
 
