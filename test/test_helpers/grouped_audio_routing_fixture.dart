@@ -39,7 +39,18 @@ Slot groupedAudioSlot({
       parameter(6, 'CV input', 1),
       parameter(7, 'CV output', 2),
     ],
-    if (width != null) parameter(8, 'Width', 0),
+    if (width != null)
+      ParameterInfo(
+        algorithmIndex: slotIndex,
+        parameterNumber: 8,
+        name: 'Width',
+        min: 1,
+        max: 8,
+        defaultValue: 1,
+        unit: 0,
+        powerOfTen: 0,
+        ioFlags: 0,
+      ),
   ];
   final rawValues = {
     1: input,

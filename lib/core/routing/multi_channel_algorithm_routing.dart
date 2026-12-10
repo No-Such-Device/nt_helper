@@ -524,40 +524,99 @@ class MultiChannelAlgorithmRouting extends CachedAlgorithmRouting {
     return true;
   }
 
-  /// Get the width/channel count from various possible parameter names
-  ///
-  /// Checks multiple common parameter names that indicate width or channel count.
-  /// Returns 1 if no width parameter is found.
-  ///
-  /// **IMPORTANT**: This is an exception to the flag-driven approach used for I/O
-  /// detection. Width parameters control routing behavior (channel count) but are
-  /// not themselves I/O parameters, so they don't have I/O flags. We must use
-  /// pattern matching on parameter names to find width/channel count settings.
-  static int getWidthFromSlot(Slot slot) {
-    // List of possible width parameter names (in priority order)
-    final widthParameterNames = [
-      'Width',
-      'width',
-      'Channels',
-      'channels',
-      'Channel count',
-      'channel count',
-      'Poly',
-      'poly',
-      'Voices',
-      'voices',
-    ];
+  static const Set<int> _allowedWidthUnits = {
+    0, // kNT_unitNone
+    14, // legacy (<=1.12) kNT_unitHasStrings
+    16, // modern (>=1.13) kNT_unitHasStrings
+  };
 
-    for (final paramName in widthParameterNames) {
-      if (AlgorithmRouting.hasParameter(slot, paramName)) {
-        final value = AlgorithmRouting.getParameterValue(slot, paramName);
-        if (value > 0) {
-          return value;
-        }
+  static final RegExp _leftChannelPattern = RegExp(
+    r'\b(?:left|l)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _rightChannelPattern = RegExp(
+    r'\b(?:right|r)\b',
+    caseSensitive: false,
+  );
+
+  static bool _hasExplicitStereoPair(Iterable<ParameterInfo> params) {
+    bool hasPair(Iterable<ParameterInfo> group) {
+      var hasLeft = false;
+      var hasRight = false;
+      for (final p in group) {
+        final role = AlgorithmRouting.stripPagePrefix(p.name).trim();
+        if (_leftChannelPattern.hasMatch(role)) hasLeft = true;
+        if (_rightChannelPattern.hasMatch(role)) hasRight = true;
       }
+      return hasLeft && hasRight;
     }
 
-    return 1; // Default to 1 if no width parameter found
+    return hasPair(params.where((p) => p.isOutput)) ||
+        hasPair(params.where((p) => p.isInput));
+  }
+
+  /// Finds a genuine bus-span `Width` routing parameter on [slot], or null.
+  ///
+  /// Rejects non-routing parameters such as synth `Voices`/`Poly`, stereo or
+  /// pulse `Width` (percentage, zero-based, or >12 range), parameters on
+  /// non-I/O pages, and algorithms that already declare explicit Left/Right
+  /// stereo pairs.
+  static ParameterInfo? _findBusSpanWidthParameter(Slot slot) {
+    final hasPages = slot.pages.pages.isNotEmpty;
+    final visible = hasPages
+        ? slot.pages.pages.expand((p) => p.parameters).toSet()
+        : null;
+    final paramsByNumber = <int, ParameterInfo>{
+      for (final p in slot.parameters) p.parameterNumber: p,
+    };
+
+    for (final param in slot.parameters) {
+      if (visible != null && !visible.contains(param.parameterNumber)) {
+        continue;
+      }
+      if (param.name.trim().toLowerCase() != 'width') continue;
+      if ((param.ioFlags & 0x0F) != 0) continue;
+      if (param.powerOfTen != 0) continue;
+      if (!_allowedWidthUnits.contains(param.unit)) continue;
+      if (param.min != 1 || param.max < 2 || param.max > 12) continue;
+
+      final Iterable<ParameterInfo> scopeParams;
+      if (hasPages) {
+        final page = slot.pages.pages.firstWhereOrNull(
+          (pg) => pg.parameters.contains(param.parameterNumber),
+        );
+        if (page == null) continue;
+        scopeParams = page.parameters
+            .map((n) => paramsByNumber[n])
+            .whereType<ParameterInfo>();
+      } else {
+        scopeParams = slot.parameters;
+      }
+
+      final scopeIo = scopeParams.where((p) => p.isInput || p.isOutput);
+      if (scopeIo.isEmpty) continue;
+      if (_hasExplicitStereoPair(scopeIo)) continue;
+
+      return param;
+    }
+
+    return null;
+  }
+
+  /// Returns the active bus-span channel width for [slot], or 1 when [slot]
+  /// does not expose a bus-span `Width` routing parameter.
+  static int getWidthFromSlot(Slot slot) {
+    final widthParam = _findBusSpanWidthParameter(slot);
+    if (widthParam == null) return 1;
+    final value = AlgorithmRouting.getParameterValueByNumber(
+      slot,
+      widthParam.parameterNumber,
+      defaultValue: widthParam.defaultValue,
+    );
+    if (value >= widthParam.min && value <= widthParam.max) {
+      return value;
+    }
+    return 1;
   }
 
   static String _implicitChannelName(String base, int channel) {
@@ -1008,14 +1067,17 @@ class MultiChannelAlgorithmRouting extends CachedAlgorithmRouting {
     // specification supplies its span, not a second editable routing parameter.
     // Do not expand explicit stereo/multi-channel I/O or CV/control ports.
     final specificationChannels = _specificationChannels(slot, algorithmInfo);
-    final hasWidthParameter =
-        ['width', 'channels', 'channel count', 'poly', 'voices'].any(
-          (name) => slot.parameters.any(
-            (p) =>
-                AlgorithmRouting.stripPagePrefix(p.name).trim().toLowerCase() ==
-                name,
-          ),
-        );
+    final widthParameter = _findBusSpanWidthParameter(slot);
+    final hasWidthParameter = widthParameter != null;
+    final widthPageParamNumbers =
+        widthParameter != null && slot.pages.pages.isNotEmpty
+        ? slot.pages.pages
+              .firstWhereOrNull(
+                (pg) => pg.parameters.contains(widthParameter.parameterNumber),
+              )
+              ?.parameters
+              .toSet()
+        : null;
     final audioInputs = inputPorts.where((p) => p['type'] == 'audio').toList();
     final audioOutputs = outputPorts
         .where((p) => p['type'] == 'audio')
@@ -1034,13 +1096,26 @@ class MultiChannelAlgorithmRouting extends CachedAlgorithmRouting {
         ? specificationChannels
         : getWidthFromSlot(slot);
 
-    // Duplicate I/O ports for width-based algorithms (all ports identified by ioFlags)
+    bool isOnWidthPage(Map<String, Object?> port) {
+      if (widthPageParamNumbers == null) return true;
+      final paramNum = port['parameterNumber'] as int?;
+      return paramNum != null && widthPageParamNumbers.contains(paramNum);
+    }
+
+    // Duplicate I/O ports for width-based or specification-channel algorithms
     if (channelCount > 1) {
+      final hasAudioInputsOnWidthPage = inputPorts.any(
+        (p) => isOnWidthPage(p) && p['type'] == 'audio',
+      );
       // Collect insertions first to avoid index corruption during iteration
       final inputInsertions = <int, List<Map<String, Object?>>>{};
       for (int i = 0; i < inputPorts.length; i++) {
         final port = inputPorts[i];
         if (usesSpecificationChannels && port['type'] != 'audio') continue;
+        if (!usesSpecificationChannels) {
+          if (!isOnWidthPage(port)) continue;
+          if (hasAudioInputsOnWidthPage && port['type'] != 'audio') continue;
+        }
         final baseBusValue = port['busValue'] as int? ?? 0;
         if (baseBusValue > 0) {
           final portName = port['name'] as String? ?? 'Input';
@@ -1078,6 +1153,7 @@ class MultiChannelAlgorithmRouting extends CachedAlgorithmRouting {
       for (int i = 0; i < outputPorts.length; i++) {
         final port = outputPorts[i];
         if (usesSpecificationChannels && port['type'] != 'audio') continue;
+        if (!usesSpecificationChannels && !isOnWidthPage(port)) continue;
         final baseBusValue = port['busValue'] as int? ?? 0;
         if (baseBusValue > 0) {
           final portName = port['name'] as String? ?? 'Output';
