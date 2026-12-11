@@ -16,6 +16,9 @@ import 'package:nt_helper/utils/build_config.dart';
 typedef TrustedHttpClientFactory = Future<http.Client> Function();
 typedef TlsDiagnostics = Future<String> Function(Uri uri);
 
+/// Runs `<tool> --help` and returns everything it printed.
+typedef FlashToolHelpReader = Future<String> Function(String toolPath);
+
 /// Manages the nt-flash tool binary - auto-downloading from GitHub releases
 class FlashToolManager {
   final http.Client _httpClient;
@@ -45,7 +48,9 @@ class FlashToolManager {
     String? resolvedExecutableOverride,
     bool? isSandboxedOverride,
     this._toolDirectoryOverride,
-  }) : _httpClient = httpClient ?? http.Client(),
+    FlashToolHelpReader? readHelp,
+  }) : _readHelp = readHelp ?? _runHelp,
+       _httpClient = httpClient ?? http.Client(),
        _trustedClientFactory =
            trustedClientFactory ?? GitHubTlsSupport.createTrustedClient,
        _tlsDiagnostics = tlsDiagnostics ?? TlsCertificateDiagnostics.inspect,
@@ -55,6 +60,32 @@ class FlashToolManager {
        _isSandboxed =
            isSandboxedOverride ??
            (Platform.isMacOS && SandboxUtils.isSandboxed);
+
+  final FlashToolHelpReader _readHelp;
+  final Map<String, bool> _midiEntrySupport = {};
+
+  /// Whether the nt-flash in use can ask a running NT to enter its bootloader
+  /// over MIDI SysEx (`--sysex-id`, `--no-auto-bootloader`). Older releases
+  /// exit on any option they don't know, so callers must pass those options
+  /// only when this is true. The answer is cached per tool path.
+  Future<bool> supportsMidiBootloaderEntry() async {
+    final toolPath = await getToolPath();
+    final known = _midiEntrySupport[toolPath];
+    if (known != null) return known;
+    final help = await _readHelp(toolPath);
+    return _midiEntrySupport[toolPath] = advertisesMidiBootloaderEntry(help);
+  }
+
+  /// Whether nt-flash's `--help` text lists the MIDI bootloader-entry options.
+  static bool advertisesMidiBootloaderEntry(String help) =>
+      help.contains('--no-auto-bootloader') && help.contains('--sysex-id');
+
+  static Future<String> _runHelp(String toolPath) async {
+    final result = await Process.run(toolPath, const [
+      '--help',
+    ]).timeout(const Duration(seconds: 10));
+    return '${result.stdout}\n${result.stderr}';
+  }
 
   /// Get the path to the nt-flash tool
   ///

@@ -126,6 +126,7 @@ void main() {
 
   setUp(() {
     distingCubit = _MockDistingCubit();
+    when(() => distingCubit.firmwareSysExId).thenReturn(0);
     firmwareVersionService = _MockFirmwareVersionService();
     flashToolManager = _MockFlashToolManager();
     flashToolBridge = _MockFlashToolBridge();

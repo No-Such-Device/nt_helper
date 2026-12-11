@@ -18,9 +18,29 @@ class FlashToolBridge {
 
   FlashToolBridge({required this._toolManager});
 
+  /// nt-flash options that say who enters the bootloader.
+  ///
+  /// With [requestWithSysExId], nt-flash asks the running NT (SysEx ID
+  /// [requestWithSysExId], on its default `disting NT` port) to enter its
+  /// bootloader, then waits for it to re-enumerate. Without it, nt-flash
+  /// expects the NT to be in its bootloader already and never sends SysEx,
+  /// so it can't reboot some other NT on the default port. Releases that
+  /// don't [toolSupportsMidiEntry] reject both options and get none.
+  static List<String> bootloaderArguments({
+    required bool toolSupportsMidiEntry,
+    int? requestWithSysExId,
+  }) {
+    if (!toolSupportsMidiEntry) return const [];
+    if (requestWithSysExId == null) return const ['--no-auto-bootloader'];
+    return ['--sysex-id', '$requestWithSysExId'];
+  }
+
   /// Flash firmware to the device
   /// Returns a stream of progress updates
-  Stream<FlashProgress> flash(String firmwarePath) async* {
+  Stream<FlashProgress> flash(
+    String firmwarePath, {
+    List<String> bootloaderArguments = const [],
+  }) async* {
     final toolPath = await _toolManager.getToolPath();
     final logFile = await _createLogFile();
     _currentLogFile = logFile;
@@ -33,10 +53,10 @@ class FlashToolBridge {
     final List<String> args;
     if (Platform.isLinux) {
       executable = 'pkexec';
-      args = [toolPath, '--machine', firmwarePath];
+      args = [toolPath, '--machine', ...bootloaderArguments, firmwarePath];
     } else {
       executable = toolPath;
-      args = ['--machine', firmwarePath];
+      args = ['--machine', ...bootloaderArguments, firmwarePath];
     }
 
     // Set TMPDIR to sandbox-accessible temp directory on macOS

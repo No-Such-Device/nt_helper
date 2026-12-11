@@ -151,6 +151,7 @@ String getActionButtonText(FlashStage? stage) {
   if (stage == null) return 'Try Again';
 
   switch (stage) {
+    case FlashStage.bootloader:
     case FlashStage.sdpConnect:
     case FlashStage.blCheck:
       return 'Re-enter Bootloader Mode';
