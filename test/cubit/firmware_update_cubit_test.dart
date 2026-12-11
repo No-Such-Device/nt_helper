@@ -463,6 +463,7 @@ void main() {
   late MockFlashToolBridge mockFlashToolBridge;
 
   setUpAll(() {
+    registerFallbackValue(<String>[]);
     registerFallbackValue(
       FirmwareRelease(
         version: '0.0.0',
@@ -492,6 +493,7 @@ void main() {
     int midiPollAttempts = 12,
     bool? isWindowsOverride,
     bool ownsServices = false,
+    int bootloaderSysExId = 0,
   }) {
     return FirmwareUpdateCubit(
       firmwareVersionService: mockFirmwareVersionService,
@@ -509,6 +511,7 @@ void main() {
       midiPollAttempts: midiPollAttempts,
       isWindowsOverride: isWindowsOverride,
       ownsServices: ownsServices,
+      bootloaderSysExId: bootloaderSysExId,
     );
   }
 
@@ -2007,6 +2010,217 @@ void main() {
         tags: ['regression'],
       );
     });
+  });
+
+  group('nt-flash bootloader entry', () {
+    late MockDistingMidiManager midi;
+    late List<List<String>> flashArguments;
+    late List<FlashProgress> flashOutput;
+
+    const firmwarePath = '/tmp/firmware.zip';
+    const targetVersion = '1.21.0';
+
+    setUp(() {
+      midi = MockDistingMidiManager();
+      when(() => midi.requestEnterBootloader()).thenAnswer((_) async {});
+      flashArguments = [];
+      flashOutput = const [
+        FlashProgress(stage: FlashStage.write, percent: 50, message: ''),
+        FlashProgress(stage: FlashStage.complete, percent: 100, message: ''),
+      ];
+      when(() => mockFlashToolManager.getToolPath())
+          .thenAnswer((_) async => '/path/to/tool');
+      when(
+        () => mockFlashToolBridge.flash(
+          any(),
+          bootloaderArguments: any(named: 'bootloaderArguments'),
+        ),
+      ).thenAnswer((invocation) {
+        flashArguments.add(
+          invocation.namedArguments[#bootloaderArguments] as List<String>,
+        );
+        return Stream.fromIterable(flashOutput);
+      });
+    });
+
+    void toolSupportsMidiEntry(bool supported) =>
+        when(() => mockFlashToolManager.supportsMidiBootloaderEntry())
+            .thenAnswer((_) async => supported);
+
+    FirmwareUpdateState waiting({required bool canAutoEnter}) =>
+        FirmwareUpdateState.waitingForBootloader(
+          firmwarePath: firmwarePath,
+          targetVersion: targetVersion,
+          canAutoEnter: canAutoEnter,
+        );
+
+    blocTest<FirmwareUpdateCubit, FirmwareUpdateState>(
+      'a current nt-flash sends the request with the NT\'s SysEx ID; '
+      'NT Helper sends none and skips its fixed wait',
+      setUp: () => toolSupportsMidiEntry(true),
+      build: () => createCubit(
+        currentVersion: '1.20.0',
+        firmwareVersion: FirmwareVersion('1.20.0'),
+        midiManager: midi,
+        bootloaderSysExId: 3,
+      ),
+      seed: () => waiting(canAutoEnter: true),
+      act: (cubit) => cubit.confirmAndFlash(),
+      expect: () => [
+        isA<FirmwareUpdateStateEnteringBootloader>(),
+        isA<FirmwareUpdateStateFlashing>().having(
+          (s) => s.progress.stage,
+          'stage',
+          FlashStage.bootloader,
+        ),
+        isA<FirmwareUpdateStateFlashing>().having(
+          (s) => s.progress.stage,
+          'stage',
+          FlashStage.write,
+        ),
+        isA<FirmwareUpdateStateSuccess>(),
+      ],
+      verify: (_) {
+        verifyNever(() => midi.requestEnterBootloader());
+        // The flasher needs the port, so NT Helper lets go of it first.
+        verify(() => midi.dispose()).called(1);
+        expect(flashArguments, [
+          ['--sysex-id', '3'],
+        ]);
+      },
+    );
+
+    blocTest<FirmwareUpdateCubit, FirmwareUpdateState>(
+      'a manual bootloader entry tells a current nt-flash never to send one',
+      setUp: () => toolSupportsMidiEntry(true),
+      build: () => createCubit(),
+      seed: () => waiting(canAutoEnter: false),
+      act: (cubit) => cubit.confirmAndFlash(),
+      expect: () => [
+        isA<FirmwareUpdateStateFlashing>().having(
+          (s) => s.progress.stage,
+          'stage',
+          FlashStage.sdpConnect,
+        ),
+        isA<FirmwareUpdateStateFlashing>(),
+        isA<FirmwareUpdateStateSuccess>(),
+      ],
+      verify: (_) => expect(flashArguments, [
+        ['--no-auto-bootloader'],
+      ]),
+    );
+
+    blocTest<FirmwareUpdateCubit, FirmwareUpdateState>(
+      'an older nt-flash gets no new options, and NT Helper sends the request',
+      setUp: () => toolSupportsMidiEntry(false),
+      build: () => createCubit(
+        currentVersion: '1.20.0',
+        firmwareVersion: FirmwareVersion('1.20.0'),
+        midiManager: midi,
+        bootloaderSysExId: 3,
+      ),
+      seed: () => waiting(canAutoEnter: true),
+      act: (cubit) => cubit.confirmAndFlash(),
+      wait: const Duration(seconds: 6),
+      skip: 51, // enteringBootloader and its 50 ticks of the fixed wait
+      expect: () => [
+        isA<FirmwareUpdateStateFlashing>().having(
+          (s) => s.progress.stage,
+          'stage',
+          FlashStage.sdpConnect,
+        ),
+        isA<FirmwareUpdateStateFlashing>(),
+        isA<FirmwareUpdateStateSuccess>(),
+      ],
+      verify: (_) {
+        verify(() => midi.requestEnterBootloader()).called(1);
+        expect(flashArguments, [<String>[]]);
+      },
+    );
+
+    blocTest<FirmwareUpdateCubit, FirmwareUpdateState>(
+      'a tool that cannot be asked is treated as an older nt-flash',
+      setUp: () =>
+          when(() => mockFlashToolManager.supportsMidiBootloaderEntry())
+              .thenThrow(const ProcessException('nt-flash', ['--help'])),
+      build: () => createCubit(),
+      seed: () => waiting(canAutoEnter: false),
+      act: (cubit) => cubit.confirmAndFlash(),
+      expect: () => [
+        isA<FirmwareUpdateStateFlashing>(),
+        isA<FirmwareUpdateStateFlashing>(),
+        isA<FirmwareUpdateStateSuccess>(),
+      ],
+      verify: (_) => expect(flashArguments, [<String>[]]),
+    );
+
+    blocTest<FirmwareUpdateCubit, FirmwareUpdateState>(
+      'written firmware with an unconfirmed reset checks MIDI instead of '
+      'offering a reflash',
+      setUp: () {
+        toolSupportsMidiEntry(true);
+        flashOutput = const [
+          FlashProgress(stage: FlashStage.reset, percent: 95, message: ''),
+          FlashProgress(
+            stage: FlashStage.complete,
+            percent: 0,
+            message:
+                'Firmware written, but the reset command failed. If '
+                'application MIDI is absent, power-cycle the module; do not '
+                'reflash.',
+            isError: true,
+          ),
+        ];
+      },
+      build: () => createCubit(),
+      seed: () => waiting(canAutoEnter: false),
+      act: (cubit) => cubit.confirmAndFlash(),
+      expect: () => [
+        isA<FirmwareUpdateStateFlashing>(),
+        isA<FirmwareUpdateStateFlashing>().having(
+          (s) => s.progress.stage,
+          'stage',
+          FlashStage.reset,
+        ),
+        // No MIDI check is wired up here, so reacquisition reports success.
+        isA<FirmwareUpdateStateSuccess>(),
+      ],
+    );
+
+    blocTest<FirmwareUpdateCubit, FirmwareUpdateState>(
+      'a failed bootloader request is reported as a bootloader failure',
+      setUp: () {
+        toolSupportsMidiEntry(true);
+        flashOutput = const [
+          FlashProgress(stage: FlashStage.bootloader, percent: 2, message: ''),
+          FlashProgress(
+            stage: FlashStage.complete,
+            percent: 0,
+            message: 'no ALSA MIDI port matching "disting NT"',
+            isError: true,
+          ),
+        ];
+      },
+      build: () => createCubit(
+        currentVersion: '1.20.0',
+        firmwareVersion: FirmwareVersion('1.20.0'),
+        midiManager: midi,
+      ),
+      seed: () => waiting(canAutoEnter: true),
+      act: (cubit) => cubit.confirmAndFlash(),
+      expect: () => [
+        isA<FirmwareUpdateStateEnteringBootloader>(),
+        isA<FirmwareUpdateStateFlashing>(),
+        isA<FirmwareUpdateStateFlashing>(),
+        isA<FirmwareUpdateStateError>()
+            .having(
+              (s) => s.errorType,
+              'errorType',
+              FirmwareErrorType.bootloaderConnection,
+            )
+            .having((s) => s.failedStage, 'failedStage', FlashStage.bootloader),
+      ],
+    );
   });
 
   group('firmware MIDI endpoint matching', () {

@@ -43,6 +43,8 @@ class _FirmwareFlowDiagramState extends State<FirmwareFlowDiagram>
       return 'Error during firmware update';
     }
     switch (widget.progress.stage) {
+      case FlashStage.bootloader:
+        return 'Asking Disting NT to enter its bootloader';
       case FlashStage.sdpConnect:
         return 'Connecting to Disting NT';
       case FlashStage.blCheck:
@@ -182,7 +184,7 @@ class _FlowDiagramPainter extends CustomPainter {
       ..strokeWidth = 3
       ..style = PaintingStyle.stroke;
 
-    if (stage == FlashStage.sdpConnect) {
+    if (stage == FlashStage.bootloader || stage == FlashStage.sdpConnect) {
       _drawDashedLine(canvas, startX, endX, y, linePaint);
     } else {
       canvas.drawLine(Offset(startX, y), Offset(endX, y), linePaint);
@@ -225,7 +227,8 @@ class _FlowDiagramPainter extends CustomPainter {
 
     if (stage == FlashStage.sdpUpload || stage == FlashStage.write) {
       _drawFlowDots(canvas, lineStart, lineEnd, y);
-    } else if (stage == FlashStage.sdpConnect) {
+    } else if (stage == FlashStage.bootloader ||
+        stage == FlashStage.sdpConnect) {
       _drawPulsingDot(canvas, (lineStart + lineEnd) / 2, y);
     }
   }
@@ -312,6 +315,7 @@ class _FlowDiagramPainter extends CustomPainter {
 
   Color _getLineColor() {
     switch (stage) {
+      case FlashStage.bootloader:
       case FlashStage.sdpConnect:
         return theme.colorScheme.outline;
       case FlashStage.blCheck:

@@ -14,6 +14,7 @@ import 'package:path/path.dart' as path;
 void main() {
   group('FlashStage', () {
     test('fromMachineValue parses all stages correctly', () {
+      expect(FlashStage.fromMachineValue('BOOTLOADER'), FlashStage.bootloader);
       expect(FlashStage.fromMachineValue('SDP_CONNECT'), FlashStage.sdpConnect);
       expect(FlashStage.fromMachineValue('BL_CHECK'), FlashStage.blCheck);
       expect(FlashStage.fromMachineValue('SDP_UPLOAD'), FlashStage.sdpUpload);
@@ -420,5 +421,79 @@ void main() {
       const exception = FlashToolDownloadException('Network error');
       expect(exception.toString(), 'FlashToolDownloadException: Network error');
     });
+  });
+
+  group('nt-flash bootloader entry options', () {
+    // Abridged from `nt-flash --help`: v1.1.8, then the MIDI-entry build.
+    const oldHelp = '''
+NT Flash Tool v0.1.0 - Disting NT Firmware Flasher
+Options:
+  -v, --verbose                  Show detailed output
+  -m, --machine                  Machine-readable output for tool integration
+''';
+    const newHelp = '''
+NT Flash Tool v0.1.0 - Disting NT Firmware Flasher
+  nt-flash --enter-bootloader          Put disting NT in bootloader mode and exit
+Options:
+      --midi-port <name>         MIDI port to send bootloader request to
+      --sysex-id <0-127>         SysEx device ID of the module (default: 0)
+      --no-auto-bootloader       Never enter bootloader mode automatically
+''';
+
+    test('only a build that lists both options is taken to support them', () {
+      expect(FlashToolManager.advertisesMidiBootloaderEntry(oldHelp), isFalse);
+      expect(FlashToolManager.advertisesMidiBootloaderEntry(newHelp), isTrue);
+    });
+
+    test('an older build gets no options, since it rejects unknown ones', () {
+      expect(
+        FlashToolBridge.bootloaderArguments(
+          toolSupportsMidiEntry: false,
+          requestWithSysExId: 4,
+        ),
+        isEmpty,
+      );
+      expect(
+        FlashToolBridge.bootloaderArguments(toolSupportsMidiEntry: false),
+        isEmpty,
+      );
+    });
+
+    test('a current build sends the request with the given SysEx ID', () {
+      expect(
+        FlashToolBridge.bootloaderArguments(
+          toolSupportsMidiEntry: true,
+          requestWithSysExId: 4,
+        ),
+        ['--sysex-id', '4'],
+      );
+    });
+
+    test('a current build is told not to send one when it is not asked', () {
+      expect(FlashToolBridge.bootloaderArguments(toolSupportsMidiEntry: true), [
+        '--no-auto-bootloader',
+      ]);
+    });
+
+    test('asks the tool once and remembers the answer', () async {
+      final dir = await Directory.systemTemp.createTemp('nt_flash_help');
+      addTearDown(() => dir.delete(recursive: true));
+      final tool = File('${dir.path}/nt-flash');
+      await tool.writeAsString('#!/bin/sh\n');
+      await Process.run('chmod', ['+x', tool.path]);
+      final asked = <String>[];
+      final manager = FlashToolManager(
+        operatingSystemOverride: 'linux',
+        toolDirectoryOverride: dir,
+        readHelp: (path) async {
+          asked.add(path);
+          return newHelp;
+        },
+      );
+
+      expect(await manager.supportsMidiBootloaderEntry(), isTrue);
+      expect(await manager.supportsMidiBootloaderEntry(), isTrue);
+      expect(asked, [tool.path]);
+    }, testOn: '!windows');
   });
 }

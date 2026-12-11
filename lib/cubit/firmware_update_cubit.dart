@@ -12,6 +12,7 @@ import 'package:nt_helper/domain/i_disting_midi_manager.dart';
 import 'package:nt_helper/models/firmware_version.dart';
 import 'package:nt_helper/services/flash_tool_bridge.dart';
 import 'package:nt_helper/services/flash_tool_manager.dart';
+import 'package:nt_helper/services/linux_udev_rules.dart';
 import 'package:nt_helper/services/ipad_firmware_session.dart';
 import 'package:nt_helper/services/firmware_update_provider.dart';
 
@@ -90,6 +91,7 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
     IpadFirmwareSession? ipadSession,
     this._probeFreshVersion,
     this._selectedStillLive,
+    this._bootloaderSysExId = 0,
   }) : _firmwareVersionService = firmwareVersionService,
        _provider =
            provider ??
@@ -117,6 +119,10 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
            ? null
            : ipadSession,
        super(FirmwareUpdateState.initial(currentVersion: currentVersion));
+
+  /// The SysEx ID nt-flash addresses when it asks the NT to enter its
+  /// bootloader.
+  final int _bootloaderSysExId;
 
   bool _isCurrent(int generation) =>
       !_closing && !isClosed && generation == _operationGeneration;
@@ -261,6 +267,8 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
         _preparedPackage = prepared;
       }
 
+      await _learnFlasherEntry();
+      if (_closing || isClosed) return;
       emit(
         FirmwareUpdateState.waitingForBootloader(
           firmwarePath: firmwarePath,
@@ -308,6 +316,8 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
         _preparedPackage = prepared;
         _currentFirmwarePath = prepared.packagePath;
         _currentTargetVersion = prepared.version;
+        await _learnFlasherEntry();
+        if (_closing || isClosed) return;
         emit(
           FirmwareUpdateState.waitingForBootloader(
             firmwarePath: prepared.packagePath,
@@ -371,6 +381,8 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
       _currentFirmwarePath = path;
       _currentTargetVersion = 'local';
 
+      await _learnFlasherEntry();
+      if (_closing || isClosed) return;
       emit(
         FirmwareUpdateState.waitingForBootloader(
           firmwarePath: path,
@@ -411,8 +423,11 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
     }
   }
 
-  /// Start the flash process after user confirms bootloader mode
-  Future<void> startFlashing() async {
+  /// Start the flash process after user confirms bootloader mode.
+  ///
+  /// With [requestBootloader], nt-flash asks the running NT to enter its
+  /// bootloader itself; only for nt-flash builds that support it.
+  Future<void> startFlashing({bool requestBootloader = false}) async {
     if (_closing || isClosed || isNative) return;
     final currentState = state;
     final String firmwarePath;
@@ -430,12 +445,12 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
 
     final generation = ++_operationGeneration;
 
-    // On Linux, automatically install udev rules if missing
+    // On Linux, install udev rules when they are missing, or when they are an
+    // older release's rules that don't reach the bootloaders' hidraw nodes.
     if (Platform.isLinux) {
-      final udevRulesFile = File('/etc/udev/rules.d/99-disting-nt.rules');
-      final rulesExist = await udevRulesFile.exists();
+      final rulesCurrent = await _udevRulesCurrent();
       if (!_isCurrent(generation)) return;
-      if (!rulesExist) {
+      if (!rulesCurrent) {
         final installed = await _installUdevRulesInternal();
         if (!_isCurrent(generation)) return;
         if (!installed) {
@@ -472,12 +487,20 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
     }
 
     if (!_isCurrent(generation)) return;
+    // Older nt-flash releases exit on options they don't know, so pass the
+    // bootloader options only to a build that lists them.
+    final toolSupportsMidiEntry = await _flasherCanEnterBootloader();
+    if (!_isCurrent(generation)) return;
+    final bootloaderArguments = FlashToolBridge.bootloaderArguments(
+      toolSupportsMidiEntry: toolSupportsMidiEntry,
+      requestWithSysExId: requestBootloader ? _bootloaderSysExId : null,
+    );
     await _flashSubscription?.cancel();
     _flashSubscription = null;
     if (!_isCurrent(generation)) return;
 
     // The desktop MIDI backends must release the selected ports before the
-    // standalone flasher resets and re-enumerates the NT.
+    // standalone flasher sends its request, resets and re-enumerates the NT.
     _releaseMidiConnection();
 
     FlashStage? currentStage;
@@ -485,22 +508,40 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
     emit(
       FirmwareUpdateState.flashing(
         targetVersion: targetVersion,
-        progress: const FlashProgress(
-          stage: FlashStage.sdpConnect,
-          percent: 0,
-          message: 'Connecting to bootloader...',
-        ),
+        progress: requestBootloader
+            ? const FlashProgress(
+                stage: FlashStage.bootloader,
+                percent: 0,
+                message: 'Asking the NT to enter its bootloader...',
+              )
+            : const FlashProgress(
+                stage: FlashStage.sdpConnect,
+                percent: 0,
+                message: 'Connecting to bootloader...',
+              ),
       ),
     );
 
     try {
-      final stream = _flashToolBridge.flash(firmwarePath);
+      final stream = _flashToolBridge.flash(
+        firmwarePath,
+        bootloaderArguments: bootloaderArguments,
+      );
 
       _flashSubscription = stream.listen(
         (progress) {
           if (!_isCurrent(generation)) return;
-          currentStage = progress.stage;
-          if (progress.isError) {
+          // An ERROR line carries no stage of its own; the failure belongs to
+          // the last stage nt-flash reported.
+          if (!progress.isError) currentStage = progress.stage;
+          if (progress.isError &&
+              progress.message.startsWith(_firmwareWrittenPrefix)) {
+            // nt-flash wrote the firmware but couldn't confirm the reset.
+            // Reflashing can't help; look for the NT's MIDI ports instead,
+            // which leads to recovery advice if they don't come back.
+            unawaited(_cleanupTempFiles());
+            _startMidiReacquisition(targetVersion);
+          } else if (progress.isError) {
             emit(
               FirmwareUpdateState.error(
                 message: progress.message,
@@ -802,6 +843,29 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
   static const _bootloaderWaitTickInterval = Duration(milliseconds: 100);
 
   /// Send the enter-bootloader SysEx and wait for device to switch modes.
+  /// nt-flash's `ERROR:` text when the firmware is written but the reset
+  /// command failed (see nt-flash's MACHINE.md).
+  static const _firmwareWrittenPrefix = 'Firmware written';
+
+  /// Learned while the update is prepared, so confirming it starts the MIDI
+  /// handoff without first waiting on the tool.
+  bool? _flasherEntersBootloader;
+
+  Future<void> _learnFlasherEntry() async {
+    if (!_canAutoEnterBootloader || _flasherEntersBootloader != null) return;
+    _flasherEntersBootloader = await _flasherCanEnterBootloader();
+  }
+
+  /// Whether the nt-flash in use can send the bootloader request itself. A
+  /// tool that can't be found or asked is treated as an older release.
+  Future<bool> _flasherCanEnterBootloader() async {
+    try {
+      return await _flashToolManager.supportsMidiBootloaderEntry();
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _autoEnterBootloaderAndFlash(
     String firmwarePath,
     String targetVersion,
@@ -813,6 +877,16 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
         targetVersion: targetVersion,
       ),
     );
+
+    // A current nt-flash sends the request itself and waits for the NT to
+    // re-enumerate in its bootloader, instead of a fixed wait here.
+    final flasherEnters =
+        _flasherEntersBootloader ?? await _flasherCanEnterBootloader();
+    if (!_isCurrent(generation)) return;
+    if (flasherEnters) {
+      await startFlashing(requestBootloader: true);
+      return;
+    }
 
     try {
       if (_midiManager == null && _createMidiManager != null) {
@@ -1003,6 +1077,7 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
   FirmwareErrorType _getErrorTypeForStage(FlashStage? stage) {
     if (stage == null) return FirmwareErrorType.general;
     switch (stage) {
+      case FlashStage.bootloader:
       case FlashStage.sdpConnect:
       case FlashStage.blCheck:
         return FirmwareErrorType.bootloaderConnection;
@@ -1168,27 +1243,29 @@ class FirmwareUpdateCubit extends Cubit<FirmwareUpdateState> {
 
   /// Internal helper to install udev rules using pkexec
   /// Returns true if successful, false if user cancelled or error occurred
+  Future<bool> _udevRulesCurrent() async {
+    final file = File(LinuxUdevRules.path);
+    try {
+      if (!await file.exists()) return false;
+      return LinuxUdevRules.covers(await file.readAsString());
+    } on FileSystemException {
+      return false;
+    }
+  }
+
   Future<bool> _installUdevRulesInternal() async {
     try {
       // Create temp file with udev rules content
       final tempDir = Directory.systemTemp;
       final tempRulesFile = File('${tempDir.path}/99-disting-nt.rules');
 
-      const rulesContent = '''
-# udev rules for Disting NT firmware update
-# NXP ROM bootloader (SDP mode) - used during initial connection
-SUBSYSTEM=="usb", ATTR{idVendor}=="1fc9", ATTR{idProduct}=="0135", MODE="0666"
-# NXP flashloader (bootloader running) - used during firmware flash
-SUBSYSTEM=="usb", ATTR{idVendor}=="15a2", ATTR{idProduct}=="0073", MODE="0666"
-''';
-
-      await tempRulesFile.writeAsString(rulesContent);
+      await tempRulesFile.writeAsString(LinuxUdevRules.content);
 
       // Use pkexec to install the rules with a shell script
       final result = await Process.run('pkexec', [
         'sh',
         '-c',
-        'cp "${tempRulesFile.path}" /etc/udev/rules.d/99-disting-nt.rules && '
+        'cp "${tempRulesFile.path}" ${LinuxUdevRules.path} && '
             'udevadm control --reload-rules && '
             'udevadm trigger',
       ]);

@@ -12,6 +12,7 @@ sealed class FirmwareUpdateProvider {
   const FirmwareUpdateProvider();
 
   Map<FlashStage, (int, int)> get stageRanges => const {
+    FlashStage.bootloader: (0, 0),
     FlashStage.sdpConnect: (0, 5),
     FlashStage.blCheck: (5, 10),
     FlashStage.sdpUpload: (10, 40),

@@ -1,9 +1,12 @@
 # udev rules for Disting NT firmware update
 # Install to /etc/udev/rules.d/99-disting-nt.rules
 # Then run: sudo udevadm control --reload-rules && sudo udevadm trigger
+#
+# nt-flash reaches both bootloader stages through /dev/hidraw*, which is
+# root-only by default. Rules for SUBSYSTEM=="usb" don't reach those nodes.
 
 # NXP ROM bootloader (SDP mode) - used during initial connection
-SUBSYSTEM=="usb", ATTR{idVendor}=="1fc9", ATTR{idProduct}=="0135", MODE="0666"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1fc9", ATTRS{idProduct}=="0135", MODE="0666"
 
 # NXP flashloader (bootloader running) - used during firmware flash
-SUBSYSTEM=="usb", ATTR{idVendor}=="15a2", ATTR{idProduct}=="0073", MODE="0666"
+KERNEL=="hidraw*", ATTRS{idVendor}=="15a2", ATTRS{idProduct}=="0073", MODE="0666"

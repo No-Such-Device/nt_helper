@@ -128,8 +128,7 @@ class FirmwareUpdateScreen extends StatelessWidget {
         ? FirmwareVersion(currentVersionOverride!)
         : syncState?.firmwareVersion;
 
-    final selectedSysExId =
-        sysExId ?? (native ? distingCubit.firmwareSysExId : 0);
+    final selectedSysExId = sysExId ?? distingCubit.firmwareSysExId;
     final hasDeviceInfo =
         inputDevice != null && outputDevice != null && sysExId != null;
     final selectedInputDevice = inputDevice ?? syncState?.inputDevice;
@@ -194,6 +193,7 @@ class FirmwareUpdateScreen extends StatelessWidget {
           ),
           readLocalFirmwareFile: dependencies?.readLocalFirmwareFile,
           ownsServices: dependencies == null,
+          bootloaderSysExId: selectedSysExId,
         )..loadAvailableVersions(),
         child: _FirmwareUpdateView(
           pickLocalFirmwareFile: dependencies?.pickLocalFirmwareFile,
@@ -986,6 +986,8 @@ class _FlashingStateView extends StatelessWidget {
 
   String _getStageLabel(String stage) {
     switch (stage) {
+      case 'bootloader':
+        return 'Asking the NT to enter its bootloader...';
       case 'sdpConnect':
         return 'Connecting to bootloader...';
       case 'blCheck':

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nt_helper/services/linux_udev_rules.dart';
 
 class _InstalledUdevRules extends Mock implements File {}
 
@@ -10,6 +11,8 @@ class _InstalledUdevRules extends Mock implements File {}
 final class FirmwareUsbAccessOverrides extends IOOverrides {
   FirmwareUsbAccessOverrides() {
     when(() => _rules.exists()).thenAnswer((_) async => true);
+    when(() => _rules.readAsString())
+        .thenAnswer((_) async => LinuxUdevRules.content);
   }
 
   final _rules = _InstalledUdevRules();
