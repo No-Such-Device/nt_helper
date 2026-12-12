@@ -11,6 +11,7 @@ import 'package:nt_helper/db/daos/metadata_dao.dart';
 import 'package:nt_helper/db/daos/presets_dao.dart';
 import 'package:nt_helper/db/database.dart';
 import 'package:nt_helper/domain/i_disting_midi_manager.dart';
+import 'package:nt_helper/domain/transport/nt_bridge_models.dart';
 import 'package:nt_helper/models/firmware_version.dart';
 import 'package:nt_helper/models/module_settings.dart';
 import 'package:nt_helper/ui/module_settings_screen.dart';
@@ -93,6 +94,8 @@ void main() {
       required bool isOffline,
       String firmware = '1.10.0',
       bool? supportsMemoryUsage,
+      BridgeNtInfo? bridgeNt,
+      String? bridgeUrl,
     }) {
       // Mock platform service response
       when(() => mockPlatformService.isMobilePlatform()).thenReturn(isMobile);
@@ -108,6 +111,8 @@ void main() {
         slots: const [],
         unitStrings: const [],
         offline: isOffline,
+        bridgeNt: bridgeNt,
+        bridgeUrl: bridgeUrl,
       );
 
       when(() => mockCubit.state).thenReturn(state);
@@ -650,5 +655,52 @@ void main() {
       expect(find.byType(TemplateManagerScreen), findsOneWidget);
       expect(find.text('Template Manager'), findsOneWidget);
     });
+
+    testWidgets(
+      'long Bridge alias fits desktop bottom bar at width 901 with full tooltip and semantics',
+      (tester) async {
+        const longAlias = 'my-eurorack-studio-module-nt-0077';
+        tester.view.physicalSize = const Size(901, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final semantics = tester.ensureSemantics();
+        await tester.pumpWidget(
+          createTestWidget(
+            isMobile: false,
+            isOffline: false,
+            firmware: '1.21.0',
+            supportsMemoryUsage: true,
+            bridgeNt: const BridgeNtInfo(
+              name: longAlias,
+              identity: '11112-0077',
+              firmware: '1.21.0',
+              status: BridgeNtStatus.connected,
+            ),
+            bridgeUrl: 'http://127.0.0.1:3848',
+          ),
+        );
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        final indicator = find.byKey(
+          const ValueKey('synchronized-bridge-indicator'),
+        );
+        expect(indicator, findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Connected via NT Bridge: $longAlias'),
+          findsOneWidget,
+        );
+        final tooltip = tester.widget<Tooltip>(
+          find.descendant(of: indicator, matching: find.byType(Tooltip)),
+        );
+        expect(tooltip.message, contains(longAlias));
+        expect(tooltip.message, contains('http://127.0.0.1:3848'));
+        semantics.dispose();
+      },
+    );
   });
 }

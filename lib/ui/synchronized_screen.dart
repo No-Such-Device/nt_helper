@@ -2141,24 +2141,41 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
                         isDesktop)
                       const SizedBox(width: 4),
                     if (bridgeNt != null) ...[
-                      Tooltip(
-                        message:
-                            'Connected via NT Bridge (${bridgeUrl ?? 'network'})',
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.lan,
-                              size: 16,
-                              color: Theme.of(context).colorScheme.primary,
-                              semanticLabel: 'NT Bridge connection',
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              bridgeNt.name,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
+                      Semantics(
+                        key: const ValueKey('synchronized-bridge-indicator'),
+                        container: true,
+                        label: 'Connected via NT Bridge: ${bridgeNt.name}',
+                        child: Tooltip(
+                          excludeFromSemantics: true,
+                          message:
+                              'Connected via NT Bridge: ${bridgeNt.name} (${bridgeUrl ?? 'network'})',
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ExcludeSemantics(
+                                child: Icon(
+                                  Icons.lan,
+                                  size: 16,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 72),
+                                child: ExcludeSemantics(
+                                  child: Text(
+                                    bridgeNt.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    softWrap: false,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),

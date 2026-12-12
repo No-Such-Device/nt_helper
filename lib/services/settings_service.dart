@@ -1423,13 +1423,22 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         child: TextFormField(
                           key: const ValueKey('settings-bridge-url-field'),
                           controller: _bridgeUrlController,
-                          decoration: const InputDecoration(
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(
+                          decoration: InputDecoration(
+                            border: const OutlineInputBorder(),
+                            contentPadding: const EdgeInsets.symmetric(
                               horizontal: 16,
                               vertical: 12,
                             ),
+                            labelText: 'NT Bridge URL',
                             hintText: SettingsService.defaultBridgeUrl,
+                            helperText: ' ',
+                            helperMaxLines: 1,
+                            errorMaxLines: 1,
+                            helperStyle: Theme.of(context).textTheme.bodySmall,
+                            errorStyle: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
                           ),
                           keyboardType: TextInputType.url,
                           validator: (value) {
@@ -1472,6 +1481,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                               horizontal: 16,
                               vertical: 12,
                             ),
+                            labelText: 'NT Bridge Bearer Token',
                             hintText: 'Optional on loopback',
                             suffixIcon: IconButton(
                               icon: Icon(
@@ -1673,7 +1683,10 @@ class _SettingSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        Semantics(
+          header: true,
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ),
         if (subtitle != null)
           Padding(
             padding: const EdgeInsets.only(top: 4.0, bottom: 12.0),

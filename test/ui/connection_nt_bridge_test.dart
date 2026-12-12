@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -63,10 +64,14 @@ void main() {
     await stateController.close();
   });
 
-  Future<void> pumpPage(WidgetTester tester, DistingState initialState) async {
+  Future<void> pumpPage(
+    WidgetTester tester,
+    DistingState initialState, {
+    Size size = const Size(1200, 900),
+  }) async {
     when(() => cubit.state).thenReturn(initialState);
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.physicalSize = size;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
@@ -150,7 +155,7 @@ void main() {
   );
 
   testWidgets(
-    'bridge form preserves layout geometry and live semantics across idle, loading, error, and discovered states',
+    'bridge form preserves layout geometry and live semantics across idle, loading, error, discovered, and connecting states',
     (tester) async {
       const idle = DistingStateSelectDevice(
         inputDevices: [],
@@ -239,7 +244,85 @@ void main() {
       stateController.add(discovered);
       await tester.pump();
       expectStableGeometry();
+
+      // Transition to connecting state
+      final connecting = discovered.copyWith(bridgeConnecting: true);
+      when(() => cubit.state).thenReturn(connecting);
+      stateController.add(connecting);
+      await tester.pump();
+      expectStableGeometry();
+      expect(find.text('Connecting to nt-0077...'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Connect'))
+            .onPressed,
+        isNull,
+      );
       semantics.dispose();
     },
+  );
+
+  testWidgets(
+    'phone viewport (375x812) renders both MIDI and Network Bridge modes without overflow',
+    (tester) async {
+      final midiInput = MidiDevice(
+        'in-1',
+        'disting NT',
+        MidiDeviceType.serial,
+        false,
+      );
+      final midiOutput = MidiDevice(
+        'out-1',
+        'disting NT',
+        MidiDeviceType.serial,
+        false,
+      );
+      final midiState = DistingStateSelectDevice(
+        inputDevices: [midiInput],
+        outputDevices: [midiOutput],
+        selectedInputDevice: midiInput,
+        selectedOutputDevice: midiOutput,
+        canWorkOffline: true,
+        connectionMode: DistingConnectionMode.midi,
+      );
+      await pumpPage(tester, midiState, size: const Size(375, 812));
+      expect(tester.takeException(), isNull);
+      expect(
+        tester
+            .getRect(find.byKey(const ValueKey('input-midi-device-dropdown')))
+            .right,
+        lessThanOrEqualTo(375),
+      );
+
+      final bridgeState = midiState.copyWith(
+        connectionMode: DistingConnectionMode.ntBridge,
+        bridgeUrl: 'http://127.0.0.1:3848',
+        bridgeNts: const [
+          BridgeNtInfo(
+            name: 'nt-0077',
+            identity: '11112-0077',
+            firmware: '1.21.0',
+            status: BridgeNtStatus.connected,
+          ),
+        ],
+        selectedBridgeNtName: 'nt-0077',
+      );
+      when(() => cubit.state).thenReturn(bridgeState);
+      stateController.add(bridgeState);
+      await tester.pump();
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      final urlRect = tester.getRect(
+        find.byKey(const ValueKey('bridge-url-field')),
+      );
+      final discoverRect = tester.getRect(
+        find.byKey(const ValueKey('bridge-discover-button')),
+      );
+      expect(urlRect.left, greaterThanOrEqualTo(0));
+      expect(discoverRect.right, lessThanOrEqualTo(375));
+      expect(urlRect.right, lessThanOrEqualTo(discoverRect.left));
+    },
+    tags: ['regression'],
   );
 }

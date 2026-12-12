@@ -233,6 +233,7 @@ class DistingCubit extends _DistingCubitBase
     })?
     bridgeTransportFactory,
     Duration bridgeReconnectPollInterval = const Duration(seconds: 2),
+    Duration moveVerificationDelay = const Duration(seconds: 2),
     bool? isWindowsOverride,
     bool? isLinuxOverride,
     Future<void> Function(Duration)? pacingDelay,
@@ -243,6 +244,7 @@ class DistingCubit extends _DistingCubitBase
        _bridgeTransportFactory =
            bridgeTransportFactory ?? _defaultBridgeTransportFactory,
        _reconnectPollInterval = bridgeReconnectPollInterval,
+       _algorithmMoveVerificationDelay = moveVerificationDelay,
        _isWindows = isWindowsOverride ?? Platform.isWindows,
        _isLinux = isLinuxOverride ?? Platform.isLinux,
        _pacingDelay = pacingDelay ?? Future<void>.delayed,
@@ -274,6 +276,8 @@ class DistingCubit extends _DistingCubitBase
   })
   _bridgeTransportFactory;
   final Duration _reconnectPollInterval;
+  @override
+  final Duration _algorithmMoveVerificationDelay;
   final bool _isWindows;
   final bool _isLinux;
   final Future<void> Function(Duration) _pacingDelay;
@@ -315,6 +319,10 @@ class DistingCubit extends _DistingCubitBase
       nt != null,
     _ => false,
   };
+
+  @visibleForTesting
+  Future<void> flushBridgePreferences() =>
+      _connectionDelegate.flushBridgePreferences();
 
   @visibleForTesting
   bool get isTransportDisconnected =>

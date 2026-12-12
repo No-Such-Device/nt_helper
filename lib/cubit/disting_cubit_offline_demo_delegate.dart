@@ -164,16 +164,25 @@ class _OfflineDemoDelegate {
     _cubit._offlineManager = null;
 
     // Check if we have details from the last online session
-    if (_cubit._lastOnlineBridgeConfig != null &&
-        _cubit._lastOnlineBridgeNt != null) {
-      try {
-        await _cubit.connectToBridge(
-          url: _cubit._lastOnlineBridgeConfig!.baseUrl,
-          token: _cubit._lastOnlineBridgeConfig!.token,
-          ntName: _cubit._lastOnlineBridgeNt!.name,
-        );
-        return;
-      } catch (_) {
+    final savedBridgeConfig = _cubit._lastOnlineBridgeConfig;
+    final savedBridgeNt = _cubit._lastOnlineBridgeNt;
+    if (savedBridgeConfig != null && savedBridgeNt != null) {
+      if (_cubit._connectionDelegate.isBridgeAutomaticReturnTargetValid(
+        savedBridgeConfig,
+      )) {
+        try {
+          await _cubit._connectionDelegate.connectToBridge(
+            url: savedBridgeConfig.baseUrl,
+            token: savedBridgeConfig.token,
+            ntName: savedBridgeNt.name,
+            expectedIdentity: savedBridgeNt.identity,
+          );
+          return;
+        } catch (_) {
+          _cubit._lastOnlineBridgeConfig = null;
+          _cubit._lastOnlineBridgeNt = null;
+        }
+      } else {
         _cubit._lastOnlineBridgeConfig = null;
         _cubit._lastOnlineBridgeNt = null;
       }

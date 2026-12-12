@@ -54,6 +54,7 @@ sealed class DistingState with _$DistingState {
     @Default([]) List<BridgeNtInfo> bridgeNts,
     @Default(null) String? selectedBridgeNtName,
     @Default(false) bool bridgeLoading,
+    @Default(false) bool bridgeConnecting,
     @Default(null) String? bridgeError,
   }) = DistingStateSelectDevice;
 
