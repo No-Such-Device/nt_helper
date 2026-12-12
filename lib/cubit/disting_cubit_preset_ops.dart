@@ -38,6 +38,8 @@ mixin _DistingCubitPresetOps on _DistingCubitBase {
       disting: disting,
       inputDevice: currentState.inputDevice,
       outputDevice: currentState.outputDevice,
+      bridgeNt: currentState.bridgeNt,
+      bridgeUrl: currentState.bridgeUrl,
       loading: true,
       syncStatus: 'Loading preset...',
       syncProgress: 0,

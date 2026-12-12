@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:material_ui/material_ui.dart';
@@ -9,10 +10,13 @@ import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/db/database.dart';
 import 'package:nt_helper/domain/disting_nt_sysex.dart';
 import 'package:nt_helper/domain/i_disting_midi_manager.dart';
+import 'package:nt_helper/domain/transport/disting_transport.dart';
+import 'package:nt_helper/domain/transport/nt_bridge_models.dart';
 import 'package:nt_helper/core/routing/routing_service_locator.dart';
 import 'package:nt_helper/services/key_binding_service.dart';
 import 'package:nt_helper/services/app_update_service.dart';
 import 'package:nt_helper/ui/widgets/app_update_action.dart';
+import 'package:nt_helper/ui/widgets/digit_shortcut_blocker.dart';
 import 'package:nt_helper/services/mcp_server_service.dart';
 import 'package:nt_helper/services/settings_service.dart';
 import 'package:nt_helper/services/video_popup_window_service.dart';
@@ -257,6 +261,11 @@ class _DistingPageState extends State<DistingPage> {
 
     if (result == true) {
       await mcpInstance.applySettings();
+      if (context.mounted) {
+        try {
+          await context.read<DistingCubit>().syncBridgeSettingsFromService();
+        } catch (_) {}
+      }
     } else {}
   }
 
@@ -294,6 +303,37 @@ class _DistingPageState extends State<DistingPage> {
                 selectedInputDevice: state.selectedInputDevice,
                 selectedOutputDevice: state.selectedOutputDevice,
                 selectedSysExId: state.selectedSysExId,
+                connectionMode: state.connectionMode,
+                bridgeUrl: state.bridgeUrl,
+                bridgeToken: state.bridgeToken,
+                bridgeNts: state.bridgeNts,
+                selectedBridgeNtName: state.selectedBridgeNtName,
+                bridgeLoading: state.bridgeLoading,
+                bridgeConnecting: state.bridgeConnecting,
+                bridgeError: state.bridgeError,
+                onConnectionModeChanged: (mode) {
+                  context.read<DistingCubit>().setConnectionMode(mode);
+                },
+                onBridgeSelectionChanged: ({url, token, selectedNtName}) {
+                  context.read<DistingCubit>().updateBridgeSelection(
+                    url: url,
+                    token: token,
+                    selectedNtName: selectedNtName,
+                  );
+                },
+                onBridgeDiscover: (url, token) {
+                  context.read<DistingCubit>().discoverBridgeNts(
+                    url: url,
+                    token: token,
+                  );
+                },
+                onBridgeConnect: (url, token, ntName) {
+                  context.read<DistingCubit>().connectToBridge(
+                    url: url,
+                    token: token,
+                    ntName: ntName,
+                  );
+                },
                 onSelectionChanged: (inputDevice, outputDevice, sysExId) {
                   context.read<DistingCubit>().updateDeviceSelection(
                     inputDevice: inputDevice,
@@ -439,6 +479,19 @@ class _DeviceSelectionView extends StatefulWidget {
   final MidiDevice? selectedInputDevice;
   final MidiDevice? selectedOutputDevice;
   final int selectedSysExId;
+  final DistingConnectionMode connectionMode;
+  final String bridgeUrl;
+  final String bridgeToken;
+  final List<BridgeNtInfo> bridgeNts;
+  final String? selectedBridgeNtName;
+  final bool bridgeLoading;
+  final bool bridgeConnecting;
+  final String? bridgeError;
+  final ValueChanged<DistingConnectionMode> onConnectionModeChanged;
+  final void Function({String? url, String? token, String? selectedNtName})
+  onBridgeSelectionChanged;
+  final void Function(String url, String token) onBridgeDiscover;
+  final void Function(String url, String token, String ntName) onBridgeConnect;
   final void Function(MidiDevice?, MidiDevice?, int) onSelectionChanged;
   final void Function(MidiDevice, MidiDevice, int) onDeviceSelected;
   final VoidCallback onRefresh;
@@ -461,6 +514,18 @@ class _DeviceSelectionView extends StatefulWidget {
     required this.selectedInputDevice,
     required this.selectedOutputDevice,
     required this.selectedSysExId,
+    required this.connectionMode,
+    required this.bridgeUrl,
+    required this.bridgeToken,
+    required this.bridgeNts,
+    required this.selectedBridgeNtName,
+    required this.bridgeLoading,
+    required this.bridgeConnecting,
+    required this.bridgeError,
+    required this.onConnectionModeChanged,
+    required this.onBridgeSelectionChanged,
+    required this.onBridgeDiscover,
+    required this.onBridgeConnect,
     required this.onSelectionChanged,
     required this.onDeviceSelected,
     required this.onRefresh,
@@ -479,6 +544,10 @@ class _DeviceSelectionViewState extends State<_DeviceSelectionView> {
   late final TextEditingController _inputController;
   late final TextEditingController _outputController;
   late final TextEditingController _sysExIdController;
+  late final TextEditingController _bridgeUrlController;
+  late final TextEditingController _bridgeTokenController;
+  late final TextEditingController _bridgeNtController;
+  bool _obscureBridgeToken = true;
 
   MidiDevice? _deviceWithId(List<MidiDevice> devices, String? id) => id == null
       ? null
@@ -489,6 +558,12 @@ class _DeviceSelectionViewState extends State<_DeviceSelectionView> {
 
   MidiDevice? get _currentOutputDevice =>
       _deviceWithId(widget.outputDevices, widget.selectedOutputDevice?.id);
+
+  BridgeNtInfo? get _currentBridgeNt {
+    final name = widget.selectedBridgeNtName;
+    if (name == null) return null;
+    return widget.bridgeNts.where((nt) => nt.name == name).firstOrNull;
+  }
 
   void _syncControllerText(TextEditingController controller, String text) {
     if (controller.text == text) return;
@@ -510,6 +585,11 @@ class _DeviceSelectionViewState extends State<_DeviceSelectionView> {
     _sysExIdController = TextEditingController(
       text: widget.selectedSysExId.toString(),
     );
+    _bridgeUrlController = TextEditingController(text: widget.bridgeUrl);
+    _bridgeTokenController = TextEditingController(text: widget.bridgeToken);
+    _bridgeNtController = TextEditingController(
+      text: _currentBridgeNt?.dropdownLabel ?? '',
+    );
   }
 
   @override
@@ -518,6 +598,16 @@ class _DeviceSelectionViewState extends State<_DeviceSelectionView> {
     _syncControllerText(_inputController, _currentInputDevice?.name ?? '');
     _syncControllerText(_outputController, _currentOutputDevice?.name ?? '');
     _syncControllerText(_sysExIdController, widget.selectedSysExId.toString());
+    if (oldWidget.bridgeUrl != widget.bridgeUrl) {
+      _syncControllerText(_bridgeUrlController, widget.bridgeUrl);
+    }
+    if (oldWidget.bridgeToken != widget.bridgeToken) {
+      _syncControllerText(_bridgeTokenController, widget.bridgeToken);
+    }
+    _syncControllerText(
+      _bridgeNtController,
+      _currentBridgeNt?.dropdownLabel ?? '',
+    );
   }
 
   @override
@@ -525,192 +615,476 @@ class _DeviceSelectionViewState extends State<_DeviceSelectionView> {
     _inputController.dispose();
     _outputController.dispose();
     _sysExIdController.dispose();
+    _bridgeUrlController.dispose();
+    _bridgeTokenController.dispose();
+    _bridgeNtController.dispose();
     super.dispose();
+  }
+
+  String _bridgeStatusMessage(BridgeNtInfo? selectedNt) {
+    if (widget.bridgeConnecting) {
+      final target = selectedNt?.name ?? widget.selectedBridgeNtName ?? 'NT';
+      return 'Connecting to $target...';
+    }
+    if (widget.bridgeLoading) {
+      return 'Discovering disting NTs on bridge...';
+    }
+    if (widget.bridgeError != null && widget.bridgeError!.isNotEmpty) {
+      return widget.bridgeError!;
+    }
+    if (selectedNt != null) {
+      if (selectedNt.status == BridgeNtStatus.absent) {
+        return '${selectedNt.name} is absent (disconnected from the bridge).';
+      }
+      if (selectedNt.status == BridgeNtStatus.unsupported) {
+        return '${selectedNt.name} (fw ${selectedNt.firmware}) — raw MIDI tunnel available.';
+      }
+      if (selectedNt.status == BridgeNtStatus.unresponsive) {
+        return '${selectedNt.name} is connected on USB but not answering SysEx.';
+      }
+      return '${selectedNt.name} ready (serial ${selectedNt.identity}, fw ${selectedNt.firmware}).';
+    }
+    if (widget.bridgeNts.isNotEmpty) {
+      return 'Found ${widget.bridgeNts.length} disting NT(s). Select one to connect.';
+    }
+    return 'Enter bridge URL and refresh to discover disting NTs.';
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isBridgeMode =
+        widget.connectionMode == DistingConnectionMode.ntBridge;
     final currentInputDevice = _currentInputDevice;
     final currentOutputDevice = _currentOutputDevice;
-    final canConnect =
+    final currentBridgeNt = _currentBridgeNt;
+    final canConnectMidi =
         currentInputDevice != null && currentOutputDevice != null;
+    final canConnectBridge =
+        !widget.bridgeLoading &&
+        !widget.bridgeConnecting &&
+        currentBridgeNt != null &&
+        currentBridgeNt.status.canConnect &&
+        _bridgeUrlController.text.trim().isNotEmpty;
+    final canConnect = isBridgeMode ? canConnectBridge : canConnectMidi;
+    final bridgeStatus = _bridgeStatusMessage(currentBridgeNt);
+    final isBridgeError =
+        !widget.bridgeLoading &&
+        !widget.bridgeConnecting &&
+        ((widget.bridgeError != null && widget.bridgeError!.isNotEmpty) ||
+            currentBridgeNt?.status == BridgeNtStatus.absent);
 
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: FocusTraversalGroup(
-            policy: OrderedTraversalPolicy(),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Semantics(
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const actionButtonSpace = 56.0;
+                final maxRowFieldWidth = math.max(
+                  120.0,
+                  constraints.maxWidth - actionButtonSpace,
+                );
+                final midiFieldWidth = math.min(250.0, maxRowFieldWidth);
+                final bridgeFieldWidth = math.min(300.0, maxRowFieldWidth);
+
+                return FocusTraversalGroup(
+                  policy: OrderedTraversalPolicy(),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                isBridgeMode
+                                    ? 'Connect to a Disting NT via NT Bridge.'
+                                    : 'Select MIDI input and output ports, then connect.',
+                                style: theme.textTheme.headlineSmall,
+                              ),
+                            ),
+                          ),
+                          AppUpdateAction(
+                            updateService: widget.appUpdateService,
+                          ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.settings,
+                              semanticLabel: 'Settings',
+                            ),
+                            tooltip: 'Settings',
+                            onPressed: widget.onSettingsPressed,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: SegmentedButton<DistingConnectionMode>(
+                          key: const ValueKey('connection-mode-selector'),
+                          segments: const [
+                            ButtonSegment<DistingConnectionMode>(
+                              value: DistingConnectionMode.midi,
+                              label: Text('MIDI'),
+                              icon: Icon(Icons.cable),
+                            ),
+                            ButtonSegment<DistingConnectionMode>(
+                              value: DistingConnectionMode.ntBridge,
+                              label: Text('Network Bridge'),
+                              icon: Icon(Icons.lan),
+                            ),
+                          ],
+                          selected: {widget.connectionMode},
+                          onSelectionChanged: (selection) {
+                            if (selection.isEmpty) return;
+                            widget.onConnectionModeChanged(selection.first);
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      if (!isBridgeMode) ...[
+                        Row(
+                          children: [
+                            DropdownMenu<String>(
+                              key: const ValueKey('input-midi-device-dropdown'),
+                              width: midiFieldWidth,
+                              controller: _inputController,
+                              selectOnly: true,
+                              initialSelection: currentInputDevice?.id,
+                              enabled: true,
+                              label: const Text('Input MIDI Device'),
+                              dropdownMenuEntries: widget.inputDevices.map((
+                                device,
+                              ) {
+                                return DropdownMenuEntry<String>(
+                                  value: device.id,
+                                  label: device.name,
+                                );
+                              }).toList(),
+                              onSelected: (id) {
+                                widget.onSelectionChanged(
+                                  _deviceWithId(widget.inputDevices, id),
+                                  currentOutputDevice,
+                                  widget.selectedSysExId,
+                                );
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.refresh,
+                                semanticLabel: 'Refresh devices',
+                              ),
+                              tooltip: 'Refresh devices',
+                              onPressed: widget.onRefresh,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: DropdownMenu<String>(
+                            key: const ValueKey('output-midi-device-dropdown'),
+                            width: midiFieldWidth,
+                            controller: _outputController,
+                            selectOnly: true,
+                            initialSelection: currentOutputDevice?.id,
+                            enabled: true,
+                            label: const Text('Output MIDI Device'),
+                            dropdownMenuEntries: widget.outputDevices.map((
+                              device,
+                            ) {
+                              return DropdownMenuEntry<String>(
+                                value: device.id,
+                                label: device.name,
+                              );
+                            }).toList(),
+                            onSelected: (id) {
+                              widget.onSelectionChanged(
+                                currentInputDevice,
+                                _deviceWithId(widget.outputDevices, id),
+                                widget.selectedSysExId,
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: DropdownMenu<int>(
+                            width: midiFieldWidth,
+                            controller: _sysExIdController,
+                            // Search text is not a committed SysEx ID. Show selections only.
+                            selectOnly: true,
+                            initialSelection: widget.selectedSysExId,
+                            label: const Text("Device ID"),
+                            dropdownMenuEntries: List.generate(128, (index) {
+                              return DropdownMenuEntry<int>(
+                                value: index,
+                                label: index.toString(),
+                              );
+                            }),
+                            onSelected: (id) {
+                              if (id == null) return;
+                              widget.onSelectionChanged(
+                                currentInputDevice,
+                                currentOutputDevice,
+                                id,
+                              );
+                            },
+                          ),
+                        ),
+                      ] else ...[
+                        Row(
+                          children: [
+                            SizedBox(
+                              width: bridgeFieldWidth,
+                              child: DigitShortcutBlocker(
+                                child: TextField(
+                                  key: const ValueKey('bridge-url-field'),
+                                  controller: _bridgeUrlController,
+                                  decoration: const InputDecoration(
+                                    border: OutlineInputBorder(),
+                                    labelText: 'Bridge URL',
+                                    hintText: SettingsService.defaultBridgeUrl,
+                                  ),
+                                  keyboardType: TextInputType.url,
+                                  onChanged: (value) {
+                                    widget.onBridgeSelectionChanged(url: value);
+                                  },
+                                  onSubmitted: (_) {
+                                    widget.onBridgeDiscover(
+                                      _bridgeUrlController.text,
+                                      _bridgeTokenController.text,
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              key: const ValueKey('bridge-discover-button'),
+                              tooltip: widget.bridgeLoading
+                                  ? 'Discovering NTs...'
+                                  : 'Discover NTs',
+                              onPressed:
+                                  widget.bridgeLoading ||
+                                      widget.bridgeConnecting
+                                  ? null
+                                  : () => widget.onBridgeDiscover(
+                                      _bridgeUrlController.text,
+                                      _bridgeTokenController.text,
+                                    ),
+                              icon: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: widget.bridgeLoading
+                                    ? const CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        semanticsLabel: 'Discovering NTs',
+                                      )
+                                    : const Icon(
+                                        Icons.refresh,
+                                        semanticLabel: 'Discover NTs',
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: SizedBox(
+                            width: bridgeFieldWidth,
+                            child: DigitShortcutBlocker(
+                              child: TextField(
+                                key: const ValueKey('bridge-token-field'),
+                                controller: _bridgeTokenController,
+                                obscureText: _obscureBridgeToken,
+                                decoration: InputDecoration(
+                                  border: const OutlineInputBorder(),
+                                  labelText: 'Bearer Token (optional)',
+                                  hintText: 'Required for remote bridges',
+                                  suffixIcon: IconButton(
+                                    icon: Icon(
+                                      _obscureBridgeToken
+                                          ? Icons.visibility
+                                          : Icons.visibility_off,
+                                      semanticLabel: _obscureBridgeToken
+                                          ? 'Show bearer token'
+                                          : 'Hide bearer token',
+                                    ),
+                                    tooltip: _obscureBridgeToken
+                                        ? 'Show token'
+                                        : 'Hide token',
+                                    onPressed: () {
+                                      setState(() {
+                                        _obscureBridgeToken =
+                                            !_obscureBridgeToken;
+                                      });
+                                    },
+                                  ),
+                                ),
+                                onChanged: (value) {
+                                  widget.onBridgeSelectionChanged(token: value);
+                                },
+                                onSubmitted: (_) {
+                                  widget.onBridgeDiscover(
+                                    _bridgeUrlController.text,
+                                    _bridgeTokenController.text,
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: DropdownMenu<String>(
+                            key: const ValueKey('bridge-nt-dropdown'),
+                            width: bridgeFieldWidth,
+                            controller: _bridgeNtController,
+                            selectOnly: true,
+                            initialSelection: currentBridgeNt?.name,
+                            enabled:
+                                widget.bridgeNts.isNotEmpty &&
+                                !widget.bridgeConnecting,
+                            label: const Text('Bridge NT'),
+                            dropdownMenuEntries: widget.bridgeNts.map((nt) {
+                              return DropdownMenuEntry<String>(
+                                value: nt.name,
+                                label: nt.dropdownLabel,
+                                enabled: nt.status.canConnect,
+                              );
+                            }).toList(),
+                            onSelected: (name) {
+                              if (name == null) return;
+                              widget.onBridgeSelectionChanged(
+                                selectedNtName: name,
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 24,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Tooltip(
+                                message: bridgeStatus,
+                                child: Text(
+                                  bridgeStatus,
+                                  key: const ValueKey('bridge-status-text'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: isBridgeError
+                                        ? colorScheme.error
+                                        : colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 24),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          FilledButton.icon(
+                            icon: SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: isBridgeMode && widget.bridgeConnecting
+                                  ? const CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      semanticsLabel: 'Connecting to bridge NT',
+                                    )
+                                  : const Icon(Icons.link, size: 18),
+                            ),
+                            label: const Text('Connect'),
+                            onPressed: canConnect
+                                ? () {
+                                    if (isBridgeMode) {
+                                      widget.onBridgeConnect(
+                                        _bridgeUrlController.text,
+                                        _bridgeTokenController.text,
+                                        currentBridgeNt!.name,
+                                      );
+                                    } else {
+                                      widget.onDeviceSelected(
+                                        currentInputDevice!,
+                                        currentOutputDevice!,
+                                        widget.selectedSysExId,
+                                      );
+                                    }
+                                  }
+                                : null,
+                          ),
+                          if (widget.onFirmwarePressed != null)
+                            Tooltip(
+                              message: isBridgeMode
+                                  ? 'Firmware updates require a direct USB connection'
+                                  : '',
+                              child: OutlinedButton.icon(
+                                icon: const Icon(Icons.system_update),
+                                label: const Text('Firmware'),
+                                onPressed: isBridgeMode
+                                    ? null
+                                    : () => widget.onFirmwarePressed?.call(
+                                        null,
+                                        currentInputDevice,
+                                        currentOutputDevice,
+                                        widget.selectedSysExId,
+                                      ),
+                              ),
+                            ),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.cloud_off),
+                            label: const Text('Offline'),
+                            onPressed: widget.canWorkOffline
+                                ? widget.onOfflinePressed
+                                : null,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      const Divider(),
+                      const SizedBox(height: 16),
+                      Semantics(
                         header: true,
                         child: Text(
-                          'Select MIDI input and output ports, then connect.',
-                          style: theme.textTheme.headlineSmall,
+                          "No Disting? Try the demo:",
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                    ),
-                    AppUpdateAction(updateService: widget.appUpdateService),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.settings,
-                        semanticLabel: 'Settings',
-                      ),
-                      tooltip: 'Settings',
-                      onPressed: widget.onSettingsPressed,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    DropdownMenu<String>(
-                      key: const ValueKey('input-midi-device-dropdown'),
-                      width: 250,
-                      controller: _inputController,
-                      selectOnly: true,
-                      initialSelection: currentInputDevice?.id,
-                      enabled: true,
-                      label: const Text('Input MIDI Device'),
-                      dropdownMenuEntries: widget.inputDevices.map((device) {
-                        return DropdownMenuEntry<String>(
-                          value: device.id,
-                          label: device.name,
-                        );
-                      }).toList(),
-                      onSelected: (id) {
-                        widget.onSelectionChanged(
-                          _deviceWithId(widget.inputDevices, id),
-                          currentOutputDevice,
-                          widget.selectedSysExId,
-                        );
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.refresh,
-                        semanticLabel: 'Refresh devices',
-                      ),
-                      tooltip: 'Refresh devices',
-                      onPressed: widget.onRefresh,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                DropdownMenu<String>(
-                  key: const ValueKey('output-midi-device-dropdown'),
-                  width: 250,
-                  controller: _outputController,
-                  selectOnly: true,
-                  initialSelection: currentOutputDevice?.id,
-                  enabled: true,
-                  label: const Text('Output MIDI Device'),
-                  dropdownMenuEntries: widget.outputDevices.map((device) {
-                    return DropdownMenuEntry<String>(
-                      value: device.id,
-                      label: device.name,
-                    );
-                  }).toList(),
-                  onSelected: (id) {
-                    widget.onSelectionChanged(
-                      currentInputDevice,
-                      _deviceWithId(widget.outputDevices, id),
-                      widget.selectedSysExId,
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                DropdownMenu<int>(
-                  width: 250,
-                  controller: _sysExIdController,
-                  // Search text is not a committed SysEx ID. Show selections only.
-                  selectOnly: true,
-                  initialSelection: widget.selectedSysExId,
-                  label: const Text("Device ID"),
-                  dropdownMenuEntries: List.generate(128, (index) {
-                    return DropdownMenuEntry<int>(
-                      value: index,
-                      label: index.toString(),
-                    );
-                  }),
-                  onSelected: (id) {
-                    if (id == null) return;
-                    widget.onSelectionChanged(
-                      currentInputDevice,
-                      currentOutputDevice,
-                      id,
-                    );
-                  },
-                ),
-                const SizedBox(height: 32),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    FilledButton.icon(
-                      icon: const Icon(Icons.link),
-                      label: const Text('Connect'),
-                      onPressed: canConnect
-                          ? () => widget.onDeviceSelected(
-                              currentInputDevice,
-                              currentOutputDevice,
-                              widget.selectedSysExId,
-                            )
-                          : null,
-                    ),
-                    if (widget.onFirmwarePressed != null)
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.system_update),
-                        label: const Text('Firmware'),
-                        onPressed: () => widget.onFirmwarePressed?.call(
-                          null,
-                          currentInputDevice,
-                          currentOutputDevice,
-                          widget.selectedSysExId,
+                      const SizedBox(height: 12),
+                      Semantics(
+                        hint: 'Try the app with simulated algorithms, no hardware needed',
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.play_arrow),
+                          onPressed: widget.onDemoPressed,
+                          label: const Text('Demo Mode'),
                         ),
                       ),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.cloud_off),
-                      label: const Text('Offline'),
-                      onPressed: widget.canWorkOffline
-                          ? widget.onOfflinePressed
-                          : null,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                const Divider(),
-                const SizedBox(height: 16),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    "No Disting? Try the demo:",
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 12),
-                Semantics(
-                  hint: 'Try the app with simulated algorithms, no hardware needed',
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.play_arrow),
-                    onPressed: widget.onDemoPressed,
-                    label: const Text('Demo Mode'),
-                  ),
-                ),
-              ],
+                );
+              },
             ),
           ),
         ),

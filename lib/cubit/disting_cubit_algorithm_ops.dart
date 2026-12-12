@@ -20,6 +20,7 @@ class AlgorithmAddBypassFailedException implements Exception {
 }
 
 mixin _DistingCubitAlgorithmOps on _DistingCubitBase {
+  Duration get _algorithmMoveVerificationDelay;
   void ensureCvRoutingOrderChangeSafe({int? fromSlot, int? toSlot});
   static const _bypassParameterNumber = 0;
   static const _bypassEnabledValue = 1;
@@ -978,7 +979,7 @@ mixin _DistingCubitAlgorithmOps on _DistingCubitBase {
 
     // 3. Verification
     _moveVerificationOperation = CancelableOperation.fromFuture(
-      Future.delayed(const Duration(seconds: 2), () async {
+      Future.delayed(_algorithmMoveVerificationDelay, () async {
         // Check if state is still synchronized before proceeding
         if (isClosed || state is! DistingStateSynchronized) return;
         final verificationState = state as DistingStateSynchronized;
@@ -1025,25 +1026,9 @@ mixin _DistingCubitAlgorithmOps on _DistingCubitBase {
                 );
 
             emit(
-              DistingState.synchronized(
-                disting: verificationState.disting,
-                // Keep manager and other state
-                distingVersion: verificationState.distingVersion,
-                firmwareVersion: verificationState.firmwareVersion,
-                deviceIoProfile: verificationState.deviceIoProfile,
-                presetName: verificationState.presetName,
-                // Use existing preset name
-                algorithms: verificationState.algorithms,
+              verificationState.copyWith(
                 slots: preservedActualSlots,
-                // Use actual slots
-                unitStrings: verificationState.unitStrings,
-                inputDevice: verificationState.inputDevice,
-                outputDevice: verificationState.outputDevice,
-                screenshot: verificationState.screenshot,
                 loading: false,
-                demo: verificationState.demo,
-                offline: verificationState.offline,
-                isDirty: verificationState.isDirty,
               ),
             );
             _rebuildCcLookup();
@@ -1119,7 +1104,7 @@ mixin _DistingCubitAlgorithmOps on _DistingCubitBase {
 
     // 3. Verification
     _moveVerificationOperation = CancelableOperation.fromFuture(
-      Future.delayed(const Duration(seconds: 2), () async {
+      Future.delayed(_algorithmMoveVerificationDelay, () async {
         if (isClosed || state is! DistingStateSynchronized) return;
         final verificationState = state as DistingStateSynchronized;
 
@@ -1162,25 +1147,9 @@ mixin _DistingCubitAlgorithmOps on _DistingCubitBase {
                 );
 
             emit(
-              DistingState.synchronized(
-                disting: verificationState.disting,
-                // Keep manager and other state
-                distingVersion: verificationState.distingVersion,
-                firmwareVersion: verificationState.firmwareVersion,
-                deviceIoProfile: verificationState.deviceIoProfile,
-                presetName: verificationState.presetName,
-                // Use existing preset name
-                algorithms: verificationState.algorithms,
+              verificationState.copyWith(
                 slots: preservedActualSlots,
-                // Use actual slots
-                unitStrings: verificationState.unitStrings,
-                inputDevice: verificationState.inputDevice,
-                outputDevice: verificationState.outputDevice,
-                screenshot: verificationState.screenshot,
                 loading: false,
-                demo: verificationState.demo,
-                offline: verificationState.offline,
-                isDirty: verificationState.isDirty,
               ),
             );
             _rebuildCcLookup();

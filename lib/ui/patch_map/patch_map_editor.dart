@@ -30,17 +30,22 @@ class PatchMapAlgorithmView extends StatelessWidget {
       if (manager == null || manager is! PatchMapTransport) {
         return const Center(child: Text('Connect to NT'));
       }
-      final cacheKey =
-          state is DistingStateSynchronized &&
-              manager is DistingMidiManager &&
-              state.inputDevice != null &&
-              state.outputDevice != null
-          ? jsonEncode([
-              state.inputDevice!.id,
-              state.outputDevice!.id,
-              manager.sysExId,
-            ])
-          : null;
+      final cacheKey = switch ((state, manager)) {
+        (
+          DistingStateSynchronized(
+            inputDevice: final input?,
+            outputDevice: final output?,
+          ),
+          DistingMidiManager(sysExId: final sysExId),
+        ) =>
+          jsonEncode([input.id, output.id, sysExId]),
+        (
+          DistingStateSynchronized(bridgeNt: final nt?, bridgeUrl: final url?),
+          DistingMidiManager(sysExId: final sysExId),
+        ) =>
+          jsonEncode(['nt-bridge', url, nt.name, sysExId]),
+        _ => null,
+      };
       return PatchMapEditor(
         key: ValueKey((
           manager,

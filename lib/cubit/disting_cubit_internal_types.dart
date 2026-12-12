@@ -15,11 +15,15 @@ final class _RespecificationLifetime {
     required this.algorithmGuid,
   }) : disting = state.disting,
        inputDevice = state.inputDevice,
-       outputDevice = state.outputDevice;
+       outputDevice = state.outputDevice,
+       bridgeNt = state.bridgeNt,
+       bridgeUrl = state.bridgeUrl;
 
   final IDistingMidiManager disting;
   final MidiDevice? inputDevice;
   final MidiDevice? outputDevice;
+  final BridgeNtInfo? bridgeNt;
+  final String? bridgeUrl;
   final int slotIndex;
   final String algorithmGuid;
   final DistingRequestCancellation cancellation = DistingRequestCancellation();
@@ -30,6 +34,8 @@ final class _RespecificationLifetime {
         !identical(candidate.disting, disting) ||
         !identical(candidate.inputDevice, inputDevice) ||
         !identical(candidate.outputDevice, outputDevice) ||
+        candidate.bridgeNt != bridgeNt ||
+        candidate.bridgeUrl != bridgeUrl ||
         slotIndex < 0 ||
         slotIndex >= candidate.slots.length) {
       return false;

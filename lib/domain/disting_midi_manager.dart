@@ -20,6 +20,8 @@ import 'package:nt_helper/domain/memory_query_input.dart';
 import 'package:nt_helper/domain/request_key.dart';
 import 'package:nt_helper/domain/sd_card_operation.dart';
 import 'package:nt_helper/domain/sd_card_file_activity.dart';
+import 'package:nt_helper/domain/transport/disting_transport.dart';
+import 'package:nt_helper/domain/transport/midi_disting_transport.dart';
 import 'package:nt_helper/domain/sysex/requests/add_algorithm.dart';
 import 'package:nt_helper/domain/sysex/requests/execute_lua.dart';
 import 'package:nt_helper/domain/sysex/requests/install_lua.dart';
@@ -300,26 +302,45 @@ class DistingMidiManager
   });
 
   // Implement interface
+  final DistingTransport _transport;
+  final bool _disposeOwnedTransport;
   final DistingMessageScheduler _scheduler;
   @override
   final SdCardFileActivity fileActivity;
   final int sysExId;
   String? _firmwareVersion;
 
+  String get endpointId => _transport.endpointId;
+  bool get supportsFirmwareUpdate => _transport.supportsFirmwareUpdate;
+
   DistingMidiManager({
     required MidiCommand midiCommand,
     required MidiDevice inputDevice,
     required MidiDevice outputDevice,
+    required int sysExId,
+  }) : this.fromTransport(
+         transport: MidiDistingTransport(
+           midiCommand: midiCommand,
+           inputDevice: inputDevice,
+           outputDevice: outputDevice,
+         ),
+         sysExId: sysExId,
+         ownsTransport: true,
+       );
+
+  DistingMidiManager.fromTransport({
+    required DistingTransport transport,
     required this.sysExId,
-  }) : fileActivity = SdCardFileActivity.forEndpoint(
-         midiCommand,
-         inputDevice.id,
+    bool ownsTransport = false,
+  }) : _transport = transport,
+       _disposeOwnedTransport = ownsTransport,
+       fileActivity = SdCardFileActivity.forEndpoint(
+         transport.attributionScope,
+         transport.endpointId,
          sysExId,
        ),
-       _scheduler = DistingMessageScheduler(
-         midiCommand: midiCommand,
-         inputDevice: inputDevice,
-         outputDevice: outputDevice,
+       _scheduler = DistingMessageScheduler.fromTransport(
+         transport: transport,
          sysExId: sysExId,
          messageInterval: Duration(
            milliseconds: SettingsService().interMessageDelay,
@@ -404,6 +425,9 @@ class DistingMidiManager
   void _dispose({bool darwinEndpointsRemoved = false}) {
     _scheduler.clearCcCallback();
     _scheduler.dispose(darwinEndpointsRemoved: darwinEndpointsRemoved);
+    if (_disposeOwnedTransport) {
+      _transport.dispose();
+    }
   }
 
   @override

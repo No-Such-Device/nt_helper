@@ -288,6 +288,8 @@ class _SlotStateDelegate {
         !identical(currentState.disting, disting) ||
         !identical(currentState.inputDevice, startingState.inputDevice) ||
         !identical(currentState.outputDevice, startingState.outputDevice) ||
+        currentState.bridgeNt != startingState.bridgeNt ||
+        currentState.bridgeUrl != startingState.bridgeUrl ||
         currentState.slots.length != slotIdentities.length ||
         (lifetime != null &&
             !_cubit._isCurrentRespecificationLifetime(lifetime))) {

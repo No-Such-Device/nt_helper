@@ -129,41 +129,11 @@ class _StepSequencerViewState extends State<StepSequencerView> {
       return BlocBuilder<DistingCubit, DistingState>(
         builder: (context, state) {
           // Determine if we're offline
-          final isOffline = state.maybeWhen(
-            connected: (
-              disting,
-              inputDevice,
-              outputDevice,
-              offline,
-              loading,
-              syncStatus,
-              syncProgress,
-            ) => offline,
-            synchronized: (
-              disting,
-              distingVersion,
-              firmwareVersion,
-              deviceIoProfile,
-              presetName,
-              algorithms,
-              slots,
-              unitStrings,
-              inputDevice,
-              outputDevice,
-              loading,
-              offline,
-              screenshot,
-              demo,
-              videoStream,
-              availableFirmwareUpdate,
-              perfPageItems,
-              isDirty,
-              renameConfirmationName,
-              algorithmLibraryLoading,
-              algorithmLibraryError,
-            ) => offline,
-            orElse: () => false,
-          );
+          final isOffline = switch (state) {
+            DistingStateConnected(:final offline) => offline,
+            DistingStateSynchronized(:final offline) => offline,
+            _ => false,
+          };
 
           // Update sync status based on offline state
           final effectiveSyncStatus = isOffline

@@ -60,6 +60,8 @@ const Map<String, Object> _nonDefaultSeeds = {
   'theme_seed_argb': 0xFF6750A4,
   'auto_center_on_selection': false,
   'show_backward_connections': false,
+  'nt_bridge_url': 'http://bridge.local:3848',
+  'nt_bridge_token': 'secret-bridge-token',
 };
 
 void main() {
@@ -298,6 +300,8 @@ void main() {
         settings.allowCodexAuthRefresh,
         SettingsService.defaultAllowCodexAuthRefresh,
       );
+      expect(settings.bridgeUrl, SettingsService.defaultBridgeUrl);
+      expect(settings.bridgeToken, SettingsService.defaultBridgeToken);
       expect(settings.chatLocalDirectory, isNull);
       expect(settings.allowedFileRoots, isEmpty);
       expect(settings.dismissedUpdateVersion, isNull);
@@ -655,5 +659,93 @@ void main() {
             'restore the missing constants.',
       );
     }, tags: ['regression']);
+  });
+
+  group('SettingsDialog NT Bridge accessibility and layout stability', () {
+    testWidgets(
+      'labels fields, marks section headers, and reserves bridge URL validation space without shifting controls',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        await SettingsService().init();
+        await tester.binding.setSurfaceSize(const Size(1200, 1000));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          const MaterialApp(home: Scaffold(body: SettingsDialog())),
+        );
+        await tester.pump();
+        final semantics = tester.ensureSemantics();
+
+        final urlField = find.byKey(
+          const ValueKey('settings-bridge-url-field'),
+        );
+        final tokenField = find.byKey(
+          const ValueKey('settings-bridge-token-field'),
+        );
+        final saveButton = find.widgetWithText(FilledButton, 'Save');
+        final cancelButton = find.widgetWithText(TextButton, 'Cancel');
+
+        await tester.ensureVisible(tokenField);
+        await tester.pump();
+
+        // Headers are marked semantically as headers.
+        final urlHeader = find.descendant(
+          of: find.byType(SettingsDialog),
+          matching: find.text('NT Bridge URL'),
+        );
+        expect(
+          tester.getSemantics(urlHeader.first).flagsCollection.isHeader,
+          isTrue,
+        );
+        final tokenHeader = find.descendant(
+          of: find.byType(SettingsDialog),
+          matching: find.text('NT Bridge Bearer Token'),
+        );
+        expect(
+          tester.getSemantics(tokenHeader.first).flagsCollection.isHeader,
+          isTrue,
+        );
+
+        // Token visibility toggle has accessible label and toggles obscureText.
+        expect(
+          find.bySemanticsLabel('Show NT Bridge bearer token'),
+          findsOneWidget,
+        );
+        await tester.tap(find.bySemanticsLabel('Show NT Bridge bearer token'));
+        await tester.pump();
+        expect(
+          find.bySemanticsLabel('Hide NT Bridge bearer token'),
+          findsOneWidget,
+        );
+
+        // Record geometry before triggering bridge URL validation error.
+        final tokenRectBefore = tester.getRect(tokenField);
+        final saveRectBefore = tester.getRect(saveButton);
+        final cancelRectBefore = tester.getRect(cancelButton);
+
+        await tester.enterText(urlField, 'ftp://invalid-bridge');
+        await tester.tap(saveButton);
+        await tester.pump();
+
+        expect(
+          find.text('Please enter a valid http:// or https:// URL'),
+          findsOneWidget,
+        );
+        expect(tester.getRect(tokenField), tokenRectBefore);
+        expect(tester.getRect(saveButton), saveRectBefore);
+        expect(tester.getRect(cancelButton), cancelRectBefore);
+
+        // Enter valid bridge settings and save.
+        await tester.enterText(urlField, 'http://192.168.1.50:3848');
+        await tester.enterText(tokenField, 'my-secret-token');
+        await tester.tap(saveButton);
+        await tester.pumpAndSettle();
+
+        expect(SettingsService().bridgeUrl, 'http://192.168.1.50:3848');
+        expect(SettingsService().bridgeToken, 'my-secret-token');
+        semantics.dispose();
+      },
+      tags: ['regression'],
+    );
   });
 }

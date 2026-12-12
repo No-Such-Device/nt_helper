@@ -33,6 +33,10 @@ import 'package:nt_helper/domain/offline_disting_midi_manager.dart';
 import 'package:nt_helper/domain/parameter_update_queue.dart';
 import 'package:nt_helper/domain/sd_card_operation.dart';
 import 'package:nt_helper/domain/sysex/preset_data_codec.dart';
+import 'package:nt_helper/domain/transport/disting_transport.dart';
+import 'package:nt_helper/domain/transport/nt_bridge_client.dart';
+import 'package:nt_helper/domain/transport/nt_bridge_models.dart';
+import 'package:nt_helper/domain/transport/nt_bridge_transport.dart';
 import 'package:nt_helper/mcp/utils/bus_mapping.dart';
 import 'package:nt_helper/models/algorithm_respecification.dart';
 import 'package:nt_helper/models/bus_name_edit.dart';
@@ -222,11 +226,25 @@ class DistingCubit extends _DistingCubitBase
     this.database, {
     MidiCommand? midiCommand,
     MidiCommand Function()? midiCommandFactory,
+    NtBridgeClient? bridgeClient,
+    DistingTransport Function({
+      required BridgeConnectionConfig config,
+      required BridgeNtInfo ntInfo,
+    })?
+    bridgeTransportFactory,
+    Duration bridgeReconnectPollInterval = const Duration(seconds: 2),
+    Duration moveVerificationDelay = const Duration(seconds: 2),
     bool? isWindowsOverride,
     bool? isLinuxOverride,
     Future<void> Function(Duration)? pacingDelay,
   }) : _prefs = SharedPreferences.getInstance(),
        _midiCommandFactory = midiCommandFactory ?? createNativeMidiCommand,
+       _bridgeClient = bridgeClient ?? NtBridgeClient(),
+       _ownsBridgeClient = bridgeClient == null,
+       _bridgeTransportFactory =
+           bridgeTransportFactory ?? _defaultBridgeTransportFactory,
+       _reconnectPollInterval = bridgeReconnectPollInterval,
+       _algorithmMoveVerificationDelay = moveVerificationDelay,
        _isWindows = isWindowsOverride ?? Platform.isWindows,
        _isLinux = isLinuxOverride ?? Platform.isLinux,
        _pacingDelay = pacingDelay ?? Future<void>.delayed,
@@ -235,6 +253,11 @@ class DistingCubit extends _DistingCubitBase
         database.metadataDao; // Initialize DAO using public database field
     _midiCommand = midiCommand ?? _midiCommandFactory();
   }
+
+  static DistingTransport _defaultBridgeTransportFactory({
+    required BridgeConnectionConfig config,
+    required BridgeNtInfo ntInfo,
+  }) => NtBridgeTransport(config: config, ntInfo: ntInfo);
 
   @override
   void onChange(Change<DistingState> change) {
@@ -245,6 +268,16 @@ class DistingCubit extends _DistingCubitBase
   }
 
   final MidiCommand Function() _midiCommandFactory;
+  final NtBridgeClient _bridgeClient;
+  final bool _ownsBridgeClient;
+  final DistingTransport Function({
+    required BridgeConnectionConfig config,
+    required BridgeNtInfo ntInfo,
+  })
+  _bridgeTransportFactory;
+  final Duration _reconnectPollInterval;
+  @override
+  final Duration _algorithmMoveVerificationDelay;
   final bool _isWindows;
   final bool _isLinux;
   final Future<void> Function(Duration) _pacingDelay;
@@ -269,38 +302,31 @@ class DistingCubit extends _DistingCubitBase
 
   /// Stream of video state updates from the cubit's state
   Stream<VideoStreamState?> get videoStreamState => stream.map(
-    (state) => state.maybeWhen(
-      synchronized: (
-        disting,
-        distingVersion,
-        firmwareVersion,
-        deviceIoProfile,
-        presetName,
-        algorithms,
-        slots,
-        unitStrings,
-        inputDevice,
-        outputDevice,
-        loading,
-        offline,
-        screenshot,
-        demo,
-        videoStream,
-        availableFirmwareUpdate,
-        perfPageItems,
-        isDirty,
-        renameConfirmationName,
-        algorithmLibraryLoading,
-        algorithmLibraryError,
-      ) => videoStream,
-      orElse: () => null,
-    ),
+    (state) => state is DistingStateSynchronized ? state.videoStream : null,
   );
 
   // Added: Store last known online connection details
   MidiDevice? _lastOnlineInputDevice;
   MidiDevice? _lastOnlineOutputDevice;
   int? _lastOnlineSysExId;
+  BridgeConnectionConfig? _lastOnlineBridgeConfig;
+  BridgeNtInfo? _lastOnlineBridgeNt;
+
+  /// Whether the active online session is connected through an NT Bridge tunnel.
+  bool get isBridgeConnection => switch (state) {
+    DistingStateConnected(bridgeNt: final nt, offline: false) => nt != null,
+    DistingStateSynchronized(bridgeNt: final nt, offline: false, demo: false) =>
+      nt != null,
+    _ => false,
+  };
+
+  @visibleForTesting
+  Future<void> flushBridgePreferences() =>
+      _connectionDelegate.flushBridgePreferences();
+
+  @visibleForTesting
+  bool get isTransportDisconnected =>
+      _connectionDelegate.isTransportDisconnected;
 
   @override
   Future<void> close() async {
@@ -327,6 +353,9 @@ class DistingCubit extends _DistingCubitBase
     await _monitoringDelegate.dispose();
 
     _firmwareVersionService.dispose();
+    if (_ownsBridgeClient) {
+      _bridgeClient.dispose();
+    }
 
     return super.close();
   }
@@ -362,6 +391,30 @@ class DistingCubit extends _DistingCubitBase
       outputDevice: outputDevice,
       sysExId: sysExId,
     );
+  }
+
+  void setConnectionMode(DistingConnectionMode mode) {
+    _connectionDelegate.setConnectionMode(mode);
+  }
+
+  void updateBridgeSelection({
+    String? url,
+    String? token,
+    String? selectedNtName,
+  }) {
+    _connectionDelegate.updateBridgeSelection(
+      url: url,
+      token: token,
+      selectedNtName: selectedNtName,
+    );
+  }
+
+  Future<void> discoverBridgeNts({String? url, String? token}) {
+    return _connectionDelegate.discoverBridgeNts(url: url, token: token);
+  }
+
+  Future<void> syncBridgeSettingsFromService() {
+    return _connectionDelegate.syncBridgeSettingsFromService();
   }
 
   void _stopMidiSetupListener() {
@@ -496,6 +549,19 @@ class DistingCubit extends _DistingCubitBase
       inputDevice,
       outputDevice,
       sysExId,
+    );
+  }
+
+  Future<void> connectToBridge({
+    required String url,
+    String? token,
+    required String ntName,
+  }) async {
+    _cancelRespecificationForConnectionChange();
+    return _connectionDelegate.connectToBridge(
+      url: url,
+      token: token,
+      ntName: ntName,
     );
   }
 
