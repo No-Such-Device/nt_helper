@@ -2243,24 +2243,40 @@ class _ConnectionDelegate {
 
   Future<void> flushBridgePreferences() => _bridgePersistChain;
 
+  Future<void> _persistBridgeSnapshotAfter({
+    required Future<void> previousWrite,
+    required DistingConnectionMode mode,
+    required String url,
+    required String token,
+    required String? selectedNtName,
+    required int revision,
+  }) async {
+    try {
+      await previousWrite;
+    } catch (_) {}
+    if (_bridgePersistRevision != revision) return;
+    try {
+      await _writeBridgeSnapshotToPrefs(
+        mode: mode,
+        url: url,
+        token: token,
+        selectedNtName: selectedNtName,
+        expectedRevision: revision,
+      );
+    } catch (_) {}
+  }
+
   Future<void> _schedulePersistBridgeSnapshot() {
     final revision = ++_bridgePersistRevision;
-    final mode = _connectionMode;
-    final url = _bridgeUrl;
-    final token = _bridgeToken;
-    final selectedNtName = _selectedBridgeNtName;
-    final writeFuture = _bridgePersistChain
-        .then((_) async {
-          if (_bridgePersistRevision != revision) return;
-          await _writeBridgeSnapshotToPrefs(
-            mode: mode,
-            url: url,
-            token: token,
-            selectedNtName: selectedNtName,
-            expectedRevision: revision,
-          );
-        })
-        .catchError((Object _) {});
+    final previousWrite = _bridgePersistChain;
+    final writeFuture = _persistBridgeSnapshotAfter(
+      previousWrite: previousWrite,
+      mode: _connectionMode,
+      url: _bridgeUrl,
+      token: _bridgeToken,
+      selectedNtName: _selectedBridgeNtName,
+      revision: revision,
+    );
     _bridgePersistChain = writeFuture;
     return writeFuture;
   }
