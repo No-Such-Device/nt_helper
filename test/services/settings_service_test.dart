@@ -60,6 +60,8 @@ const Map<String, Object> _nonDefaultSeeds = {
   'theme_seed_argb': 0xFF6750A4,
   'auto_center_on_selection': false,
   'show_backward_connections': false,
+  'nt_bridge_url': 'http://bridge.local:3848',
+  'nt_bridge_token': 'secret-bridge-token',
 };
 
 void main() {
@@ -298,6 +300,8 @@ void main() {
         settings.allowCodexAuthRefresh,
         SettingsService.defaultAllowCodexAuthRefresh,
       );
+      expect(settings.bridgeUrl, SettingsService.defaultBridgeUrl);
+      expect(settings.bridgeToken, SettingsService.defaultBridgeToken);
       expect(settings.chatLocalDirectory, isNull);
       expect(settings.allowedFileRoots, isEmpty);
       expect(settings.dismissedUpdateVersion, isNull);

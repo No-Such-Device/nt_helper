@@ -2072,18 +2072,30 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
           if (isWideScreen && !isMobile)
             BlocBuilder<DistingCubit, DistingState>(
               buildWhen: (previous, current) {
-                // Only rebuild when availableFirmwareUpdate changes
+                // Rebuild when firmware update availability or bridge metadata changes
                 final prevUpdate = previous is DistingStateSynchronized
                     ? previous.availableFirmwareUpdate
                     : null;
                 final currUpdate = current is DistingStateSynchronized
                     ? current.availableFirmwareUpdate
                     : null;
-                return prevUpdate != currUpdate;
+                final prevBridge = previous is DistingStateSynchronized
+                    ? (previous.bridgeNt, previous.bridgeUrl)
+                    : (null, null);
+                final currBridge = current is DistingStateSynchronized
+                    ? (current.bridgeNt, current.bridgeUrl)
+                    : (null, null);
+                return prevUpdate != currUpdate || prevBridge != currBridge;
               },
               builder: (context, state) {
                 final updateAvailable = state is DistingStateSynchronized
                     ? state.availableFirmwareUpdate
+                    : null;
+                final bridgeNt = state is DistingStateSynchronized
+                    ? state.bridgeNt
+                    : null;
+                final bridgeUrl = state is DistingStateSynchronized
+                    ? state.bridgeUrl
                     : null;
                 final isDesktop =
                     Platform.isMacOS || Platform.isWindows || Platform.isLinux;
@@ -2128,12 +2140,35 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
                         updateAvailable != null &&
                         isDesktop)
                       const SizedBox(width: 4),
+                    if (bridgeNt != null) ...[
+                      Tooltip(
+                        message:
+                            'Connected via NT Bridge (${bridgeUrl ?? 'network'})',
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.lan,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary,
+                              semanticLabel: 'NT Bridge connection',
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              bridgeNt.name,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     DistingVersion(
                       distingVersion: widget.distingVersion,
                       requiredVersion: Constants.requiredDistingVersion,
                       firmwareVersion: widget.firmwareVersion,
                       firmwareDate: widget.firmwareVersion.date,
-                      onTap: kPlayStoreBuild
+                      onTap: kPlayStoreBuild || bridgeNt != null
                           ? null
                           : isDesktop
                           ? () {
@@ -2437,9 +2472,14 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
         }
       },
       itemBuilder: (popupCtx) {
-        // Get offline status here for menu items that need it
+        // Get offline and bridge status here for menu items that need it
         final isOffline = switch (cubit.state) {
           DistingStateSynchronized(offline: final o) => o,
+          _ => false,
+        };
+        final isBridgeConnection = switch (cubit.state) {
+          DistingStateSynchronized(bridgeNt: final nt, offline: false) =>
+            nt != null,
           _ => false,
         };
         return [
@@ -2664,6 +2704,7 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
                     if (result == true && popupCtx.mounted) {
                       // Ensure context is still valid
                       await McpServerService.instance.applySettings();
+                      await cubit.syncBridgeSettingsFromService();
                     } else {}
                   },
             child: const Row(
@@ -2728,8 +2769,8 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
                   ipadFirmwareV2Enabled))
             PopupMenuItem(
               value: 'firmware',
-              enabled: !widget.loading,
-              onTap: widget.loading
+              enabled: !widget.loading && !isBridgeConnection,
+              onTap: widget.loading || isBridgeConnection
                   ? null
                   : () {
                       final distingCubit = popupCtx.read<DistingCubit>();
@@ -2743,9 +2784,14 @@ class _SynchronizedScreenState extends State<SynchronizedScreen>
                         ),
                       );
                     },
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [Text('Firmware'), Icon(Icons.system_update)],
+              child: Tooltip(
+                message: isBridgeConnection
+                    ? 'Firmware updates require a direct USB connection'
+                    : '',
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [Text('Firmware'), Icon(Icons.system_update)],
+                ),
               ),
             ),
           // About: Always enabled (Fix context usage for Theme)

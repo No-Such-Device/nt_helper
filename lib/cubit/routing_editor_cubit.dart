@@ -172,71 +172,43 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
 
   /// Process incoming DistingState and update routing editor state accordingly
   void _processDistingState(DistingState distingState) {
-    distingState.when(
-      initial: () => emit(const RoutingEditorState.initial()),
-      selectDevice: (
-        inputDevices,
-        outputDevices,
-        canWorkOffline,
-        selectedInputDevice,
-        selectedOutputDevice,
-        selectedSysExId,
-      ) => emit(const RoutingEditorState.disconnected()),
-      connected: (
-        disting,
-        inputDevice,
-        outputDevice,
-        offline,
-        loading,
-        syncStatus,
-        syncProgress,
-      ) => emit(const RoutingEditorState.disconnected()),
-      synchronized:
-          (
-            disting,
-            distingVersion,
-            firmwareVersion,
-            deviceIoProfile,
-            presetName,
-            algorithms,
-            slots,
-            unitStrings,
-            inputDevice,
-            outputDevice,
-            loading,
-            offline,
-            screenshot,
-            demo,
-            videoStream,
-            availableFirmwareUpdate,
-            perfPageItems,
-            isDirty,
-            renameConfirmationName,
-            algorithmLibraryLoading,
-            algorithmLibraryError,
+    switch (distingState) {
+      case DistingStateInitial():
+        emit(const RoutingEditorState.initial());
+      case DistingStateSelectDevice():
+      case DistingStateConnected():
+        emit(const RoutingEditorState.disconnected());
+      case DistingStateSynchronized(
+        :final disting,
+        :final firmwareVersion,
+        :final deviceIoProfile,
+        :final algorithms,
+        :final slots,
+        :final offline,
+        :final demo,
+      ):
+        if (!offline &&
+            !demo &&
+            firmwareVersion.isModuleSettingsCandidate &&
+            disting is ModuleSettingsTransport) {
+          _settingsSubscription ??= _distingCubit!.moduleSettingsStream.listen((
+            _,
           ) {
-            if (!offline &&
-                !demo &&
-                firmwareVersion.isModuleSettingsCandidate &&
-                disting is ModuleSettingsTransport) {
-              _settingsSubscription ??= _distingCubit!.moduleSettingsStream
-                  .listen((_) {
-                    scheduleMicrotask(() {
-                      if (!isClosed) _processDistingState(_distingCubit.state);
-                    });
-                  });
-              final settings = _distingCubit!.moduleSettingsState;
-              if (_ntxRoutingRequested &&
-                  _requestedSettingsConnection != settings.connectionId) {
-                _requestedSettingsConnection = settings.connectionId;
-                scheduleMicrotask(() {
-                  if (!isClosed) unawaited(_distingCubit.loadModuleSettings());
-                });
-              }
-            }
-            _processSynchronizedState(slots, deviceIoProfile, algorithms);
-          },
-    );
+            scheduleMicrotask(() {
+              if (!isClosed) _processDistingState(_distingCubit.state);
+            });
+          });
+          final settings = _distingCubit!.moduleSettingsState;
+          if (_ntxRoutingRequested &&
+              _requestedSettingsConnection != settings.connectionId) {
+            _requestedSettingsConnection = settings.connectionId;
+            scheduleMicrotask(() {
+              if (!isClosed) unawaited(_distingCubit.loadModuleSettings());
+            });
+          }
+        }
+        _processSynchronizedState(slots, deviceIoProfile, algorithms);
+    }
   }
 
   /// Run [operation] while suppressing intermediate routing rebuilds.

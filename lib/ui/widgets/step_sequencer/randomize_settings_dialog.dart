@@ -65,38 +65,11 @@ class _RandomizeSettingsDialogState extends State<RandomizeSettingsDialog> {
     return BlocBuilder<DistingCubit, DistingState>(
       builder: (context, state) {
         // Get current slot to refresh parameter values
-        final currentSlot = state.maybeWhen(
-          synchronized:
-              (
-                disting,
-                distingVersion,
-                firmwareVersion,
-                deviceIoProfile,
-                presetName,
-                algorithms,
-                slots,
-                unitStrings,
-                inputDevice,
-                outputDevice,
-                loading,
-                offline,
-                screenshot,
-                demo,
-                videoStream,
-                availableFirmwareUpdate,
-                perfPageItems,
-                isDirty,
-                renameConfirmationName,
-                algorithmLibraryLoading,
-                algorithmLibraryError,
-              ) {
-                if (widget.slotIndex < slots.length) {
-                  return slots[widget.slotIndex];
-                }
-                return widget.slot;
-              },
-          orElse: () => widget.slot,
-        );
+        final currentSlot =
+            state is DistingStateSynchronized &&
+                widget.slotIndex < state.slots.length
+            ? state.slots[widget.slotIndex]
+            : widget.slot;
 
         // Rebuild params with current slot data
         _params = StepSequencerParams.fromSlot(currentSlot);

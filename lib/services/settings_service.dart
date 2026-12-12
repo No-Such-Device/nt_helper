@@ -99,6 +99,8 @@ class SettingsService {
   static const String _themeSeedColorKey = 'theme_seed_argb';
   static const String _autoCenterOnSelectionKey = 'auto_center_on_selection';
   static const String _showBackwardConnectionsKey = 'show_backward_connections';
+  static const String _bridgeUrlKey = 'nt_bridge_url';
+  static const String _bridgeTokenKey = 'nt_bridge_token';
 
   /// Single source of truth for every persisted setting key owned by this
   /// service. `resetToDefaults()` clears every entry here so getters fall back
@@ -152,6 +154,8 @@ class SettingsService {
     _themeSeedColorKey,
     _autoCenterOnSelectionKey,
     _showBackwardConnectionsKey,
+    _bridgeUrlKey,
+    _bridgeTokenKey,
   ];
 
   /// The set of persisted setting keys owned by this service. Test-only.
@@ -201,6 +205,8 @@ class SettingsService {
   static const Color defaultThemeSeedColor = AppTheme.defaultSeedColor;
   static const bool defaultAutoCenterOnSelection = true;
   static const bool defaultShowBackwardConnections = true;
+  static const String defaultBridgeUrl = 'http://127.0.0.1:3848';
+  static const String defaultBridgeToken = '';
 
   /// Notifier for routing back-connection visibility changes.
   final showBackwardConnectionsNotifier = ValueNotifier<bool>(
@@ -828,6 +834,31 @@ class SettingsService {
     return await _prefs?.setString(_openaiBaseUrlKey, value) ?? false;
   }
 
+  /// Get the NT Bridge server URL.
+  String get bridgeUrl => _prefs?.getString(_bridgeUrlKey) ?? defaultBridgeUrl;
+
+  /// Set the NT Bridge server URL.
+  Future<bool> setBridgeUrl(String value) async {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      return await _prefs?.remove(_bridgeUrlKey) ?? false;
+    }
+    return await _prefs?.setString(_bridgeUrlKey, trimmed) ?? false;
+  }
+
+  /// Get the optional NT Bridge bearer token.
+  String get bridgeToken =>
+      _prefs?.getString(_bridgeTokenKey) ?? defaultBridgeToken;
+
+  /// Set the optional NT Bridge bearer token.
+  Future<bool> setBridgeToken(String value) async {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      return await _prefs?.remove(_bridgeTokenKey) ?? false;
+    }
+    return await _prefs?.setString(_bridgeTokenKey, trimmed) ?? false;
+  }
+
   /// Get the dismissed update version (user chose to skip this version)
   String? get dismissedUpdateVersion =>
       _prefs?.getString(_dismissedUpdateVersionKey);
@@ -894,6 +925,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
   final _interMessageDelayController = TextEditingController();
   final _galleryUrlController = TextEditingController();
   final _algorithmCacheDaysController = TextEditingController();
+  final _bridgeUrlController = TextEditingController();
+  final _bridgeTokenController = TextEditingController();
+  bool _obscureBridgeToken = true;
   late bool _hapticsEnabled;
   late bool _mcpEnabled;
   late bool _mcpRemoteConnections;
@@ -920,6 +954,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _interMessageDelayController.text = settings.interMessageDelay.toString();
     _galleryUrlController.text = settings.galleryUrl;
     _algorithmCacheDaysController.text = settings.algorithmCacheDays.toString();
+    _bridgeUrlController.text = settings.bridgeUrl;
+    _bridgeTokenController.text = settings.bridgeToken;
     setState(() {
       _hapticsEnabled = settings.hapticsEnabled;
       _mcpEnabled = settings.mcpEnabled;
@@ -947,6 +983,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
         int.parse(_interMessageDelayController.text),
       );
       await settings.setGalleryUrl(_galleryUrlController.text.trim());
+      await settings.setBridgeUrl(_bridgeUrlController.text.trim());
+      await settings.setBridgeToken(_bridgeTokenController.text.trim());
       await settings.setAlgorithmCacheDays(
         int.parse(_algorithmCacheDaysController.text),
       );
@@ -979,6 +1017,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _interMessageDelayController.dispose();
     _galleryUrlController.dispose();
     _algorithmCacheDaysController.dispose();
+    _bridgeUrlController.dispose();
+    _bridgeTokenController.dispose();
     super.dispose();
   }
 
@@ -1369,6 +1409,89 @@ class _SettingsDialogState extends State<SettingsDialog> {
                             }
                             return null;
                           },
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // NT Bridge URL setting
+                    _SettingSection(
+                      title: 'NT Bridge URL',
+                      subtitle: 'HTTP URL of an nt-bridge server for remote Disting NT connections',
+                      child: DigitShortcutBlocker(
+                        child: TextFormField(
+                          key: const ValueKey('settings-bridge-url-field'),
+                          controller: _bridgeUrlController,
+                          decoration: const InputDecoration(
+                            border: OutlineInputBorder(),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            hintText: SettingsService.defaultBridgeUrl,
+                          ),
+                          keyboardType: TextInputType.url,
+                          validator: (value) {
+                            final trimmed = value?.trim() ?? '';
+                            if (trimmed.isEmpty) return null;
+                            final candidate = trimmed.contains('://')
+                                ? trimmed
+                                : 'http://$trimmed';
+                            final uri = Uri.tryParse(candidate);
+                            if (uri == null ||
+                                uri.host.isEmpty ||
+                                !const [
+                                  'http',
+                                  'https',
+                                  'ws',
+                                  'wss',
+                                ].contains(uri.scheme.toLowerCase())) {
+                              return 'Please enter a valid http:// or https:// URL';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // NT Bridge bearer token setting
+                    _SettingSection(
+                      title: 'NT Bridge Bearer Token',
+                      subtitle: 'Required when connecting to a non-loopback NT Bridge server',
+                      child: DigitShortcutBlocker(
+                        child: TextFormField(
+                          key: const ValueKey('settings-bridge-token-field'),
+                          controller: _bridgeTokenController,
+                          obscureText: _obscureBridgeToken,
+                          decoration: InputDecoration(
+                            border: const OutlineInputBorder(),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            hintText: 'Optional on loopback',
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscureBridgeToken
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                                semanticLabel: _obscureBridgeToken
+                                    ? 'Show NT Bridge bearer token'
+                                    : 'Hide NT Bridge bearer token',
+                              ),
+                              tooltip: _obscureBridgeToken
+                                  ? 'Show token'
+                                  : 'Hide token',
+                              onPressed: () {
+                                setState(() {
+                                  _obscureBridgeToken = !_obscureBridgeToken;
+                                });
+                              },
+                            ),
+                          ),
                         ),
                       ),
                     ),

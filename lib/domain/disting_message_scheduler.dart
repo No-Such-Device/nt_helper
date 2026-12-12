@@ -26,6 +26,8 @@ import 'package:nt_helper/domain/sysex/response_factory.dart';
 import 'package:nt_helper/domain/sysex/responses/file_chunk_response.dart';
 import 'package:nt_helper/domain/sysex/responses/parameter_pages_response.dart';
 import 'package:nt_helper/domain/sysex/sysex_parser.dart';
+import 'package:nt_helper/domain/transport/disting_transport.dart';
+import 'package:nt_helper/domain/transport/midi_disting_transport.dart';
 
 // -----------------------------------------------------------------------------
 // Response expectation enum
@@ -299,13 +301,13 @@ final Expando<Map<_AttributionEndpointKey, _StrictResponseAttribution>>
 _strictAttributionByMidi = Expando('Disting strict response attribution');
 
 _StrictResponseAttribution _strictAttributionFor({
-  required MidiCommand midi,
-  required MidiDevice inputDevice,
+  required Object attributionScope,
+  required String endpointId,
   required int sysExId,
 }) {
-  final endpointStates = _strictAttributionByMidi[midi] ??= {};
+  final endpointStates = _strictAttributionByMidi[attributionScope] ??= {};
   final endpoint = _AttributionEndpointKey(
-    inputDeviceId: inputDevice.id,
+    inputDeviceId: endpointId,
     sysExId: sysExId,
   );
   return endpointStates.putIfAbsent(endpoint, _StrictResponseAttribution.new);
@@ -495,24 +497,51 @@ class _RttStats {
 class DistingMessageScheduler {
   DistingMessageScheduler({
     required MidiCommand midiCommand,
-    required this._inputDevice,
-    required this._outputDevice,
+    required MidiDevice inputDevice,
+    required MidiDevice outputDevice,
+    required int sysExId,
+    Duration messageInterval = const Duration(milliseconds: 50),
+    Duration defaultTimeout = const Duration(milliseconds: 1000),
+    int defaultMaxRetries = 5,
+    Duration defaultRetryDelay = Duration.zero,
+  }) : this.fromTransport(
+         transport: MidiDistingTransport(
+           midiCommand: midiCommand,
+           inputDevice: inputDevice,
+           outputDevice: outputDevice,
+         ),
+         sysExId: sysExId,
+         messageInterval: messageInterval,
+         defaultTimeout: defaultTimeout,
+         defaultMaxRetries: defaultMaxRetries,
+         defaultRetryDelay: defaultRetryDelay,
+         ownsTransport: true,
+       );
+
+  DistingMessageScheduler.fromTransport({
+    required DistingTransport transport,
     required this._sysExId,
     Duration messageInterval = const Duration(milliseconds: 50),
     Duration defaultTimeout = const Duration(milliseconds: 1000),
     this.defaultMaxRetries = 5,
     Duration defaultRetryDelay = Duration.zero,
-  }) : _midi = midiCommand,
+    bool ownsTransport = false,
+  }) : _transport = transport,
+       _disposeOwnedTransport = ownsTransport,
        messageInterval = _normalizeDuration(messageInterval),
-       defaultTimeout = _normalizeDuration(defaultTimeout),
+       defaultTimeout = _effectiveDefaultTimeout(
+         _normalizeDuration(defaultTimeout),
+         transport.minimumDefaultTimeout,
+       ),
        defaultRetryDelay = _normalizeDuration(defaultRetryDelay) {
+    _transport.onWrongDevicePacket = () => _packetsFromWrongDevice++;
     _strictAttribution = _strictAttributionFor(
-      midi: _midi,
-      inputDevice: _inputDevice,
+      attributionScope: _transport.attributionScope,
+      endpointId: _transport.endpointId,
       sysExId: _sysExId,
     );
     _demux = _ResponseDemux(_strictAttribution);
-    _subscription = _midi.onMidiPacketReceived?.listen(
+    _subscription = _transport.incomingPackets?.listen(
       _handleIncomingPacket,
       onError: _handleSubscriptionError,
       onDone: _handleSubscriptionDone,
@@ -523,11 +552,15 @@ class DistingMessageScheduler {
     }
   }
 
-  // MIDI and device configuration
-  final MidiCommand _midi;
-  final MidiDevice _inputDevice;
-  final MidiDevice _outputDevice;
+  // Transport and device configuration
+  final DistingTransport _transport;
+  final bool _disposeOwnedTransport;
   final int _sysExId;
+
+  static Duration _effectiveDefaultTimeout(
+    Duration configured,
+    Duration minimum,
+  ) => configured < minimum ? minimum : configured;
 
   static const bool _diagnosticsEnabled = true;
   static int _nextRequestId = 0;
@@ -722,7 +755,7 @@ class DistingMessageScheduler {
     _subscription?.cancel();
     _subscriptionActive = false;
 
-    _subscription = _midi.onMidiPacketReceived?.listen(
+    _subscription = _transport.incomingPackets?.listen(
       _handleIncomingPacket,
       onError: _handleSubscriptionError,
       onDone: _handleSubscriptionDone,
@@ -748,7 +781,7 @@ class DistingMessageScheduler {
     _subscription?.cancel();
     _subscriptionActive = false;
 
-    _subscription = _midi.onMidiPacketReceived?.listen(
+    _subscription = _transport.incomingPackets?.listen(
       _handleIncomingPacket,
       onError: _handleSubscriptionError,
       onDone: _handleSubscriptionDone,
@@ -766,7 +799,7 @@ class DistingMessageScheduler {
     }
   }
 
-  /// Forces a full MIDI device disconnect/reconnect cycle.
+  /// Forces a full transport disconnect/reconnect cycle.
   /// This is used to recover from corrupted MIDI state caused by rogue
   /// non-SysEx bytes that break CoreMIDI/flutter_midi_command.
   Future<void> forceDeviceReconnect() async {
@@ -776,30 +809,14 @@ class DistingMessageScheduler {
     _subscription = null;
     _subscriptionActive = false;
 
-    // On Windows (and some other platforms), input and output are separate devices
-    // and both need to be disconnected/reconnected.
-    //
     // IMPORTANT: If we suspect the device connection is broken (e.g., device was
     // unplugged), we skip the disconnect call entirely. Calling disconnectDevice
     // on an invalid handle can crash the native MIDI library on Windows.
-
     if (!_deviceConnectionSuspectedBroken) {
-      // Try to disconnect, but wrap in defensive try-catch.
-      // On Windows, disconnecting an already-invalid handle can crash.
       try {
-        _midi.disconnectDevice(_inputDevice);
+        await _transport.disconnect();
       } catch (e) {
-        // Disconnect failed - device likely already disconnected
         _deviceConnectionSuspectedBroken = true;
-      }
-
-      if (_outputDevice.id != _inputDevice.id) {
-        try {
-          _midi.disconnectDevice(_outputDevice);
-        } catch (e) {
-          // Disconnect failed - device likely already disconnected
-          _deviceConnectionSuspectedBroken = true;
-        }
       }
     }
 
@@ -807,25 +824,20 @@ class DistingMessageScheduler {
     await Future.delayed(const Duration(milliseconds: 500));
     if (_disposed) return;
 
-    // Try to reconnect the devices
+    // Try to reconnect the transport
     try {
-      await _midi.connectToDevice(_inputDevice);
+      await _transport.connect();
       if (_disposed) return;
-      if (_outputDevice.id != _inputDevice.id) {
-        await _midi.connectToDevice(_outputDevice);
-      }
-      // If reconnect succeeded, clear the broken flag
       _deviceConnectionSuspectedBroken = false;
     } catch (e) {
-      // Reconnect failed - device may not be available
       _deviceConnectionSuspectedBroken = true;
-      return; // Don't try to set up subscription if reconnect failed
+      return;
     }
 
     // Re-establish subscription
     await Future.delayed(const Duration(milliseconds: 200));
     if (_disposed) return;
-    _subscription = _midi.onMidiPacketReceived?.listen(
+    _subscription = _transport.incomingPackets?.listen(
       _handleIncomingPacket,
       onError: _handleSubscriptionError,
       onDone: _handleSubscriptionDone,
@@ -958,6 +970,9 @@ class DistingMessageScheduler {
     if (_disposed) {
       return Future<T?>.error(_closedRequestError(key));
     }
+    final effectiveTimeout = timeout != null
+        ? _normalizeDuration(timeout) + _transport.requestTimeoutHeadroom
+        : defaultTimeout;
     final completer = Completer<T?>();
     final request = _ScheduledRequest(
       id: ++_nextRequestId,
@@ -965,7 +980,7 @@ class DistingMessageScheduler {
       key: key,
       expectation: responseExpectation,
       completer: completer,
-      timeout: _normalizeDuration(timeout ?? defaultTimeout),
+      timeout: effectiveTimeout,
       maxRetries: replayPolicy == RequestReplayPolicy.never
           ? 1
           : maxRetries ?? defaultMaxRetries,
@@ -1031,6 +1046,10 @@ class DistingMessageScheduler {
       request.dispose();
     }
     _queue.clear();
+    _transport.onWrongDevicePacket = null;
+    if (_disposeOwnedTransport) {
+      _transport.dispose();
+    }
   }
 
   Object _closedRequestError(RequestKey key) =>
@@ -1131,7 +1150,7 @@ class DistingMessageScheduler {
       // Sending can throw after bytes reached the device. Conservatively retain
       // attribution debt even when transmission itself reports failure.
       _strictAttribution.markSent(request);
-      _midi.sendData(request.packet, deviceId: _outputDevice.id);
+      _transport.send(request.packet);
     } catch (e) {
       request.stopwatch.stop();
       _handleSendFailure(request, e);
@@ -1479,20 +1498,11 @@ class DistingMessageScheduler {
   // Incoming message handling
   // ---------------------------------------------------------------------------
 
-  void _handleIncomingPacket(dynamic packet) {
+  void _handleIncomingPacket(Uint8List data) {
     if (_disposed) return;
     _totalPacketsReceived++;
     _lastPacketTime = clock.now();
-
-    if (packet is MidiPacket) {
-      if (packet.device.id != _inputDevice.id) {
-        _packetsFromWrongDevice++;
-        return;
-      }
-      _handleIncoming(packet.data);
-    } else if (packet is Uint8List) {
-      _handleIncoming(packet);
-    }
+    _handleIncoming(data);
   }
 
   void _handleIncoming(Uint8List raw) {

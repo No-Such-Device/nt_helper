@@ -87,8 +87,9 @@ class _OfflineDemoDelegate {
     );
 
     try {
-      // Disconnect existing MIDI connection IF devices were present
+      // Disconnect existing MIDI or Bridge connection if active
       if (currentManager != null) {
+        _cubit._connectionDelegate.disconnectActiveBridgeTransport();
         if (currentInputDevice != null) {
           try {
             _cubit._midiCommand.disconnectDevice(currentInputDevice);
@@ -163,6 +164,21 @@ class _OfflineDemoDelegate {
     _cubit._offlineManager = null;
 
     // Check if we have details from the last online session
+    if (_cubit._lastOnlineBridgeConfig != null &&
+        _cubit._lastOnlineBridgeNt != null) {
+      try {
+        await _cubit.connectToBridge(
+          url: _cubit._lastOnlineBridgeConfig!.baseUrl,
+          token: _cubit._lastOnlineBridgeConfig!.token,
+          ntName: _cubit._lastOnlineBridgeNt!.name,
+        );
+        return;
+      } catch (_) {
+        _cubit._lastOnlineBridgeConfig = null;
+        _cubit._lastOnlineBridgeNt = null;
+      }
+    }
+
     if (_cubit._lastOnlineInputDevice != null &&
         _cubit._lastOnlineOutputDevice != null &&
         _cubit._lastOnlineSysExId != null) {

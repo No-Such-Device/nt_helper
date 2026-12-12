@@ -38,6 +38,10 @@ const _kPrefSelectedInputId = 'selectedInputMidiDeviceId';
 const _kPrefSelectedOutputName = 'selectedOutputMidiDevice';
 const _kPrefSelectedOutputId = 'selectedOutputMidiDeviceId';
 const _kPrefSelectedSysExId = 'selectedSysExId';
+const _kPrefConnectionMode = 'selectedConnectionMode';
+const _kPrefSelectedBridgeNtName = 'selectedBridgeNtName';
+const _kPrefBridgeUrl = 'nt_bridge_url';
+const _kPrefBridgeToken = 'nt_bridge_token';
 
 class _DesiredMidiEndpoint {
   const _DesiredMidiEndpoint({this.id, this.name});
@@ -96,6 +100,13 @@ class _SelectedMidiTarget {
   );
 }
 
+class _SelectedBridgeTarget {
+  const _SelectedBridgeTarget({required this.config, required this.ntInfo});
+
+  final BridgeConnectionConfig config;
+  final BridgeNtInfo ntInfo;
+}
+
 class _ConnectionDelegate {
   _ConnectionDelegate(this._cubit);
 
@@ -122,18 +133,39 @@ class _ConnectionDelegate {
   StreamSubscription<MidiConnectionState>? _inputDeviceStateSub;
   StreamSubscription<MidiConnectionState>? _outputDeviceStateSub;
 
+  // NT Bridge connection & discovery state
+  DistingTransport? _activeBridgeTransport;
+  StreamSubscription<DistingTransportState>? _bridgeTransportStateSub;
+  _SelectedBridgeTarget? _activeBridgeTarget;
+  _SelectedBridgeTarget? _pendingBridgeReconnectTarget;
+  Timer? _bridgeReconnectTimer;
+  bool _bridgeReconnectCheckInFlight = false;
+  int _bridgeDiscoveryGeneration = 0;
+  DistingConnectionMode _connectionMode = DistingConnectionMode.midi;
+  String _bridgeUrl = SettingsService.defaultBridgeUrl;
+  String _bridgeToken = SettingsService.defaultBridgeToken;
+  List<BridgeNtInfo> _bridgeNts = const [];
+  String? _selectedBridgeNtName;
+  bool _bridgeLoading = false;
+  String? _bridgeError;
+
   bool get _openingConnection =>
       _activeOpenToken != null && _activeOpenToken == _connectionSessionToken;
 
-  bool get hasPendingReconnect => _pendingReconnectTarget != null;
+  bool get hasPendingReconnect =>
+      _pendingReconnectTarget != null || _pendingBridgeReconnectTarget != null;
 
   bool get isTransportDisconnected {
     final state = _cubit.state;
     if (state is DistingStateSynchronized && !state.offline && !state.demo) {
       return _pendingReconnectTarget != null ||
-          (_openingConnection && _activeTarget == null);
+          _pendingBridgeReconnectTarget != null ||
+          (_openingConnection &&
+              _activeTarget == null &&
+              _activeBridgeTarget == null);
     }
-    return _pendingReconnectTarget != null;
+    return _pendingReconnectTarget != null ||
+        _pendingBridgeReconnectTarget != null;
   }
 
   int get firmwareSysExId {
@@ -152,12 +184,39 @@ class _ConnectionDelegate {
     _connectionSessionToken++;
     _syncGeneration++;
     _clearActiveDeviceListeners();
+    _clearBridgeTracking();
     _activeTarget = null;
     _pendingReconnectTarget = null;
     _activeDeviceDisconnected = false;
     _setupCheckPending = false;
     _pendingSetupCheckCanRetrySamePair = false;
     _failedPairToSkipNextCheck = null;
+  }
+
+  void _clearBridgeTracking() {
+    _bridgeTransportStateSub?.cancel();
+    _bridgeTransportStateSub = null;
+    _bridgeReconnectTimer?.cancel();
+    _bridgeReconnectTimer = null;
+    _bridgeReconnectCheckInFlight = false;
+    _activeBridgeTarget = null;
+    _pendingBridgeReconnectTarget = null;
+  }
+
+  void disconnectActiveBridgeTransport() {
+    _bridgeTransportStateSub?.cancel();
+    _bridgeTransportStateSub = null;
+    _activeBridgeTarget = null;
+    final transport = _activeBridgeTransport;
+    _activeBridgeTransport = null;
+    if (transport != null) {
+      unawaited(
+        transport
+            .disconnect()
+            .catchError((Object _) {})
+            .whenComplete(transport.dispose),
+      );
+    }
   }
 
   void _disconnectMidiDevice(MidiDevice device) {
@@ -463,6 +522,7 @@ class _ConnectionDelegate {
 
     final snapshot = await _fetchDeviceLists();
     final prefsSelection = await _readDesiredSelectionFromPrefs();
+    await _readBridgePreferences();
     if (_cubit.isClosed || listGeneration != _deviceListGeneration) {
       return;
     }
@@ -498,6 +558,13 @@ class _ConnectionDelegate {
         selectedInputDevice: selectedInputDevice,
         selectedOutputDevice: selectedOutputDevice,
         selectedSysExId: desired.sysExId,
+        connectionMode: _connectionMode,
+        bridgeUrl: _bridgeUrl,
+        bridgeToken: _bridgeToken,
+        bridgeNts: _bridgeNts,
+        selectedBridgeNtName: _selectedBridgeNtName,
+        bridgeLoading: _bridgeLoading,
+        bridgeError: _bridgeError,
       ),
     );
     StartupLogService.log(
@@ -506,6 +573,10 @@ class _ConnectionDelegate {
       'saved pair available=$savedPairAvailable',
     );
     startMidiSetupListener();
+    if (_connectionMode == DistingConnectionMode.ntBridge &&
+        _bridgeUrl.trim().isNotEmpty) {
+      unawaited(discoverBridgeNts());
+    }
   }
 
   Future<void> switchToDeviceSelection() async {
@@ -580,6 +651,13 @@ class _ConnectionDelegate {
           selectedInputDevice: selectedInputDevice,
           selectedOutputDevice: selectedOutputDevice,
           selectedSysExId: desired.sysExId,
+          connectionMode: _connectionMode,
+          bridgeUrl: _bridgeUrl,
+          bridgeToken: _bridgeToken,
+          bridgeNts: _bridgeNts,
+          selectedBridgeNtName: _selectedBridgeNtName,
+          bridgeLoading: _bridgeLoading,
+          bridgeError: _bridgeError,
         ),
       );
       StartupLogService.log(
@@ -619,6 +697,13 @@ class _ConnectionDelegate {
           outputDevices: const [],
           canWorkOffline: false,
           selectedSysExId: _desiredSelection?.sysExId ?? 0,
+          connectionMode: _connectionMode,
+          bridgeUrl: _bridgeUrl,
+          bridgeToken: _bridgeToken,
+          bridgeNts: _bridgeNts,
+          selectedBridgeNtName: _selectedBridgeNtName,
+          bridgeLoading: _bridgeLoading,
+          bridgeError: _bridgeError,
         ),
       );
 
@@ -935,6 +1020,14 @@ class _ConnectionDelegate {
   }
 
   Future<bool> tryReconnectPendingForUserRefresh() async {
+    final bridgeTarget = _pendingBridgeReconnectTarget;
+    if (bridgeTarget != null) {
+      if (_cubit.isClosed || _openingConnection) {
+        return !isTransportDisconnected;
+      }
+      await _checkPendingBridgeReconnect();
+      return !isTransportDisconnected;
+    }
     final target = _pendingReconnectTarget;
     if (target == null || _cubit.isClosed || _openingConnection) {
       return !isTransportDisconnected;
@@ -985,7 +1078,12 @@ class _ConnectionDelegate {
   }) {
     _syncGeneration++;
     _clearActiveDeviceListeners();
+    _bridgeTransportStateSub?.cancel();
+    _bridgeTransportStateSub = null;
+    _bridgeReconnectTimer?.cancel();
+    _bridgeReconnectTimer = null;
     _activeTarget = null;
+    _activeBridgeTarget = null;
     _activeDeviceDisconnected = false;
     _cubit._algorithmLibraryDelegate.dispose(clearStatus: true);
     _cubit._remoteDelegate.clearConnection();
@@ -1001,6 +1099,8 @@ class _ConnectionDelegate {
     _cubit._parameterRefreshDelegate.dispose();
     _cubit._parameterQueue?.dispose();
     _cubit._parameterQueue = null;
+
+    disconnectActiveBridgeTransport();
 
     if (inputDevice != null) {
       _disconnectMidiDevice(inputDevice);
@@ -1075,6 +1175,9 @@ class _ConnectionDelegate {
   void disconnect() {
     _connectionSessionToken++;
     _pendingReconnectTarget = null;
+    _pendingBridgeReconnectTarget = null;
+    _bridgeReconnectTimer?.cancel();
+    _bridgeReconnectTimer = null;
 
     MidiDevice? inputDevice;
     MidiDevice? outputDevice;
@@ -1135,14 +1238,20 @@ class _ConnectionDelegate {
     var syncCommitted = false;
     MidiDevice? inputDevice; // Variables to hold devices from state
     MidiDevice? outputDevice;
+    BridgeNtInfo? bridgeNt;
+    String? bridgeUrl;
 
     if (currentState is DistingStateConnected) {
       inputDevice = currentState.inputDevice;
       outputDevice = currentState.outputDevice;
+      bridgeNt = currentState.bridgeNt;
+      bridgeUrl = currentState.bridgeUrl;
     } else if (currentState is DistingStateSynchronized &&
         !currentState.offline) {
       inputDevice = currentState.inputDevice;
       outputDevice = currentState.outputDevice;
+      bridgeNt = currentState.bridgeNt;
+      bridgeUrl = currentState.bridgeUrl;
     } else {
       StartupLogService.log(
         'DistingCubit.performSyncAndEmit: skipped because no online Disting NT connection is active',
@@ -1300,6 +1409,8 @@ class _ConnectionDelegate {
             unitStrings: unitStrings,
             inputDevice: inputDevice,
             outputDevice: outputDevice,
+            bridgeNt: bridgeNt,
+            bridgeUrl: bridgeUrl,
             loading: false,
             offline: false,
             perfPageItems: perfPageItems,
@@ -1325,9 +1436,10 @@ class _ConnectionDelegate {
               .catchError((e) {});
         }
 
-        // Check for firmware updates in background (non-blocking, desktop only)
-        // This runs asynchronously and updates state if update is available
-        if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
+        // Check for firmware updates in background (non-blocking, desktop USB only).
+        // Firmware flashing requires direct USB and is unsupported over NT Bridge.
+        if (bridgeNt == null &&
+            (Platform.isMacOS || Platform.isWindows || Platform.isLinux)) {
           _cubit.checkForFirmwareUpdate();
         }
       });
@@ -1343,8 +1455,11 @@ class _ConnectionDelegate {
         stackTrace,
       );
       _emitSyncProgress(
-        'Synchronization timed out. The device may not be responding.\n'
-        'Please check your MIDI connections and try again.',
+        bridgeNt != null
+            ? 'Synchronization timed out. The device may not be responding.\n'
+                  'Please check your NT Bridge connection and try again.'
+            : 'Synchronization timed out. The device may not be responding.\n'
+                  'Please check your MIDI connections and try again.',
       );
       return false;
     } catch (e, stackTrace) {
@@ -1362,6 +1477,9 @@ class _ConnectionDelegate {
         outputDevice: outputDevice,
         manager: distingManager,
       );
+      if (bridgeNt != null) {
+        _bridgeError = 'Synchronization failed: $e';
+      }
       // Do NOT store connection details if sync fails
       await loadDevices();
       return false;
@@ -1485,6 +1603,10 @@ class _ConnectionDelegate {
       _cubit._lastOnlineInputDevice = inputDevice;
       _cubit._lastOnlineOutputDevice = outputDevice;
       _cubit._lastOnlineSysExId = target.sysExId;
+      _cubit._lastOnlineBridgeConfig = null;
+      _cubit._lastOnlineBridgeNt = null;
+      _connectionMode = DistingConnectionMode.midi;
+      unawaited(_persistConnectionMode(DistingConnectionMode.midi));
 
       if (currentState is DistingStateSynchronized &&
           !currentState.offline &&
@@ -1763,6 +1885,10 @@ class _ConnectionDelegate {
       _cubit._lastOnlineInputDevice = inputDevice;
       _cubit._lastOnlineOutputDevice = outputDevice;
       _cubit._lastOnlineSysExId = target.sysExId;
+      _cubit._lastOnlineBridgeConfig = null;
+      _cubit._lastOnlineBridgeNt = null;
+      _connectionMode = DistingConnectionMode.midi;
+      unawaited(_persistConnectionMode(DistingConnectionMode.midi));
 
       _cubit._emitState(
         DistingState.connected(
@@ -2039,6 +2165,620 @@ class _ConnectionDelegate {
       'snapshot=${_describeDevices(devices)}',
     );
     return available;
+  }
+
+  // ---------------------------------------------------------------------------
+  // NT Bridge discovery, connection, and silent reconnection
+  // ---------------------------------------------------------------------------
+
+  Future<void> _readBridgePreferences() async {
+    final prefs = await _cubit._prefs;
+    final modeRaw = prefs.getString(_kPrefConnectionMode);
+    _connectionMode = modeRaw == DistingConnectionMode.ntBridge.name
+        ? DistingConnectionMode.ntBridge
+        : DistingConnectionMode.midi;
+    _bridgeUrl =
+        prefs.getString(_kPrefBridgeUrl) ?? SettingsService.defaultBridgeUrl;
+    _bridgeToken =
+        prefs.getString(_kPrefBridgeToken) ??
+        SettingsService.defaultBridgeToken;
+    _selectedBridgeNtName = prefs.getString(_kPrefSelectedBridgeNtName);
+  }
+
+  Future<void> _persistConnectionMode(DistingConnectionMode mode) async {
+    final prefs = await _cubit._prefs;
+    await prefs.setString(_kPrefConnectionMode, mode.name);
+  }
+
+  Future<void> _persistBridgeConfig({
+    String? url,
+    String? token,
+    String? selectedNtName,
+    bool updateSelectedNtName = false,
+  }) async {
+    final prefs = await _cubit._prefs;
+    final settings = SettingsService();
+    if (url != null) {
+      final trimmed = url.trim();
+      if (trimmed.isEmpty) {
+        await prefs.remove(_kPrefBridgeUrl);
+      } else {
+        await prefs.setString(_kPrefBridgeUrl, trimmed);
+      }
+      await settings.setBridgeUrl(trimmed);
+    }
+    if (token != null) {
+      final trimmed = token.trim();
+      if (trimmed.isEmpty) {
+        await prefs.remove(_kPrefBridgeToken);
+      } else {
+        await prefs.setString(_kPrefBridgeToken, trimmed);
+      }
+      await settings.setBridgeToken(trimmed);
+    }
+    if (updateSelectedNtName) {
+      if (selectedNtName == null || selectedNtName.isEmpty) {
+        await prefs.remove(_kPrefSelectedBridgeNtName);
+      } else {
+        await prefs.setString(_kPrefSelectedBridgeNtName, selectedNtName);
+      }
+    }
+  }
+
+  void _emitBridgeFieldsOnSelectDevice() {
+    final currentState = _cubit.state;
+    if (currentState is! DistingStateSelectDevice || _cubit.isClosed) return;
+    _cubit._emitState(
+      currentState.copyWith(
+        connectionMode: _connectionMode,
+        bridgeUrl: _bridgeUrl,
+        bridgeToken: _bridgeToken,
+        bridgeNts: _bridgeNts,
+        selectedBridgeNtName: _selectedBridgeNtName,
+        bridgeLoading: _bridgeLoading,
+        bridgeError: _bridgeError,
+      ),
+    );
+  }
+
+  void setConnectionMode(DistingConnectionMode mode) {
+    if (_cubit.isClosed) return;
+    _connectionMode = mode;
+    unawaited(_persistConnectionMode(mode));
+    _emitBridgeFieldsOnSelectDevice();
+    if (mode == DistingConnectionMode.ntBridge &&
+        _bridgeNts.isEmpty &&
+        !_bridgeLoading &&
+        _bridgeUrl.trim().isNotEmpty) {
+      unawaited(discoverBridgeNts());
+    }
+  }
+
+  void updateBridgeSelection({
+    String? url,
+    String? token,
+    String? selectedNtName,
+  }) {
+    if (_cubit.isClosed) return;
+    final urlChanged = url != null && url != _bridgeUrl;
+    final tokenChanged = token != null && token != _bridgeToken;
+    if (url != null) _bridgeUrl = url;
+    if (token != null) _bridgeToken = token;
+    if (selectedNtName != null) _selectedBridgeNtName = selectedNtName;
+    if (urlChanged || tokenChanged) {
+      _bridgeError = null;
+    }
+    unawaited(
+      _persistBridgeConfig(
+        url: url,
+        token: token,
+        selectedNtName: selectedNtName,
+        updateSelectedNtName: selectedNtName != null,
+      ),
+    );
+    _emitBridgeFieldsOnSelectDevice();
+  }
+
+  Future<void> syncBridgeSettingsFromService() async {
+    if (_cubit.isClosed) return;
+    final settings = SettingsService();
+    final nextUrl = settings.bridgeUrl;
+    final nextToken = settings.bridgeToken;
+    final changed = nextUrl != _bridgeUrl || nextToken != _bridgeToken;
+    _bridgeUrl = nextUrl;
+    _bridgeToken = nextToken;
+    if (changed) {
+      _bridgeError = null;
+    }
+    _emitBridgeFieldsOnSelectDevice();
+    if (changed &&
+        _connectionMode == DistingConnectionMode.ntBridge &&
+        _cubit.state is DistingStateSelectDevice &&
+        _bridgeUrl.trim().isNotEmpty) {
+      await discoverBridgeNts();
+    }
+  }
+
+  Future<void> discoverBridgeNts({String? url, String? token}) async {
+    if (_cubit.isClosed) return;
+    if (url != null) _bridgeUrl = url;
+    if (token != null) _bridgeToken = token;
+
+    final generation = ++_bridgeDiscoveryGeneration;
+    final BridgeConnectionConfig config;
+    try {
+      config = BridgeConnectionConfig.parse(_bridgeUrl, token: _bridgeToken);
+    } on NtBridgeException catch (e) {
+      _bridgeLoading = false;
+      _bridgeNts = const [];
+      _selectedBridgeNtName = null;
+      _bridgeError = e.message;
+      _emitBridgeFieldsOnSelectDevice();
+      return;
+    }
+
+    _bridgeUrl = config.baseUrl;
+    _bridgeLoading = true;
+    _bridgeError = null;
+    _emitBridgeFieldsOnSelectDevice();
+    unawaited(_persistBridgeConfig(url: config.baseUrl, token: _bridgeToken));
+
+    try {
+      final nts = await _cubit._bridgeClient.listNts(config);
+      if (_cubit.isClosed || generation != _bridgeDiscoveryGeneration) return;
+      _bridgeNts = List<BridgeNtInfo>.unmodifiable(nts);
+      _selectedBridgeNtName = _resolveSelectedBridgeNtName(
+        nts,
+        _selectedBridgeNtName,
+      );
+      _bridgeLoading = false;
+      _bridgeError = null;
+      unawaited(
+        _persistBridgeConfig(
+          selectedNtName: _selectedBridgeNtName,
+          updateSelectedNtName: true,
+        ),
+      );
+      _emitBridgeFieldsOnSelectDevice();
+    } on NtBridgeException catch (e) {
+      if (_cubit.isClosed || generation != _bridgeDiscoveryGeneration) return;
+      _bridgeNts = const [];
+      _selectedBridgeNtName = null;
+      _bridgeLoading = false;
+      _bridgeError = e.message;
+      _emitBridgeFieldsOnSelectDevice();
+    } catch (e) {
+      if (_cubit.isClosed || generation != _bridgeDiscoveryGeneration) return;
+      _bridgeNts = const [];
+      _selectedBridgeNtName = null;
+      _bridgeLoading = false;
+      _bridgeError = 'Could not discover NTs on bridge: $e';
+      _emitBridgeFieldsOnSelectDevice();
+    }
+  }
+
+  String? _resolveSelectedBridgeNtName(
+    List<BridgeNtInfo> nts,
+    String? preferredName,
+  ) {
+    if (nts.isEmpty) return null;
+    if (preferredName != null && nts.any((nt) => nt.name == preferredName)) {
+      return preferredName;
+    }
+    final connectable = nts.where((nt) => nt.status.canConnect).toList();
+    if (connectable.length == 1) {
+      return connectable.single.name;
+    }
+    return nts.length == 1 ? nts.single.name : null;
+  }
+
+  Future<void> connectToBridge({
+    required String url,
+    String? token,
+    required String ntName,
+  }) async {
+    if (_openingConnection || _cubit.isClosed) return;
+    final openToken = ++_connectionSessionToken;
+    _activeOpenToken = openToken;
+    _openingInputId = null;
+    _openingOutputId = null;
+    _pendingReconnectTarget = null;
+    _pendingBridgeReconnectTarget = null;
+    _bridgeReconnectTimer?.cancel();
+    _bridgeReconnectTimer = null;
+    _setupCheckPending = false;
+    _pendingSetupCheckCanRetrySamePair = false;
+    _failedPairToSkipNextCheck = null;
+
+    bool isCurrentSession() =>
+        !_cubit.isClosed && _connectionSessionToken == openToken;
+    bool isCurrentOpen() => isCurrentSession() && _activeOpenToken == openToken;
+
+    _connectionMode = DistingConnectionMode.ntBridge;
+    _bridgeError = null;
+
+    final currentState = _cubit.state;
+    MidiDevice? existingInputDevice;
+    MidiDevice? existingOutputDevice;
+    if (currentState is DistingStateConnected) {
+      existingInputDevice = currentState.inputDevice;
+      existingOutputDevice = currentState.outputDevice;
+    } else if (currentState is DistingStateSynchronized) {
+      existingInputDevice = currentState.inputDevice;
+      existingOutputDevice = currentState.outputDevice;
+    }
+    final existingManager = _cubit.disting();
+
+    DistingTransport? transport;
+    DistingMidiManager? newDistingManager;
+
+    try {
+      final config = BridgeConnectionConfig.parse(url, token: token);
+      _bridgeUrl = config.baseUrl;
+      _bridgeToken = token?.trim() ?? '';
+      _selectedBridgeNtName = ntName;
+
+      _teardownOnlineConnection(
+        inputDevice: existingInputDevice,
+        outputDevice: existingOutputDevice,
+        manager: existingManager,
+      );
+      _cubit._offlineManager?.dispose();
+      _cubit._offlineManager = null;
+
+      StartupLogService.log(
+        'DistingCubit.connectToBridge: querying NT "$ntName" at ${config.baseUrl}',
+      );
+      final detail = await _cubit._bridgeClient.getNtDetail(config, ntName);
+      if (!isCurrentOpen()) return;
+
+      if (detail.status == BridgeNtStatus.absent) {
+        throw NtBridgeException(
+          code: 'nt_absent',
+          message:
+              'NT "${detail.name}" is currently absent (disconnected from the Bridge).',
+        );
+      }
+
+      transport = _cubit._bridgeTransportFactory(
+        config: config,
+        ntInfo: detail,
+      );
+      StartupLogService.log(
+        'DistingCubit.connectToBridge: opening tunnel for "${detail.name}"',
+      );
+      await transport.connect();
+      if (!isCurrentOpen()) {
+        unawaited(
+          transport
+              .disconnect()
+              .catchError((Object _) {})
+              .whenComplete(transport.dispose),
+        );
+        return;
+      }
+
+      await _persistConnectionMode(DistingConnectionMode.ntBridge);
+      await _persistBridgeConfig(
+        url: config.baseUrl,
+        token: _bridgeToken,
+        selectedNtName: detail.name,
+        updateSelectedNtName: true,
+      );
+      if (!isCurrentOpen()) {
+        unawaited(
+          transport
+              .disconnect()
+              .catchError((Object _) {})
+              .whenComplete(transport.dispose),
+        );
+        return;
+      }
+
+      final sysExId = _normalizeSysExId(detail.sysexId);
+      newDistingManager = DistingMidiManager.fromTransport(
+        transport: transport,
+        sysExId: sysExId,
+      );
+
+      final target = _SelectedBridgeTarget(config: config, ntInfo: detail);
+      _activeBridgeTransport = transport;
+      _activeBridgeTarget = target;
+      _cubit._lastOnlineBridgeConfig = config;
+      _cubit._lastOnlineBridgeNt = detail;
+      _cubit._lastOnlineInputDevice = null;
+      _cubit._lastOnlineOutputDevice = null;
+      _cubit._lastOnlineSysExId = null;
+
+      _cubit._emitState(
+        DistingState.connected(
+          disting: newDistingManager,
+          bridgeNt: detail,
+          bridgeUrl: config.baseUrl,
+          offline: false,
+        ),
+      );
+      StartupLogService.log(
+        'DistingCubit.connectToBridge: tunnel opened; querying Disting NT next',
+      );
+
+      _cubit._createParameterQueue();
+      _watchActiveBridgeTransport(transport, newDistingManager, target);
+    } catch (e, stackTrace) {
+      final stillCurrent = isCurrentOpen();
+      StartupLogService.logError(
+        'DistingCubit.connectToBridge: connection failed',
+        e,
+        stackTrace,
+      );
+      try {
+        newDistingManager?.dispose();
+      } catch (_) {}
+      if (transport != null && !identical(transport, _activeBridgeTransport)) {
+        unawaited(
+          transport
+              .disconnect()
+              .catchError((Object _) {})
+              .whenComplete(transport.dispose),
+        );
+      }
+      if (!stillCurrent) return;
+
+      _clearBridgeTracking();
+      _cubit._lastOnlineBridgeConfig = null;
+      _cubit._lastOnlineBridgeNt = null;
+      _bridgeError = e is NtBridgeException
+          ? e.message
+          : 'Connection failed: $e';
+      await loadDevices(sessionToken: openToken);
+      return;
+    } finally {
+      if (_activeOpenToken == openToken) {
+        _activeOpenToken = null;
+      }
+    }
+
+    if (!isCurrentSession() ||
+        !identical(_cubit.disting(), newDistingManager)) {
+      return;
+    }
+
+    try {
+      final now = DateTime.now();
+      final localAsUtc = DateTime.utc(
+        now.year,
+        now.month,
+        now.day,
+        now.hour,
+        now.minute,
+        now.second,
+      );
+      final localEpoch = localAsUtc.millisecondsSinceEpoch ~/ 1000;
+      await newDistingManager.requestSetRealTimeClock(localEpoch);
+    } catch (_) {}
+
+    if (!isCurrentSession() ||
+        !identical(_cubit.disting(), newDistingManager)) {
+      return;
+    }
+
+    final syncSucceeded = await performSyncAndEmit();
+    if (syncSucceeded &&
+        isCurrentSession() &&
+        identical(_cubit.disting(), newDistingManager)) {
+      _cubit._monitoringDelegate.resumeCpuMonitoring();
+    }
+  }
+
+  void _watchActiveBridgeTransport(
+    DistingTransport transport,
+    IDistingMidiManager manager,
+    _SelectedBridgeTarget target,
+  ) {
+    _bridgeTransportStateSub?.cancel();
+    _bridgeTransportStateSub = transport.onConnectionStateChanged.listen((
+      state,
+    ) {
+      if (state != DistingTransportState.disconnected) return;
+      if (_cubit.isClosed || _openingConnection) return;
+      if (!identical(_cubit.disting(), manager)) return;
+      _handleBridgeDisconnect(manager, target);
+    });
+  }
+
+  void _handleBridgeDisconnect(
+    IDistingMidiManager manager,
+    _SelectedBridgeTarget target,
+  ) {
+    final currentState = _cubit.state;
+    if (!_isSilentReconnectEligibleState(currentState)) return;
+
+    _pendingBridgeReconnectTarget = target;
+    _teardownOnlineConnection(
+      inputDevice: null,
+      outputDevice: null,
+      manager: manager,
+      preserveCheckpoints: currentState is DistingStateSynchronized,
+    );
+    _connectionSessionToken++;
+    _scheduleBridgeReconnectPoll();
+  }
+
+  void _scheduleBridgeReconnectPoll() {
+    _bridgeReconnectTimer?.cancel();
+    if (_cubit.isClosed || _pendingBridgeReconnectTarget == null) return;
+    _bridgeReconnectTimer = Timer.periodic(
+      _cubit._reconnectPollInterval,
+      (_) => unawaited(_checkPendingBridgeReconnect()),
+    );
+  }
+
+  Future<void> _checkPendingBridgeReconnect() async {
+    final target = _pendingBridgeReconnectTarget;
+    if (target == null ||
+        _cubit.isClosed ||
+        _openingConnection ||
+        _bridgeReconnectCheckInFlight) {
+      return;
+    }
+    if (!_isSilentReconnectEligibleState(_cubit.state)) {
+      _pendingBridgeReconnectTarget = null;
+      _bridgeReconnectTimer?.cancel();
+      _bridgeReconnectTimer = null;
+      return;
+    }
+
+    _bridgeReconnectCheckInFlight = true;
+    final checkToken = _connectionSessionToken;
+    try {
+      final detail = await _cubit._bridgeClient.getNtDetail(
+        target.config,
+        target.ntInfo.name,
+      );
+      if (_cubit.isClosed ||
+          _openingConnection ||
+          _connectionSessionToken != checkToken ||
+          !identical(_pendingBridgeReconnectTarget, target) ||
+          !_isSilentReconnectEligibleState(_cubit.state)) {
+        return;
+      }
+      if (!detail.status.canConnect) return;
+      await _silentReconnectToBridge(target.config, detail);
+    } catch (_) {
+      // Bridge or NT still unavailable; keep polling until it returns.
+    } finally {
+      _bridgeReconnectCheckInFlight = false;
+    }
+  }
+
+  Future<void> _silentReconnectToBridge(
+    BridgeConnectionConfig config,
+    BridgeNtInfo detail,
+  ) async {
+    if (_openingConnection || _cubit.isClosed) return;
+    final openToken = ++_connectionSessionToken;
+    _activeOpenToken = openToken;
+    _pendingBridgeReconnectTarget = null;
+    _bridgeReconnectTimer?.cancel();
+    _bridgeReconnectTimer = null;
+
+    bool isCurrentSession() =>
+        !_cubit.isClosed && _connectionSessionToken == openToken;
+    bool isCurrentOpen() => isCurrentSession() && _activeOpenToken == openToken;
+
+    final target = _SelectedBridgeTarget(config: config, ntInfo: detail);
+    DistingTransport? transport;
+    DistingMidiManager? newDistingManager;
+    var needsInitialSync = false;
+
+    try {
+      transport = _cubit._bridgeTransportFactory(
+        config: config,
+        ntInfo: detail,
+      );
+      await transport.connect();
+      if (!isCurrentOpen() || !_isSilentReconnectEligibleState(_cubit.state)) {
+        unawaited(
+          transport
+              .disconnect()
+              .catchError((Object _) {})
+              .whenComplete(transport.dispose),
+        );
+        return;
+      }
+
+      final currentState = _cubit.state;
+      newDistingManager = DistingMidiManager.fromTransport(
+        transport: transport,
+        sysExId: _normalizeSysExId(detail.sysexId),
+      );
+      _activeBridgeTransport = transport;
+      _activeBridgeTarget = target;
+      _cubit._lastOnlineBridgeConfig = config;
+      _cubit._lastOnlineBridgeNt = detail;
+
+      if (currentState is DistingStateSynchronized &&
+          !currentState.offline &&
+          !currentState.demo) {
+        _cubit._emitState(
+          currentState.copyWith(
+            disting: newDistingManager,
+            bridgeNt: detail,
+            bridgeUrl: config.baseUrl,
+          ),
+        );
+        _cubit._createParameterQueue();
+        _watchActiveBridgeTransport(transport, newDistingManager, target);
+        _cubit._ccNotificationDelegate.start();
+        _cubit._monitoringDelegate.resumeCpuMonitoring();
+      } else if (currentState is DistingStateConnected &&
+          !currentState.offline) {
+        needsInitialSync = true;
+        _cubit._emitState(
+          DistingState.connected(
+            disting: newDistingManager,
+            bridgeNt: detail,
+            bridgeUrl: config.baseUrl,
+            offline: false,
+          ),
+        );
+        _cubit._createParameterQueue();
+        _watchActiveBridgeTransport(transport, newDistingManager, target);
+      } else {
+        _activeBridgeTransport = null;
+        _activeBridgeTarget = null;
+        newDistingManager.dispose();
+        unawaited(
+          transport
+              .disconnect()
+              .catchError((Object _) {})
+              .whenComplete(transport.dispose),
+        );
+        return;
+      }
+    } catch (_) {
+      final stillCurrent = isCurrentOpen();
+      try {
+        newDistingManager?.dispose();
+      } catch (_) {}
+      if (transport != null && !identical(transport, _activeBridgeTransport)) {
+        unawaited(
+          transport
+              .disconnect()
+              .catchError((Object _) {})
+              .whenComplete(transport.dispose),
+        );
+      }
+      if (!stillCurrent) return;
+      _activeBridgeTarget = null;
+      if (_isSilentReconnectEligibleState(_cubit.state)) {
+        _pendingBridgeReconnectTarget = target;
+        _scheduleBridgeReconnectPoll();
+      }
+      return;
+    } finally {
+      if (_activeOpenToken == openToken) {
+        _activeOpenToken = null;
+      }
+    }
+
+    if (!isCurrentSession() ||
+        !identical(_cubit.disting(), newDistingManager)) {
+      return;
+    }
+    if (!needsInitialSync) {
+      try {
+        await newDistingManager.requestVersionString();
+      } catch (_) {}
+      return;
+    }
+
+    final syncSucceeded = await performSyncAndEmit();
+    if (syncSucceeded &&
+        isCurrentSession() &&
+        identical(_cubit.disting(), newDistingManager)) {
+      _cubit._monitoringDelegate.resumeCpuMonitoring();
+    }
   }
 
   String _describeDevices(List<MidiDevice>? devices) {

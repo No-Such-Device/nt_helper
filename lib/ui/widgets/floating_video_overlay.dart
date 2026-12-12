@@ -461,32 +461,9 @@ class FloatingVideoContent extends StatelessWidget {
             return BlocBuilder<DistingCubit, DistingState>(
               bloc: cubit,
               builder: (context, cubitState) {
-                final videoState = cubitState.maybeWhen(
-                  synchronized: (
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    videoStream,
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                  ) => videoStream,
-                  orElse: () => null,
-                );
+                final videoState = cubitState is DistingStateSynchronized
+                    ? cubitState.videoStream
+                    : null;
 
                 final errorMessage = videoState?.maybeWhen(
                   error: (message) => message,
