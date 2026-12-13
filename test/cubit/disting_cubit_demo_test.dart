@@ -1,14 +1,18 @@
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nt_helper/core/routing/algorithm_routing.dart';
 import 'package:nt_helper/core/routing/connection_discovery_service.dart';
 import 'package:nt_helper/cubit/disting_cubit.dart';
 import 'package:nt_helper/db/database.dart';
 import 'package:nt_helper/services/metadata_import_service.dart';
 import 'package:nt_helper/services/settings_service.dart';
+import 'package:nt_helper/ui/widgets/step_sequencer/step_column_widget.dart';
+import 'package:nt_helper/ui/widgets/step_sequencer/step_grid_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _NoMidi extends Fake implements MidiCommand {
@@ -84,6 +88,80 @@ void main() {
       );
     },
   );
+
+  testWidgets('Demo lets a step play only on divisions two and four', (
+    tester,
+  ) async {
+    await tester.runAsync(cubit.onDemo);
+    final state = cubit.state as DistingStateSynchronized;
+    final index = state.slots.indexWhere((s) => s.algorithm.guid == 'spsq');
+    final slot = state.slots[index];
+    final division = slot.parameters.singleWhere((p) => p.name == '1:Division');
+    Future<void> setDivision(int value) => cubit.updateParameterValue(
+      algorithmIndex: index,
+      parameterNumber: division.parameterNumber,
+      value: value,
+      userIsChangingTheValue: true,
+    );
+    await setDivision(4);
+    Future<void> showGrid(StepParameter lane) => tester.pumpWidget(
+      BlocProvider.value(
+        value: cubit,
+        child: MaterialApp(
+          home: Scaffold(
+            body: StepGridView(
+              slot: (cubit.state as DistingStateSynchronized).slots[index],
+              slotIndex: index,
+              snapEnabled: false,
+              selectedScale: 'Major',
+              rootNote: 0,
+              activeParameter: lane,
+            ),
+          ),
+        ),
+      ),
+    );
+    await showGrid(StepParameter.pattern);
+    final first = find.byType(StepColumnWidget).first;
+    final warning = find.descendant(
+      of: first,
+      matching: find.byTooltip('Pattern has no steps'),
+    );
+    Finder block(int number) => find.descendant(
+      of: first,
+      matching: find.bySemanticsLabel('Substep $number'),
+    );
+    Future<void> toggle(int number, Set<int> active) async {
+      await tester.tap(block(number));
+      await tester.pump();
+      for (var i = 1; i <= 4; i++) {
+        expect(
+          tester.getSemantics(block(i)),
+          isSemantics(isToggled: active.contains(i)),
+          reason: 'Block $i',
+        );
+      }
+    }
+
+    expect(warning, findsOneWidget);
+    await toggle(2, {2});
+    expect(warning, findsNothing);
+    await toggle(4, {2, 4});
+    await toggle(2, {4});
+    await setDivision(7);
+    await tester.pump();
+    expect(warning, findsOneWidget);
+    await setDivision(4);
+    await tester.pump();
+    expect(warning, findsNothing);
+    await toggle(4, {});
+    expect(warning, findsOneWidget);
+    await showGrid(StepParameter.ties);
+    await toggle(2, {2});
+    await toggle(4, {2, 4});
+    expect(warning, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+  });
 
   test(
     'Demo edits stay in the session and reopen at the tutorial mix',
