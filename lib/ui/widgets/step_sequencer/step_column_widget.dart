@@ -98,12 +98,14 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
     final borderWidth = widget.isActive ? 2.0 : 1.0;
 
     final isBitPattern = _isBitPatternMode();
-    final currentValue = _getCurrentParameterValue();
+    final validBitCount = _calculateSubdivisions(_getCurrentDivisionValue());
+    // Cached metadata can still describe the default single division.
+    final subdivisionMask = (1 << validBitCount) - 1;
+    final currentValue = _getCurrentParameterValue(subdivisionMask);
     final minVal = _getParameterMin();
     final maxVal = _getParameterMax();
-    final validBitCount = isBitPattern ? _getValidBitCount() : 8;
     final activeColor = _getActiveParameterColor();
-    final showPatternWarning = _shouldShowPatternWarning();
+    final showPatternWarning = _shouldShowPatternWarning(subdivisionMask);
 
     return Semantics(
       label: _getSemanticLabel(currentValue, isBitPattern, validBitCount),
@@ -262,25 +264,14 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
     return 7; // Default division (no subdivision)
   }
 
-  /// Get the number of valid bits for Pattern/Ties based on current Division
-  /// Returns 1-8 based on subdivision count
-  int _getValidBitCount() {
-    if (!_isBitPatternMode()) {
-      return 8; // Not in bit pattern mode, return max
-    }
-    final divisionValue = _getCurrentDivisionValue();
-    return _calculateSubdivisions(divisionValue);
-  }
-
-  /// Check if we should show the pattern warning (Pattern = 0 means no substeps active)
-  bool _shouldShowPatternWarning() {
+  bool _shouldShowPatternWarning(int subdivisionMask) {
     final params = _params;
     final step = widget.stepIndex + 1;
     final patternIndex = params.getPattern(step);
 
     if (patternIndex != null && patternIndex < widget.slot.values.length) {
       final patternValue = widget.slot.values[patternIndex].value;
-      return patternValue == 0; // No substeps active
+      return (patternValue & subdivisionMask) == 0;
     }
     return false;
   }
@@ -388,12 +379,13 @@ class _StepColumnWidgetState extends State<StepColumnWidget> {
   /// Get the value of the currently selected parameter
   /// For probability parameters, returns percentage (0-100)
   /// For other parameters, returns firmware value (0-127 or relevant range)
-  int _getCurrentParameterValue() {
+  int _getCurrentParameterValue(int subdivisionMask) {
     final params = _params;
     final paramIndex = _getParameterIndex(params, widget.activeParameter);
 
     if (paramIndex != null && paramIndex < widget.slot.values.length) {
       final value = widget.slot.values[paramIndex].value;
+      if (_isBitPatternMode()) return value & subdivisionMask;
 
       // Clamp to parameter's min/max range from metadata
       int clampedValue = value;
