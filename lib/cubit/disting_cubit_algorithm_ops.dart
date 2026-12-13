@@ -686,7 +686,7 @@ mixin _DistingCubitAlgorithmOps on _DistingCubitBase {
         final didAppear = await _waitForAlgorithmSlotCountIncrease(
           disting,
           previousSlotCount: syncstate.slots.length,
-          skipInitialSettleDelay: syncstate.offline,
+          skipInitialSettleDelay: syncstate.offline || syncstate.demo,
         );
         if (!didAppear) {
           _removeOptimisticAlgorithmPlaceholder(

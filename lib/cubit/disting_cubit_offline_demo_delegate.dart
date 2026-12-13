@@ -17,24 +17,23 @@ class _OfflineDemoDelegate {
     // Stop CC notifications before replacing manager
     _cubit._ccNotificationDelegate.stop();
 
-    // --- Create Mock Manager and Fetch State ---
-    final mockManager = MockDistingMidiManager();
-    final distingVersion =
-        await mockManager.requestVersionString() ?? "Demo Error";
+    final IDistingMidiManager manager =
+        await DemoDistingMidiManager.tryCreate(_cubit.database) ??
+        MockDistingMidiManager();
+    final distingVersion = await manager.requestVersionString() ?? "Demo Error";
     final firmwareVersion = FirmwareVersion(distingVersion);
     _cubit._lastKnownFirmwareVersion = firmwareVersion;
     // Set the parameter unit scheme based on firmware version
     ParameterEditorRegistry.setFirmwareVersion(firmwareVersion);
-    final presetName =
-        await mockManager.requestPresetName() ?? "Demo Preset Error";
-    final algorithms = await _cubit._fetchMockAlgorithms(mockManager);
-    final unitStrings = await mockManager.requestUnitStrings() ?? [];
-    final numSlots = await mockManager.requestNumAlgorithmsInPreset() ?? 0;
-    final slots = await _cubit.fetchSlots(numSlots, mockManager);
+    final presetName = await manager.requestPresetName() ?? "Demo Preset Error";
+    final algorithms = await _cubit._fetchMockAlgorithms(manager);
+    final unitStrings = await manager.requestUnitStrings() ?? [];
+    final numSlots = await manager.requestNumAlgorithmsInPreset() ?? 0;
+    final slots = await _cubit.fetchSlots(numSlots, manager);
 
     _cubit._emitState(
       DistingState.synchronized(
-        disting: mockManager,
+        disting: manager,
         distingVersion: distingVersion,
         firmwareVersion: firmwareVersion,
         deviceIoProfile: DeviceIoProfile.distingForFirmware(firmwareVersion),
