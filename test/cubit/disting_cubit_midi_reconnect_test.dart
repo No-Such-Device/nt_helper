@@ -537,6 +537,8 @@ void main() {
     when(() => metadataDao.getAllUnits()).thenAnswer((_) async => []);
     when(() => metadataDao.getOrderedUnitStrings()).thenAnswer((_) async => []);
     when(() => metadataDao.getAllAlgorithms()).thenAnswer((_) async => []);
+    when(() => metadataDao.getAllAlgorithmsWithParameters())
+        .thenAnswer((_) async => []);
     when(
       () => metadataDao.getAlgorithmInfoCache(
         any(),
