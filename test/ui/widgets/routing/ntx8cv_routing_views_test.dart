@@ -608,6 +608,44 @@ void main() {
   );
 
   testWidgets(
+    'long duplicate bus names stay compact with each full channel label accessible',
+    (tester) async {
+      const name = 'Modulation from the first envelope generator';
+      final initial = cubit.state as RoutingEditorStateLoaded;
+      cubit.emit(
+        initial.copyWith(
+          deviceIoProfile: initial.deviceIoProfile.withBusNames([
+            ...List.filled(36, ''),
+            name,
+            name,
+          ]),
+          ntx8cvRouting: Ntx8cvRouting(
+            mode: Ntx8cvRoutingMode.cv,
+            channelEnables: BigInt.from(3) << 16,
+          ),
+        ),
+      );
+      await pump(tester, const AccessibleRoutingListView());
+      tester.view.physicalSize = const Size(390, 900);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      for (final ch in [17, 18]) {
+        final cell = find.byKey(ValueKey('ntx8cv_summary_$ch'));
+        expect(tester.getSize(cell).width, lessThanOrEqualTo(232));
+        final label = 'NTX-8CV $ch: $name, Aux $ch, enabled';
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+        expect(find.byTooltip(label), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.text('$ch · $name')).overflow,
+          TextOverflow.ellipsis,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'the accessible NTX row shows every enabled channel and reserves its height',
     (tester) async {
       final initial = cubit.state as RoutingEditorStateLoaded;

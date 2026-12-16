@@ -208,6 +208,30 @@ void main() {
     }
   });
   test(
+    'direct routing does not project channels onto incompatible bus layouts',
+    () {
+      final routing = Ntx8cvRouting(
+        mode: Ntx8cvRoutingMode.cv,
+        channelEnables: (BigInt.one << 8) | (BigInt.one << 63),
+      );
+      for (final profile in [
+        DeviceIoProfile.distingLegacy,
+        DeviceIoProfile.tryCreate(
+          inputBusCount: 8,
+          outputBusCount: 12,
+          auxBusCount: 44,
+        )!,
+      ]) {
+        expect(routing.ports(profile), isEmpty);
+        expect(routing.protectedBuses(profile), isEmpty);
+        expect(
+          const Ntx8cvRouting.unresolved().protectedBuses(profile),
+          isEmpty,
+        );
+      }
+    },
+  );
+  test(
     'unsupported, stale, malformed and unknown schema do not fabricate outputs',
     () {
       for (final invalid in [

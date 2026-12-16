@@ -69,9 +69,12 @@ class Ntx8cvRouting {
     }
   }
 
-  List<Port> ports(DeviceIoProfile profile) => [
-    for (final channel in _channels()) _port(profile, channel),
-  ];
+  List<Port> ports(DeviceIoProfile profile) {
+    if (!profile.hasSameBusLayout(DeviceIoProfile.distingExtended)) {
+      return const [];
+    }
+    return [for (final channel in _channels()) _port(profile, channel)];
+  }
 
   Port _port(DeviceIoProfile profile, int channel) {
     final bus = _busForChannel(profile, channel);
@@ -95,12 +98,17 @@ class Ntx8cvRouting {
     );
   }
 
-  Set<int> protectedBuses(DeviceIoProfile profile) => {
-    if (!available && _groups.isEmpty)
-      for (var i = 0; i < 8; i++) profile.auxStart + i,
-    for (final channel in _channels(reserveGroups: !available))
-      _busForChannel(profile, channel),
-  };
+  Set<int> protectedBuses(DeviceIoProfile profile) {
+    if (!profile.hasSameBusLayout(DeviceIoProfile.distingExtended)) {
+      return const {};
+    }
+    return {
+      if (!available && _groups.isEmpty)
+        for (var i = 0; i < 8; i++) profile.auxStart + i,
+      for (final channel in _channels(reserveGroups: !available))
+        _busForChannel(profile, channel),
+    };
+  }
 
   Map<String, String> get scopeMetadata => {
     'scope':

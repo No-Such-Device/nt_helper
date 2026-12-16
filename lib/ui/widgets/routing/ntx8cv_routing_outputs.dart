@@ -67,7 +67,10 @@ class Ntx8cvRoutingOutputs extends StatelessWidget {
                             key: ValueKey(
                               'ntx8cv_summary_${port.channelNumber! + 1}',
                             ),
-                            constraints: const BoxConstraints(minWidth: 116),
+                            constraints: const BoxConstraints(
+                              minWidth: 116,
+                              maxWidth: 232,
+                            ),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
                               vertical: 6,
@@ -81,10 +84,13 @@ class Ntx8cvRoutingOutputs extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    '${port.name} · ${profile.labelForBus(port.busValue!)}',
-                                    maxLines: 1,
-                                    style: theme.textTheme.bodySmall,
+                                  Flexible(
+                                    child: Text(
+                                      '${port.name} · ${profile.labelForBus(port.busValue!)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall,
+                                    ),
                                   ),
                                   Visibility.maintain(
                                     visible: !config.available,
