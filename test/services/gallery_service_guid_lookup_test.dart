@@ -126,19 +126,31 @@ void main() {
       expect(galleryService.getPluginByGuid('UNKN'), isNull);
     });
 
-    test('getPluginByGuid handles case-insensitive matching', () async {
-      final plugin = createTestPlugin(
-        id: 'test-plugin',
-        name: 'Test Plugin',
-        guid: 'TeSt',
+    test('getPluginByGuid never substitutes a case-only sibling', () {
+      final midiBuffer = createTestPlugin(
+        id: 'midibuffer',
+        name: 'MidiBuffer',
+        guid: 'ThMb',
       );
-      final gallery = createTestGallery([plugin]);
+      galleryService.initializeGuidLookup(createTestGallery([midiBuffer]));
 
-      galleryService.initializeGuidLookup(gallery);
+      expect(galleryService.getPluginByGuid('ThMb'), midiBuffer);
+      expect(galleryService.getPluginByGuid('ThMB'), isNull);
+    });
 
-      // Verify case-insensitive fallback works
-      expect(galleryService.getPluginByGuid('test')?.id, equals('test-plugin'));
-      expect(galleryService.getPluginByGuid('TEST')?.id, equals('test-plugin'));
+    test('collection lookup preserves case, spaces and punctuation', () {
+      final collection = createTestPlugin(
+        id: 'collection',
+        name: 'Collection',
+        isCollection: true,
+        collectionGuids: ['Air1', ' A? '],
+      );
+      galleryService.initializeGuidLookup(createTestGallery([collection]));
+
+      expect(galleryService.getPluginByGuid(' A? '), collection);
+      expect(galleryService.getPluginByGuid(' a? '), isNull);
+      expect(galleryService.getPluginByGuid('A?'), isNull);
+      expect(galleryService.getPluginByGuid(' A! '), isNull);
     });
 
     test('GalleryPlugin model correctly stores collectionGuids', () {

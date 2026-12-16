@@ -394,24 +394,8 @@ class GalleryService {
   static bool isSampleFileForTesting(String filePath) =>
       _isSampleFile(filePath);
 
-  /// Look up a plugin by its 4-character GUID
-  ///
-  /// Returns the GalleryPlugin matching the GUID, or null if not found.
-  /// For C++ collections, each individual algorithm GUID maps to the parent collection.
-  GalleryPlugin? getPluginByGuid(String guid) {
-    // Try exact match first
-    if (_guidLookup.containsKey(guid)) {
-      return _guidLookup[guid];
-    }
-    // Try case-insensitive match as fallback (GUIDs should be consistent but be lenient)
-    final upperGuid = guid.toUpperCase();
-    for (final entry in _guidLookup.entries) {
-      if (entry.key.toUpperCase() == upperGuid) {
-        return entry.value;
-      }
-    }
-    return null;
-  }
+  /// Returns the plugin or parent collection for this exact four-character GUID.
+  GalleryPlugin? getPluginByGuid(String guid) => _guidLookup[guid];
 
   /// Fetch plugins via GraphQL API
   Future<List<dynamic>> _fetchPluginsViaGraphQL() async {
@@ -1637,10 +1621,6 @@ class GalleryService {
     _lastFetch = null;
   }
 
-  Set<String> _normalizeDeviceGuids(Set<String> devicePluginGuids) {
-    return devicePluginGuids.map((guid) => guid.toUpperCase()).toSet();
-  }
-
   /// Remove a plugin installation record from the database
   Future<void> removePluginInstallation(String pluginId) async {
     if (_database == null) return;
@@ -1671,9 +1651,6 @@ class GalleryService {
     Map<String, String>? devicePluginPaths,
   }) async {
     final Map<String, PluginUpdateInfo> updateInfo = {};
-    final normalizedDeviceGuids = devicePluginGuids == null
-        ? null
-        : _normalizeDeviceGuids(devicePluginGuids);
 
     if (_database == null) {
       return updateInfo;
@@ -1698,18 +1675,12 @@ class GalleryService {
             )
             .toList();
 
-        // Check 2: Also check if plugin GUID exists on device
-        // (catches manually installed plugins not in database)
-        // For collections, check if ANY of the collection's plugins are installed
+        // All four GUID characters are significant, including case and spaces.
         final isInstalledOnDevice =
-            normalizedDeviceGuids != null &&
+            devicePluginGuids != null &&
             ((galleryPlugin.guid != null &&
-                    normalizedDeviceGuids.contains(
-                      galleryPlugin.guid!.toUpperCase(),
-                    )) ||
-                galleryPlugin.collectionGuids.any(
-                  (guid) => normalizedDeviceGuids.contains(guid.toUpperCase()),
-                ));
+                    devicePluginGuids.contains(galleryPlugin.guid)) ||
+                galleryPlugin.collectionGuids.any(devicePluginGuids.contains));
 
         if (matchingInstalled.isEmpty && !isInstalledOnDevice) {
           // Plugin not installed - no update info needed

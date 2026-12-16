@@ -47,12 +47,13 @@ void main() {
       required String id,
       required String name,
       String? guid,
+      GalleryPluginType type = GalleryPluginType.lua,
     }) {
       return GalleryPlugin(
         id: id,
         name: name,
         description: 'Test plugin',
-        type: GalleryPluginType.lua,
+        type: type,
         author: 'test-author',
         repository: const PluginRepository(
           owner: 'test-owner',
@@ -60,7 +61,11 @@ void main() {
           url: 'https://github.com/test-owner/test-repo',
         ),
         releases: const PluginReleases(latest: 'v1.0.0'),
-        installation: const PluginInstallation(targetPath: '/programs/lua'),
+        installation: PluginInstallation(
+          targetPath: type == GalleryPluginType.cpp
+              ? '/programs/plug-ins'
+              : '/programs/lua',
+        ),
         guid: guid,
       );
     }
@@ -147,6 +152,68 @@ void main() {
     });
 
     group('Device GUID-based detection', () {
+      for (final (guids, expectedIds) in const [
+        ({'ThMb'}, ['midibuffer']),
+        ({'ThMB'}, ['nt-marbles']),
+        ({'ThMb', 'ThMB'}, ['midibuffer', 'nt-marbles']),
+        (<String>{}, <String>[]),
+      ]) {
+        test('distinguishes MidiBuffer and nt_marbles with $guids', () async {
+          final gallery = createTestGallery([
+            createTestPlugin(
+              id: 'midibuffer',
+              name: 'MidiBuffer',
+              type: GalleryPluginType.cpp,
+              guid: 'ThMb',
+            ),
+            createTestPlugin(
+              id: 'nt-marbles',
+              name: 'nt_marbles',
+              type: GalleryPluginType.cpp,
+              guid: 'ThMB',
+            ),
+          ]);
+
+          final updates = await galleryService.compareWithInstalledVersions(
+            gallery,
+            devicePluginGuids: guids,
+          );
+
+          expect(updates.keys, unorderedEquals(expectedIds));
+          for (final info in updates.values) {
+            expect(info.installedVersion, 'unknown');
+            expect(info.updateAvailable, isTrue);
+          }
+        });
+      }
+
+      test('any exact collection member identifies its parent', () async {
+        final collection = createTestPlugin(
+          id: 'collection',
+          name: 'Collection',
+          type: GalleryPluginType.cpp,
+        ).copyWith(isCollection: true, collectionGuids: ['Ab1?', ' X! ']);
+        final gallery = createTestGallery([collection]);
+
+        for (final (guid, installed) in const [
+          ('Ab1?', true),
+          ('AB1?', false),
+          (' X! ', true),
+          ('X!  ', false),
+          (' X? ', false),
+        ]) {
+          final updates = await galleryService.compareWithInstalledVersions(
+            gallery,
+            devicePluginGuids: {guid},
+          );
+          expect(
+            updates.keys,
+            installed ? equals(['collection']) : isEmpty,
+            reason: 'Device GUID "$guid"',
+          );
+        }
+      });
+
       test(
         'detects manually installed plugin via device GUID with update available',
         () async {
