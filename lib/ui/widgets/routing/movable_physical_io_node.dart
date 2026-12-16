@@ -17,6 +17,8 @@ class MovablePhysicalIONode extends StatefulWidget {
   /// Reuses another physical node header’s intrinsic width.
   final String? headerWidthReference;
 
+  final Widget Function(Widget title)? headerBuilder;
+
   /// The icon to display in the header.
   final IconData icon;
 
@@ -78,6 +80,7 @@ class MovablePhysicalIONode extends StatefulWidget {
     required this.ports,
     required this.title,
     this.headerWidthReference,
+    this.headerBuilder,
     required this.icon,
     required this.position,
     required this.isInput,
@@ -149,6 +152,7 @@ class _MovablePhysicalIONodeState extends State<MovablePhysicalIONode> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final header = _buildHeader(colorScheme, theme);
 
     return Focus(
       focusNode: _focusNode,
@@ -193,7 +197,7 @@ class _MovablePhysicalIONodeState extends State<MovablePhysicalIONode> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildHeader(colorScheme, theme),
+                  widget.headerBuilder?.call(header) ?? header,
                   const SizedBox(height: 8.0),
                   _buildPortList(),
                   const SizedBox(height: 8.0),
@@ -369,6 +373,9 @@ class _MovablePhysicalIONodeState extends State<MovablePhysicalIONode> {
 
   KeyEventResult _handleNodeKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (widget.headerBuilder != null && !node.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
 
     if (event.logicalKey == LogicalKeyboardKey.enter) {
       if (_focusedPortIndex < 0 && widget.ports.isNotEmpty) {

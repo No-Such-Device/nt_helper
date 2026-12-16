@@ -3,6 +3,7 @@ import 'package:nt_helper/core/routing/algorithm_routing.dart';
 import 'package:nt_helper/core/routing/connection_discovery_service.dart';
 import 'package:nt_helper/core/routing/models/port.dart';
 import 'package:nt_helper/core/routing/ntx8cv_routing.dart';
+import 'package:nt_helper/domain/ntx_8cv/ntx_8cv_channel_group.dart';
 import 'package:nt_helper/models/device_io_profile.dart';
 import 'package:nt_helper/models/module_settings.dart';
 import 'package:nt_helper/ui/widgets/routing/connection_validator.dart';
@@ -15,7 +16,7 @@ void main() {
   Ntx8cvRouting config(ModuleSettingsState state) =>
       Ntx8cvRouting.fromSettings(state, profile)!;
   test(
-    'observed schema, not numeric IDs, identifies fixed first-group taps',
+    'observed schema identifies first-group taps regardless of setting IDs',
     () {
       final a = config(ntxSettings(offset: 0));
       final b = config(ntxSettings(offset: 700));
@@ -33,6 +34,45 @@ void main() {
       );
       expect(profile.outputBuses, [13, 14, 15, 16, 17, 18, 19, 20]);
       expect(a.toJson(profile)['scope'], 'first_channel_group');
+    },
+  );
+  test('only CV channels 17–24 enabled maps jacks 1–8 to Aux 17–24', () {
+    final routing = config(ntxSettings(mask: BigInt.from(0xff) << 16));
+    final ports = routing.ports(profile);
+    expect(routing.scopeLabel, 'NTX-8CV · channels 17–24');
+    expect(ports.map((port) => port.hardwareIndex), [1, 2, 3, 4, 5, 6, 7, 8]);
+    const buses = [37, 38, 39, 40, 41, 42, 43, 44];
+    expect(ports.map((port) => port.busValue), buses);
+    expect(ports.every((port) => port.isActive), isTrue);
+    expect(ports.first.description, 'NTX-8CV 1: Aux 17, enabled');
+    expect(ports.last.description, 'NTX-8CV 8: Aux 24, enabled');
+    expect(routing.protectedBuses(profile), buses.toSet());
+  });
+
+  test(
+    'all 64 CV channels retain jack position and wrap from Aux 44 to Input 1',
+    () {
+      final buses = [
+        ...profile.auxBuses,
+        ...profile.inputBuses,
+        ...profile.outputBuses,
+      ];
+      final named = profile.withBusNames(List.filled(64, 'Shared'));
+      for (var i = 0; i < buses.length; i++) {
+        final routing = Ntx8cvRouting.fromSettings(
+          ntxSettings(mask: BigInt.one << i),
+          named,
+          preferredGroup: Ntx8cvChannelGroup.channels17To24,
+        )!;
+        final port = routing.ports(named).where((p) => p.isActive).single;
+        expect(port.busValue, buses[i], reason: 'channel ${i + 1}');
+        expect(port.hardwareIndex, i % 8 + 1);
+        expect(
+          port.description,
+          contains('Shared, ${profile.defaultLabelForBus(buses[i])}'),
+        );
+        expect(routing.protectedBuses(named), {buses[i]});
+      }
     },
   );
   test('custom bus names keep NTX-8CV taps identifiable', () {
@@ -62,7 +102,11 @@ void main() {
     );
     expect(a.protectedBuses(profile), {21, 23, 28});
     final high = config(ntxSettings(mask: BigInt.one << 63));
-    expect(high.ports(profile).any((p) => p.isActive), isFalse);
+    expect(high.scopeLabel, 'NTX-8CV · channels 57–64');
+    final last = high.ports(profile).where((p) => p.isActive).single;
+    expect(last.hardwareIndex, 8);
+    expect(last.busValue, 20);
+    expect(last.description, 'NTX-8CV 8: Output 8, enabled');
     expect(
       config(ntxSettings(mask: (BigInt.one << 64) - BigInt.one))
           .ports(profile)
@@ -70,9 +114,33 @@ void main() {
       isTrue,
     );
   });
+  test(
+    'every CV group protects its enabled buses, including hidden groups',
+    () {
+      final routing = config(
+        ntxSettings(
+          mask:
+              BigInt.one |
+              (BigInt.from(0x85) << 16) |
+              (BigInt.from(0x18) << 40) |
+              (BigInt.one << 63),
+        ),
+      );
+      expect(routing.scopeLabel, 'NTX-8CV · channels 1–8');
+      expect(routing.protectedBuses(profile), {21, 37, 39, 44, 64, 1, 20});
+      final empty = config(ntxSettings(mask: BigInt.zero));
+      expect(empty.ports(profile).any((port) => port.isActive), isFalse);
+      expect(empty.protectedBuses(profile), isEmpty);
+    },
+  );
   test('audio transmit channels do not use the CV enable mask or claim local enable', () {
     for (final mode in [1, 2]) {
       final a = config(ntxSettings(mode: mode, mask: BigInt.zero));
+      final highMask = config(
+        ntxSettings(mode: mode, mask: BigInt.from(0xff) << 16),
+      );
+      expect(highMask.ports(profile), a.ports(profile));
+      expect(highMask.enabledGroups, isEmpty);
       expect(a.ports(profile).every((p) => p.isActive), isTrue);
       expect(
         a.ports(profile).first.description,

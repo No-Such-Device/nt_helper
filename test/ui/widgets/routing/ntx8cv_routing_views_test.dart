@@ -13,6 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nt_helper/core/routing/node_layout_algorithm.dart';
 import 'package:nt_helper/core/routing/ntx8cv_routing.dart';
 import 'package:nt_helper/core/routing/models/es5_hardware_node.dart';
 import 'package:nt_helper/core/routing/models/port.dart';
@@ -21,6 +22,7 @@ import 'package:nt_helper/cubit/routing_editor_cubit.dart';
 import 'package:nt_helper/cubit/routing_editor_state.dart';
 import 'package:nt_helper/db/database.dart';
 import 'package:nt_helper/domain/i_disting_midi_manager.dart';
+import 'package:nt_helper/domain/ntx_8cv/ntx_8cv_channel_group.dart';
 import 'package:nt_helper/models/firmware_version.dart';
 import 'package:nt_helper/services/algorithm_metadata_service.dart';
 import 'package:nt_helper/services/settings_service.dart';
@@ -265,6 +267,56 @@ void main() {
     'table': const RoutingTableView(),
     'lanes': const BusLanesView(),
   }.entries) {
+    testWidgets(
+      '${entry.key}: 17–24 jacks align to the right buses even without writers',
+      (tester) async {
+        await pump(tester, entry.value);
+        final header = tester.getRect(find.text('A1').last);
+        final initial = cubit.state as RoutingEditorStateLoaded;
+        final group = Ntx8cvRouting(
+          mode: Ntx8cvRoutingMode.cv,
+          channelEnables: BigInt.from(0x81) << 16,
+        );
+        cubit.emit(initial.copyWith(ntx8cvRouting: group));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(find.text('A1').last), header);
+        for (var jack = 1; jack <= 8; jack++) {
+          final cell = find.byKey(ValueKey('ntx8cv_bus_$jack'));
+          final label = find.text('A${16 + jack}').last;
+          expect(cell, findsOneWidget);
+          expect(find.text('A${16 + jack}'), findsWidgets);
+          expect(tester.getCenter(cell).dx, tester.getCenter(label).dx);
+          final status = jack == 1 || jack == 8 ? 'enabled' : 'disabled';
+          expect(
+            find.bySemanticsLabel('NTX-8CV $jack: Aux ${16 + jack}, $status'),
+            findsOneWidget,
+          );
+        }
+        final anchor = tester.getRect(
+          find.byKey(const ValueKey('ntx8cv_bus_1')),
+        );
+        cubit.emit(
+          initial.copyWith(
+            ntx8cvRouting: Ntx8cvRouting(
+              mode: group.mode,
+              channelEnables: group.channelEnables,
+              available: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.byKey(const ValueKey('ntx8cv_bus_1'))),
+          anchor,
+        );
+        expect(
+          find.bySemanticsLabel('NTX-8CV 1: Aux 17, unavailable'),
+          findsOneWidget,
+        );
+        verifyZeroInteractions(manager);
+      },
+    );
+
     for (final width in [390.0, 1200.0]) {
       for (final scale in [1.0, 2.0]) {
         testWidgets(
@@ -452,6 +504,136 @@ void main() {
       }
     });
   }
+
+  testWidgets(
+    'the floater shows 17–24 and offers a display menu only for multiple groups',
+    (tester) async {
+      final initial = cubit.state as RoutingEditorStateLoaded;
+      final node = find.byKey(const ValueKey(Ntx8cvRouting.nodeId));
+      Ntx8cvRouting cv(int mask) => Ntx8cvRouting(
+        mode: Ntx8cvRoutingMode.cv,
+        channelEnables: BigInt.from(mask),
+      );
+      final positioned = initial.copyWith(
+        nodePositions: {
+          Ntx8cvRouting.nodeId: const NodePosition(x: 2700, y: 2300),
+        },
+        ntx8cvRouting: cv(0xff0000),
+      );
+      cubit.emit(positioned);
+      await pump(tester, RoutingEditorWidget(loadNtxSettings: false));
+      final groupLabel = find.descendant(
+        of: node,
+        matching: find.text('17–24'),
+      );
+      expect(groupLabel, findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('NTX-8CV 1: Aux 17, enabled')),
+        findsOneWidget,
+      );
+      final menu = find.byType(PopupMenuButton<Ntx8cvChannelGroup>);
+      expect(menu, findsNothing);
+      final rect = tester.getRect(node);
+      cubit.emit(positioned.copyWith(ntx8cvRouting: cv(0xff00ff)));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(node), rect);
+      expect(menu, findsOneWidget);
+      final button = tester.getSemantics(
+        find.bySemanticsLabel(RegExp('NTX-8CV channel group')),
+      );
+      expect(button.value, '1–8');
+      expect(button.flagsCollection.isButton, isTrue);
+      expect(button.flagsCollection.isLiveRegion, isTrue);
+      expect(
+        button.getSemanticsData().hasAction(ui.SemanticsAction.tap),
+        isTrue,
+      );
+      Focus.of(
+        tester.element(find.descendant(of: menu, matching: find.text('1–8'))),
+      ).requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Channels 17–24'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      expect(find.text('Channels 9–16'), findsNothing);
+      await tester.tap(
+        find.widgetWithText(
+          CheckedPopupMenuItem<Ntx8cvChannelGroup>,
+          'Channels 17–24',
+        ),
+      );
+      await tester.pumpAndSettle();
+      verify(
+        () =>
+            disting.selectNtx8cvRoutingGroup(Ntx8cvChannelGroup.channels17To24),
+      ).called(1);
+      verifyZeroInteractions(manager);
+    },
+  );
+
+  testWidgets('keyboard chooses an enabled group in Accessible List', (
+    tester,
+  ) async {
+    final initial = cubit.state as RoutingEditorStateLoaded;
+    cubit.emit(
+      initial.copyWith(
+        ntx8cvRouting: Ntx8cvRouting(
+          mode: Ntx8cvRoutingMode.cv,
+          channelEnables: BigInt.from(0xff00ff),
+        ),
+      ),
+    );
+    await pump(tester, const AccessibleRoutingListView());
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Channels 17–24'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    verify(
+      () => disting.selectNtx8cvRoutingGroup(Ntx8cvChannelGroup.channels17To24),
+    ).called(1);
+    verifyZeroInteractions(manager);
+  });
+
+  testWidgets(
+    'the accessible group header reserves its height during refresh',
+    (tester) async {
+      final initial = cubit.state as RoutingEditorStateLoaded;
+      await pump(tester, const AccessibleRoutingListView());
+      tester.view.physicalSize = const Size(390, 900);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      final row = find.byKey(const ValueKey('ntx8cv_summary_1'));
+      final rect = tester.getRect(row);
+      for (final next in [
+        const Ntx8cvRouting.unresolved(),
+        Ntx8cvRouting(
+          mode: Ntx8cvRoutingMode.cv,
+          channelEnables: BigInt.from(0xff00ff),
+        ),
+        Ntx8cvRouting(
+          mode: Ntx8cvRoutingMode.cv,
+          channelEnables: BigInt.from(0xff0000),
+        ),
+      ]) {
+        cubit.emit(initial.copyWith(ntx8cvRouting: next));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(row), rect);
+      }
+      expect(find.text('1 · Aux 17'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'graph title is only NTX-8CV and width matches the existing ES-5 node',

@@ -186,6 +186,7 @@ class _BusLanesViewState extends State<BusLanesView> {
               state.algorithms,
               state.portOutputModes,
               state.deviceIoProfile,
+              state.ntx8cvRouting,
               isDark,
             );
             if (data == null) {
@@ -1228,14 +1229,12 @@ class _BusLanesViewState extends State<BusLanesView> {
     List<RoutingAlgorithm> algorithms,
     Map<String, OutputMode> portOutputModes,
     DeviceIoProfile deviceIoProfile,
+    Ntx8cvRouting? ntxRouting,
     bool isDark,
   ) {
     final slots = List<RoutingAlgorithm>.from(algorithms)
       ..sort((a, b) => a.index.compareTo(b.index));
-    if (slots.isEmpty &&
-        (context.read<RoutingEditorCubit>().state as RoutingEditorStateLoaded)
-                .ntx8cvRouting ==
-            null) {
+    if (slots.isEmpty && ntxRouting == null) {
       return null;
     }
     final n = slots.length;
@@ -1271,8 +1270,7 @@ class _BusLanesViewState extends State<BusLanesView> {
     }
     final requested = {
       ...usedBuses,
-      if (deviceIoProfile.hasSameBusLayout(DeviceIoProfile.distingExtended))
-        for (var jack = 0; jack < 8; jack++) deviceIoProfile.auxStart + jack,
+      ...Ntx8cvBusAssignment.jacksByBus(ntxRouting, deviceIoProfile).keys,
       for (final algo in slots)
         for (final mapping in algo.cvModulations) mapping.bus,
     };

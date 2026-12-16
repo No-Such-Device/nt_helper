@@ -508,6 +508,11 @@ qualification, matching the visual inspector and screen-reader descriptions.
 is a live-voltage measurement. CV inspection is read-only. Bus optimization and
 reordering may be refused when mappings cannot safely be preserved.
 
+When NTX routing is available, `ntx8cv_outputs` lists the slot's active taps
+for the displayed channel group. For example, jack 1 in `channel_group`
+`17–24` uses bus 37 (Aux 17). The NT reports transmitted channels. The
+expander's independent receive group and physical presence remain unknown.
+
 **Parameters**: None
 
 ```json

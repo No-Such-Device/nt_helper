@@ -276,6 +276,7 @@ class MCPAlgorithmTools {
     // Discover connections (not needed for bus lists, but validates the data)
     // We extract bus usage directly from ports
     final slotDataList = <Map<String, dynamic>>[];
+    final ntxRouting = _distingCubit.ntx8cvRouting;
 
     for (int i = 0; i < slots.length; i++) {
       final slot = slots[i];
@@ -303,7 +304,7 @@ class MCPAlgorithmTools {
 
       slotDataList.add({
         'slotIndex': i,
-        if (_distingCubit.ntx8cvRouting case final ntx?)
+        if (ntxRouting case final ntx?)
           'ntx8cv_outputs': [
             for (final port in ntx.ports(state.deviceIoProfile))
               if (port.isActive &&
@@ -316,8 +317,7 @@ class MCPAlgorithmTools {
                   'bus_name': state.deviceIoProfile.qualifiedLabelForBus(
                     port.busValue!,
                   ),
-                  'scope': 'first_channel_group',
-                  'hardware_presence': 'not_detected',
+                  ...ntx.scopeMetadata,
                   'local_audio_enable': ntx.mode?.name == 'cv'
                       ? 'not_applicable'
                       : 'unknown',

@@ -123,10 +123,12 @@ class _RoutingTableViewState extends State<RoutingTableView> {
     );
     final slotCount = routing.length;
     final signals = analyzer.signals;
+    final ntxJacks = Ntx8cvBusAssignment.jacksByBus(
+      ntx8cvRouting,
+      deviceIoProfile,
+    );
     final numBuses = math.max(
-      deviceIoProfile.hasSameBusLayout(DeviceIoProfile.distingExtended)
-          ? deviceIoProfile.auxStart + 7
-          : 0,
+      ntxJacks.keys.fold<int>(0, math.max),
       _computeVisibleBusCount(
         signals,
         routing,
@@ -356,7 +358,7 @@ class _RoutingTableViewState extends State<RoutingTableView> {
       ),
     );
 
-    if (deviceIoProfile.hasSameBusLayout(DeviceIoProfile.distingExtended)) {
+    if (ntxJacks.isNotEmpty) {
       pinnedRows.add(
         TableRow(
           children: [
@@ -383,15 +385,12 @@ class _RoutingTableViewState extends State<RoutingTableView> {
         TableRow(
           children: [
             for (int bus = 1; bus <= numBuses; bus++)
-              if (bus >= deviceIoProfile.auxStart &&
-                  bus < deviceIoProfile.auxStart + 8)
+              if (ntxJacks[bus] case final jack?)
                 Ntx8cvBusAssignment(
-                  key: ValueKey(
-                    'ntx8cv_bus_${bus - deviceIoProfile.auxStart + 1}',
-                  ),
+                  key: ValueKey('ntx8cv_bus_$jack'),
                   config: ntx8cvRouting,
                   profile: deviceIoProfile,
-                  jack: bus - deviceIoProfile.auxStart + 1,
+                  jack: jack,
                 )
               else
                 SizedBox(height: Ntx8cvBusAssignment.height(context)),

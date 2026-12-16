@@ -28,6 +28,7 @@ import 'package:nt_helper/domain/midi_command_factory.dart';
 import 'package:nt_helper/domain/disting_nt_sysex.dart';
 import 'package:nt_helper/domain/i_disting_midi_manager.dart';
 import 'package:nt_helper/domain/memory_query_input.dart';
+import 'package:nt_helper/domain/ntx_8cv/ntx_8cv_channel_group.dart';
 import 'package:nt_helper/domain/demo_disting_midi_manager.dart';
 import 'package:nt_helper/domain/mock_disting_midi_manager.dart';
 import 'package:nt_helper/domain/offline_disting_midi_manager.dart';
@@ -445,9 +446,13 @@ class DistingCubit extends _DistingCubitBase
     return Ntx8cvRouting.fromSettings(
           moduleSettingsState,
           current.deviceIoProfile,
+          preferredGroup: _moduleSettingsDelegate.ntxDisplayGroup,
         ) ??
         const Ntx8cvRouting.unresolved();
   }
+
+  void selectNtx8cvRoutingGroup(Ntx8cvChannelGroup group) =>
+      _moduleSettingsDelegate.selectNtxDisplayGroup(group);
 
   ModuleSettingsState get moduleSettingsState => _moduleSettingsDelegate.state;
   Stream<ModuleSettingsState> get moduleSettingsStream =>

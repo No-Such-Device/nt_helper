@@ -1,6 +1,7 @@
 import 'package:nt_helper/core/routing/algorithm_routing.dart';
 import 'package:nt_helper/core/routing/ntx8cv_routing.dart';
 import 'package:nt_helper/ui/widgets/routing/movable_physical_io_node.dart';
+import 'package:nt_helper/ui/widgets/routing/ntx8cv_routing_outputs.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -2395,6 +2396,8 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
           child: MovablePhysicalIONode(
             title: 'NTX-8CV',
             headerWidthReference: ES5Node.title,
+            headerBuilder: (title) =>
+                Ntx8cvRoutingHeader(config: config, canvasTitle: title),
             icon: Icons.output_rounded,
             ports: ports,
             position: position,
@@ -4540,7 +4543,8 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
       );
       final pos = _nodePositions[Ntx8cvRouting.nodeId];
       if (index >= 0 && pos != null) {
-        return Offset(pos.dx, pos.dy + 48 + index * 32 + 16);
+        final headerHeight = 40 + Ntx8cvRoutingHeader.groupHeight;
+        return Offset(pos.dx, pos.dy + headerHeight + index * 32 + 16);
       }
     }
 

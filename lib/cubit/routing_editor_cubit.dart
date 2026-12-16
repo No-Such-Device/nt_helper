@@ -1,6 +1,7 @@
 import 'package:nt_helper/core/routing/ntx8cv_routing.dart';
 import 'package:nt_helper/models/module_settings.dart';
 import 'package:nt_helper/domain/i_disting_midi_manager.dart';
+import 'package:nt_helper/domain/ntx_8cv/ntx_8cv_channel_group.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -96,6 +97,9 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
   }
 
   Ntx8cvRouting? _lastNtxRouting;
+
+  void selectNtx8cvGroup(Ntx8cvChannelGroup group) =>
+      _distingCubit?.selectNtx8cvRoutingGroup(group);
 
   Set<int> _protectedBuses(List<Slot> slots) {
     final live = _distingCubit?.state;
@@ -412,9 +416,10 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
             hasExtendedAuxBuses: hasExtended,
           );
 
+      final ntxPorts = ntxRouting?.ports(deviceIoProfile) ?? const <Port>[];
       discoveredConnections.addAll(
         ntx8cvConnections(
-          ports: ntxRouting?.ports(deviceIoProfile) ?? const [],
+          ports: ntxPorts,
           algorithms: algorithms.map(
             (a) => (id: a.id, index: a.index, outputs: a.outputPorts),
           ),
@@ -439,6 +444,7 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
         algorithms,
         slots,
         deviceIoProfile,
+        ntxPorts,
       );
 
       emit(
@@ -1364,13 +1370,14 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
     List<RoutingAlgorithm> algorithms,
     List<Slot> slots,
     DeviceIoProfile deviceIoProfile,
+    List<Port> ntxPorts,
   ) {
     final result = <int, AuxBusUsageInfo>{};
 
-    for (final port
-        in _distingCubit?.ntx8cvRouting?.ports(deviceIoProfile) ?? <Port>[]) {
+    for (final port in ntxPorts) {
       if (!port.isActive) continue;
       final bus = port.busValue!;
+      if (!deviceIoProfile.isAux(bus)) continue;
       result
           .putIfAbsent(bus, () => AuxBusUsageInfo(busNumber: bus))
           .destNames
