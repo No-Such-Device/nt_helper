@@ -8,47 +8,47 @@ import 'models/port.dart';
 
 enum Ntx8cvRoutingMode { cv, audio32, audio16 }
 
-/// One group of eight transmitted channels. The NT cannot identify which
+/// All channels sent by the NT. The NT cannot identify which
 /// expanders are listening or their local audio-output enables.
 @immutable
 class Ntx8cvRouting {
   Ntx8cvRouting({
     required this.mode,
     required this.channelEnables,
-    this._preferredGroup,
     this.available = true,
-  }) : enabledGroups = mode == Ntx8cvRoutingMode.cv && channelEnables != null
-           ? List.unmodifiable(
-               Ntx8cvChannelGroup.values.where(
-                 (group) => group.hasEnabledChannels(channelEnables),
-               ),
-             )
-           : const [];
+  }) : _groups = switch (mode) {
+         Ntx8cvRoutingMode.cv when channelEnables != null =>
+           Ntx8cvChannelGroup.values
+               .where((group) => group.hasEnabledChannels(channelEnables))
+               .toList(growable: false),
+         Ntx8cvRoutingMode.audio32 => const [Ntx8cvChannelGroup.channels1To8],
+         Ntx8cvRoutingMode.audio16 => const [
+           Ntx8cvChannelGroup.channels1To8,
+           Ntx8cvChannelGroup.channels9To16,
+         ],
+         _ => const [],
+       };
 
   const Ntx8cvRouting.unresolved()
     : mode = null,
       channelEnables = null,
-      _preferredGroup = null,
-      enabledGroups = const [],
+      _groups = const [],
       available = false;
 
   static const nodeId = 'ntx8cv_outputs';
   final Ntx8cvRoutingMode? mode;
   final BigInt? channelEnables;
-  final Ntx8cvChannelGroup? _preferredGroup;
-  final List<Ntx8cvChannelGroup> enabledGroups;
+  final List<Ntx8cvChannelGroup> _groups;
   final bool available;
 
-  Ntx8cvChannelGroup get channelGroup => enabledGroups.contains(_preferredGroup)
-      ? _preferredGroup!
-      : enabledGroups.firstOrNull ?? Ntx8cvChannelGroup.channels1To8;
-
-  String get scopeLabel => available
-      ? 'NTX-8CV · channels ${channelGroup.label}'
-      : 'NTX-8CV · unavailable';
-  String get description => available
-      ? 'Shows channels sent by the NT. NTX attachment and local output enables are unknown.'
-      : 'NTX configuration unavailable. Refresh NT Settings.';
+  String get scopeLabel => 'NTX-8CV';
+  String get description {
+    if (!available) {
+      return 'NTX configuration unavailable. Refresh NT Settings.';
+    }
+    if (_groups.isEmpty) return 'No NTX channels enabled.';
+    return 'Channels sent by the NT. Connected expanders and local output enables are unknown.';
+  }
 
   // NT manual, NTX-8CV settings: Aux 1–44, then inputs 1–12, then outputs 1–8.
   int _busForChannel(DeviceIoProfile profile, int channel) =>
@@ -56,39 +56,39 @@ class Ntx8cvRouting {
       ? profile.auxStart + channel - 1
       : channel - profile.auxBusCount;
 
-  bool _channelEnabled(int channel) =>
-      mode != null &&
-      (mode != Ntx8cvRoutingMode.cv ||
-          channelEnables != null &&
-              (channelEnables! & (BigInt.one << (channel - 1))) != BigInt.zero);
+  Iterable<int> _channels({bool reserveGroups = false}) sync* {
+    for (final group in _groups) {
+      for (var i = 0; i < 8; i++) {
+        final channel = group.firstChannel + i;
+        if (reserveGroups ||
+            mode != Ntx8cvRoutingMode.cv ||
+            (channelEnables! & (BigInt.one << (channel - 1))) != BigInt.zero) {
+          yield channel;
+        }
+      }
+    }
+  }
 
-  bool enabled(int jack) =>
-      available && _channelEnabled(channelGroup.firstChannel + jack - 1);
+  List<Port> ports(DeviceIoProfile profile) => [
+    for (final channel in _channels()) _port(profile, channel),
+  ];
 
-  List<Port> ports(DeviceIoProfile profile) =>
-      List.generate(8, (i) => port(profile, i + 1));
-
-  int busForJack(DeviceIoProfile profile, int jack) =>
-      _busForChannel(profile, channelGroup.firstChannel + jack - 1);
-
-  Port port(DeviceIoProfile profile, int jack) {
-    final bus = busForJack(profile, jack);
-    final active = enabled(jack);
+  Port _port(DeviceIoProfile profile, int channel) {
+    final bus = _busForChannel(profile, channel);
     return Port(
-      id: 'ntx8cv_out_$jack',
-      name: '$jack',
+      id: 'ntx8cv_out_$channel',
+      name: '$channel',
       type: PortType.audio,
       direction: PortDirection.input,
       role: PortRole.expanderOutputBus,
-      hardwareIndex: jack,
+      channelNumber: channel - 1,
+      hardwareIndex: (channel - 1) % 8 + 1,
       nodeId: nodeId,
       busValue: bus,
-      isActive: active,
+      isActive: available,
       description:
-          'NTX-8CV $jack: ${profile.qualifiedLabelForBus(bus)}${!available
+          'NTX-8CV $channel: ${profile.qualifiedLabelForBus(bus)}${!available
               ? ', unavailable'
-              : !active
-              ? ', disabled'
               : mode == Ntx8cvRoutingMode.cv
               ? ', enabled'
               : ', transmitted; local audio enable unknown'}',
@@ -96,19 +96,30 @@ class Ntx8cvRouting {
   }
 
   Set<int> protectedBuses(DeviceIoProfile profile) => {
-    for (final group in enabledGroups.isEmpty ? [channelGroup] : enabledGroups)
-      for (var i = 0; i < 8; i++)
-        if (!available || _channelEnabled(group.firstChannel + i))
-          _busForChannel(profile, group.firstChannel + i),
+    if (!available && _groups.isEmpty)
+      for (var i = 0; i < 8; i++) profile.auxStart + i,
+    for (final channel in _channels(reserveGroups: !available))
+      _busForChannel(profile, channel),
   };
 
   Map<String, String> get scopeMetadata => {
-    'scope': channelGroup == Ntx8cvChannelGroup.channels1To8
+    'scope':
+        _groups.length == 1 && _groups.single == Ntx8cvChannelGroup.channels1To8
         ? 'first_channel_group'
-        : 'selected_channel_group',
-    'channel_group': channelGroup.label,
+        : 'enabled_channels',
     'hardware_presence': 'not_detected',
   };
+
+  Map<String, Object?> outputJson(DeviceIoProfile profile, Port port) {
+    final index = port.channelNumber!;
+    return {
+      'channel': index + 1,
+      'channel_group': Ntx8cvChannelGroup.values[index ~/ 8].label,
+      'jack': port.hardwareIndex,
+      'bus': port.busValue,
+      'bus_name': profile.qualifiedLabelForBus(port.busValue!),
+    };
+  }
 
   Map<String, Object?> toJson(DeviceIoProfile profile) => {
     ...scopeMetadata,
@@ -116,20 +127,14 @@ class Ntx8cvRouting {
     'mode': mode?.name,
     'outputs': [
       for (final port in ports(profile))
-        {
-          'jack': port.hardwareIndex,
-          'bus': port.busValue,
-          'bus_name': profile.qualifiedLabelForBus(port.busValue!),
-          'enabled': port.isActive,
-        },
+        {...outputJson(profile, port), 'enabled': port.isActive},
     ],
   };
 
   static Ntx8cvRouting? fromSettings(
     ModuleSettingsState state,
-    DeviceIoProfile profile, {
-    Ntx8cvChannelGroup? preferredGroup,
-  }) {
+    DeviceIoProfile profile,
+  ) {
     if (state.unavailableReason != null ||
         !profile.hasSameBusLayout(DeviceIoProfile.distingExtended)) {
       return null;
@@ -190,7 +195,6 @@ class Ntx8cvRouting {
     return Ntx8cvRouting(
       mode: valid ? Ntx8cvRoutingMode.values[value] : null,
       channelEnables: valid ? mask : null,
-      preferredGroup: preferredGroup,
       available:
           valid &&
           !state.busy &&
@@ -205,11 +209,9 @@ class Ntx8cvRouting {
       other is Ntx8cvRouting &&
       other.mode == mode &&
       other.channelEnables == channelEnables &&
-      other.channelGroup == channelGroup &&
       other.available == available;
   @override
-  int get hashCode =>
-      Object.hash(mode, channelEnables, channelGroup, available);
+  int get hashCode => Object.hash(mode, channelEnables, available);
 }
 
 /// Read-only physical taps supplement ordinary AUX and CV connections.

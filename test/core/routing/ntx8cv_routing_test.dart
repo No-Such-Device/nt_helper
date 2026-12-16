@@ -3,7 +3,6 @@ import 'package:nt_helper/core/routing/algorithm_routing.dart';
 import 'package:nt_helper/core/routing/connection_discovery_service.dart';
 import 'package:nt_helper/core/routing/models/port.dart';
 import 'package:nt_helper/core/routing/ntx8cv_routing.dart';
-import 'package:nt_helper/domain/ntx_8cv/ntx_8cv_channel_group.dart';
 import 'package:nt_helper/models/device_io_profile.dart';
 import 'package:nt_helper/models/module_settings.dart';
 import 'package:nt_helper/ui/widgets/routing/connection_validator.dart';
@@ -36,16 +35,45 @@ void main() {
       expect(a.toJson(profile)['scope'], 'first_channel_group');
     },
   );
+  test('one NTX row shows only enabled channels across all groups', () {
+    final routing = config(
+      ntxSettings(
+        mask: BigInt.one | (BigInt.from(0x81) << 16) | (BigInt.one << 63),
+      ),
+    );
+    final ports = routing.ports(profile);
+    expect(ports.map((p) => p.name), ['1', '17', '24', '64']);
+    expect(ports.map((p) => p.id), [
+      'ntx8cv_out_1',
+      'ntx8cv_out_17',
+      'ntx8cv_out_24',
+      'ntx8cv_out_64',
+    ]);
+    expect(ports.map((p) => p.busValue), [21, 37, 44, 20]);
+    expect(ports.map((p) => p.nodeId).toSet(), {Ntx8cvRouting.nodeId});
+    expect(ports.every((p) => p.isActive), isTrue);
+    expect(routing.protectedBuses(profile), {21, 37, 44, 20});
+  });
+
   test('only CV channels 17–24 enabled maps jacks 1–8 to Aux 17–24', () {
     final routing = config(ntxSettings(mask: BigInt.from(0xff) << 16));
     final ports = routing.ports(profile);
-    expect(routing.scopeLabel, 'NTX-8CV · channels 17–24');
+    expect(ports.map((p) => p.name), [
+      '17',
+      '18',
+      '19',
+      '20',
+      '21',
+      '22',
+      '23',
+      '24',
+    ]);
     expect(ports.map((port) => port.hardwareIndex), [1, 2, 3, 4, 5, 6, 7, 8]);
     const buses = [37, 38, 39, 40, 41, 42, 43, 44];
     expect(ports.map((port) => port.busValue), buses);
     expect(ports.every((port) => port.isActive), isTrue);
-    expect(ports.first.description, 'NTX-8CV 1: Aux 17, enabled');
-    expect(ports.last.description, 'NTX-8CV 8: Aux 24, enabled');
+    expect(ports.first.description, 'NTX-8CV 17: Aux 17, enabled');
+    expect(ports.last.description, 'NTX-8CV 24: Aux 24, enabled');
     expect(routing.protectedBuses(profile), buses.toSet());
   });
 
@@ -62,7 +90,6 @@ void main() {
         final routing = Ntx8cvRouting.fromSettings(
           ntxSettings(mask: BigInt.one << i),
           named,
-          preferredGroup: Ntx8cvChannelGroup.channels17To24,
         )!;
         final port = routing.ports(named).where((p) => p.isActive).single;
         expect(port.busValue, buses[i], reason: 'channel ${i + 1}');
@@ -102,20 +129,22 @@ void main() {
     );
     expect(a.protectedBuses(profile), {21, 23, 28});
     final high = config(ntxSettings(mask: BigInt.one << 63));
-    expect(high.scopeLabel, 'NTX-8CV · channels 57–64');
+    expect(high.ports(profile).single.name, '64');
     final last = high.ports(profile).where((p) => p.isActive).single;
     expect(last.hardwareIndex, 8);
     expect(last.busValue, 20);
-    expect(last.description, 'NTX-8CV 8: Output 8, enabled');
-    expect(
-      config(ntxSettings(mask: (BigInt.one << 64) - BigInt.one))
-          .ports(profile)
-          .every((p) => p.isActive),
-      isTrue,
-    );
+    expect(last.description, 'NTX-8CV 64: Output 8, enabled');
+    final all = config(ntxSettings(mask: (BigInt.one << 64) - BigInt.one));
+    final ports = all.ports(profile);
+    expect(ports, hasLength(64));
+    expect(ports.map((p) => p.id).toSet(), hasLength(64));
+    expect(ports.map((p) => p.busValue).toSet(), {
+      for (var i = 1; i <= 64; i++) i,
+    });
+    expect(ports.every((p) => p.isActive), isTrue);
   });
   test(
-    'every CV group protects its enabled buses, including hidden groups',
+    'each enabled CV channel protects its own bus across group boundaries',
     () {
       final routing = config(
         ntxSettings(
@@ -126,10 +155,18 @@ void main() {
               (BigInt.one << 63),
         ),
       );
-      expect(routing.scopeLabel, 'NTX-8CV · channels 1–8');
+      expect(routing.ports(profile).map((p) => p.name), [
+        '1',
+        '17',
+        '19',
+        '24',
+        '44',
+        '45',
+        '64',
+      ]);
       expect(routing.protectedBuses(profile), {21, 37, 39, 44, 64, 1, 20});
       final empty = config(ntxSettings(mask: BigInt.zero));
-      expect(empty.ports(profile).any((port) => port.isActive), isFalse);
+      expect(empty.ports(profile), isEmpty);
       expect(empty.protectedBuses(profile), isEmpty);
     },
   );
@@ -140,13 +177,16 @@ void main() {
         ntxSettings(mode: mode, mask: BigInt.from(0xff) << 16),
       );
       expect(highMask.ports(profile), a.ports(profile));
-      expect(highMask.enabledGroups, isEmpty);
+      final count = mode == 1 ? 8 : 16;
+      expect(a.ports(profile), hasLength(count));
       expect(a.ports(profile).every((p) => p.isActive), isTrue);
       expect(
         a.ports(profile).first.description,
         contains('local audio enable unknown'),
       );
-      expect(a.protectedBuses(profile), {21, 22, 23, 24, 25, 26, 27, 28});
+      expect(a.protectedBuses(profile), {
+        for (var i = 0; i < count; i++) 21 + i,
+      });
     }
   });
   test('drafts are not observed routing; uncertainty retains geometry but no active edges', () {
@@ -156,7 +196,6 @@ void main() {
       ntxSettings(busy: true),
       ntxSettings(uncertain: true),
       ntxSettings(needsRefresh: true),
-      ntxSettings(mode: 8),
     ]) {
       final a = config(state);
       expect(a.available, isFalse);
@@ -171,6 +210,16 @@ void main() {
   test(
     'unsupported, stale, malformed and unknown schema do not fabricate outputs',
     () {
+      for (final invalid in [
+        ntxSettings(mode: 8),
+        ntxSettings(mask: -BigInt.one),
+        ntxSettings(mask: BigInt.one << 64),
+      ]) {
+        final unresolved = config(invalid);
+        expect(unresolved.available, isFalse);
+        expect(unresolved.ports(profile), isEmpty);
+        expect(unresolved.protectedBuses(profile), hasLength(8));
+      }
       expect(
         Ntx8cvRouting.fromSettings(ModuleSettingsState(), profile),
         isNull,

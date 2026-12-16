@@ -8,7 +8,6 @@ final class _ModuleSettingsScope {
   final cancellation = DistingRequestCancellation();
   ModuleSettingsTransport get transport => manager as ModuleSettingsTransport;
   ModuleSettingsTree? tree;
-  Ntx8cvChannelGroup? ntxDisplayGroup;
   Map<int, ModuleSettingEdit> edits = {};
   bool attempted = false;
   bool busy = false;
@@ -35,23 +34,6 @@ final class _ModuleSettingsDelegate {
   }
 
   Stream<ModuleSettingsState> get stream => _states.stream;
-
-  Ntx8cvChannelGroup? get ntxDisplayGroup => _scope?.ntxDisplayGroup;
-
-  void selectNtxDisplayGroup(Ntx8cvChannelGroup group) {
-    final routing = _cubit.ntx8cvRouting;
-    final scope = _scope;
-    if (scope == null ||
-        !_current(scope) ||
-        routing == null ||
-        !routing.available ||
-        !routing.enabledGroups.contains(group) ||
-        routing.channelGroup == group) {
-      return;
-    }
-    scope.ntxDisplayGroup = group;
-    _publish();
-  }
 
   void onDistingStateWillChange(DistingState next) => _synchronize(next);
 

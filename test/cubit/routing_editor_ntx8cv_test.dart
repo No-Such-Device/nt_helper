@@ -16,7 +16,6 @@ import 'package:nt_helper/db/database.dart';
 import 'package:nt_helper/db/daos/metadata_dao.dart';
 import 'package:nt_helper/domain/disting_request_control.dart';
 import 'package:nt_helper/domain/i_disting_midi_manager.dart';
-import 'package:nt_helper/domain/ntx_8cv/ntx_8cv_channel_group.dart';
 import 'package:nt_helper/models/firmware_version.dart';
 import 'package:nt_helper/models/module_settings.dart';
 import 'package:nt_helper/mcp/tools/algorithm_tools.dart';
@@ -82,7 +81,7 @@ void main() {
       .firstWhere(
         (s) =>
             s.ntx8cvRouting?.available == true &&
-            s.ntx8cvOutputs.first.busValue == bus,
+            s.ntx8cvOutputs.firstOrNull?.busValue == bus,
       );
 
   setUp(() {
@@ -394,12 +393,12 @@ void main() {
       loaded.connections
           .where((edge) => edge.destinationPortId.startsWith('ntx8cv_'))
           .map((edge) => (edge.destinationPortId, edge.busNumber)),
-      [('ntx8cv_out_1', 37), ('ntx8cv_out_8', 44)],
+      [('ntx8cv_out_17', 37), ('ntx8cv_out_24', 44)],
     );
     expect(loaded.auxBusUsage[21]!.destNames, isEmpty);
-    expect(loaded.auxBusUsage[37]!.destNames, contains('NTX-8CV 1'));
+    expect(loaded.auxBusUsage[37]!.destNames, contains('NTX-8CV 17'));
     expect(loaded.auxBusUsage[38]!.destNames, isEmpty);
-    expect(loaded.auxBusUsage[44]!.destNames, contains('NTX-8CV 8'));
+    expect(loaded.auxBusUsage[44]!.destNames, contains('NTX-8CV 24'));
     verifyNever(() => live.writeModuleSetting(any(), any(), any()));
     clearInteractions(live);
     expect(await routing.moveAuxBus(37, 29), -1);
@@ -413,57 +412,82 @@ void main() {
     final taps = result.single['ntx8cv_outputs'] as List;
     expect(taps.map((tap) => tap['jack']), [1, 8]);
     expect(taps.map((tap) => tap['bus_name']), ['Aux 17', 'Aux 24']);
-    expect(taps.first['scope'], 'selected_channel_group');
+    expect(taps.map((tap) => tap['channel']), [17, 24]);
+    expect(taps.first['scope'], 'enabled_channels');
     expect(taps.first['channel_group'], '17–24');
     expect(taps.first['hardware_presence'], 'not_detected');
     verifyZeroInteractions(live);
   });
 
-  test(
-    'the displayed group is local to the connection and never writes settings',
-    () async {
-      await settled();
-      values[130] = ModuleSettingValue(BigInt.from(0xff00ff));
-      final first = showingFirstBus(21);
-      await disting.loadModuleSettings(force: true);
-      final loaded = await first;
-      expect(loaded.ntx8cvRouting!.enabledGroups, [
-        Ntx8cvChannelGroup.channels1To8,
-        Ntx8cvChannelGroup.channels17To24,
-      ]);
-      clearInteractions(live);
-      final switched = showingFirstBus(37);
-      routing.selectNtx8cvGroup(Ntx8cvChannelGroup.channels17To24);
-      final after = await switched;
-      expect(after.ntx8cvOutputs.last.busValue, 44);
-      expect(
-        after.connections.where(
-          (c) => c.destinationPortId.startsWith('ntx8cv_'),
-        ),
-        isEmpty,
-      );
-      expect(await routing.moveAuxBus(21, 29), -1);
-      expect(disting.moduleSettingsState.changedOnModule, isFalse);
-      final reopened = RoutingEditorCubit(disting);
-      expect(
-        (reopened.state as RoutingEditorStateLoaded)
-            .ntx8cvOutputs
-            .first
-            .busValue,
-        37,
-      );
-      await reopened.close();
-      verifyZeroInteractions(live);
-      final refreshed = showingFirstBus(37);
-      await disting.loadModuleSettings(force: true);
-      await refreshed;
-      disting.emit(const DistingState.initial());
-      final reconnected = showingFirstBus(21);
-      disting.emit(snapshot());
-      await reconnected;
-      verifyNever(() => live.writeModuleSetting(any(), any(), any()));
-    },
-  );
+  test('simultaneous NTX taps retain unique channels through refresh and reconnect', () async {
+    await settled();
+    final state = disting.state as DistingStateSynchronized;
+    disting.emit(
+      state.copyWith(
+        slots: [
+          cvSlot(0, outputs: [21, 22, 37, 44, 20]),
+        ],
+      ),
+    );
+    values[130] = ModuleSettingValue(
+      BigInt.from(0x810001) | (BigInt.one << 63),
+    );
+    await disting.loadModuleSettings(force: true);
+    await settled();
+    final loaded = routing.state as RoutingEditorStateLoaded;
+    expect(loaded.ntx8cvOutputs.map((p) => p.busValue), [21, 37, 44, 20]);
+    final edges = loaded.connections.where(
+      (c) => c.destinationPortId.startsWith('ntx8cv_'),
+    );
+    expect(edges.map((c) => c.destinationPortId), [
+      'ntx8cv_out_1',
+      'ntx8cv_out_17',
+      'ntx8cv_out_24',
+      'ntx8cv_out_64',
+    ]);
+    expect(edges.map((c) => c.id).toSet(), hasLength(4));
+    expect(loaded.auxBusUsage.containsKey(20), isFalse);
+    expect(loaded.auxBusUsage[21]!.destNames, contains('NTX-8CV 1'));
+    expect(loaded.auxBusUsage[37]!.destNames, contains('NTX-8CV 17'));
+    verifyNever(() => live.writeModuleSetting(any(), any(), any()));
+    clearInteractions(live);
+    final result = jsonDecode(
+      await MCPAlgorithmTools(
+        _Controller(),
+        disting,
+      ).getCurrentRoutingState({}),
+    ) as List;
+    final taps = result.single['ntx8cv_outputs'] as List;
+    expect(taps.map((tap) => tap['channel']), [1, 17, 24, 64]);
+    expect(taps.map((tap) => tap['channel_group']), [
+      '1–8',
+      '17–24',
+      '17–24',
+      '57–64',
+    ]);
+    expect(taps.map((tap) => tap['jack']), [1, 1, 8, 8]);
+    for (final bus in [21, 37, 44]) {
+      expect(await routing.moveAuxBus(bus, 29), -1);
+    }
+    expect(disting.moduleSettingsState.changedOnModule, isFalse);
+    final reopened = RoutingEditorCubit(disting);
+    expect(
+      (reopened.state as RoutingEditorStateLoaded).ntx8cvOutputs,
+      loaded.ntx8cvOutputs,
+    );
+    await reopened.close();
+    verifyZeroInteractions(live);
+    values[130] = ModuleSettingValue(BigInt.one << 16);
+    final refreshed = showingFirstBus(37);
+    await disting.loadModuleSettings(force: true);
+    expect((await refreshed).ntx8cvOutputs.single.id, 'ntx8cv_out_17');
+    disting.emit(const DistingState.initial());
+    values[130] = ModuleSettingValue(BigInt.one);
+    final reconnected = showingFirstBus(21);
+    disting.emit(snapshot());
+    expect((await reconnected).ntx8cvOutputs.single.id, 'ntx8cv_out_1');
+    verifyNever(() => live.writeModuleSetting(any(), any(), any()));
+  });
 
   test('read-only taps reject deletion and allocation/move cannot reuse external buses', () async {
     await settled();
@@ -525,7 +549,7 @@ void main() {
       await Future<void>.value();
       expect(
         (routing.state as RoutingEditorStateLoaded).ntx8cvOutputs,
-        hasLength(8),
+        isEmpty,
       );
       verify(() => live.discoverModuleSettings(any())).called(1);
       final reopened = RoutingEditorCubit(disting);

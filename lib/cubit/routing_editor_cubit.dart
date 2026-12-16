@@ -1,7 +1,6 @@
 import 'package:nt_helper/core/routing/ntx8cv_routing.dart';
 import 'package:nt_helper/models/module_settings.dart';
 import 'package:nt_helper/domain/i_disting_midi_manager.dart';
-import 'package:nt_helper/domain/ntx_8cv/ntx_8cv_channel_group.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -97,9 +96,6 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
   }
 
   Ntx8cvRouting? _lastNtxRouting;
-
-  void selectNtx8cvGroup(Ntx8cvChannelGroup group) =>
-      _distingCubit?.selectNtx8cvRoutingGroup(group);
 
   Set<int> _protectedBuses(List<Slot> slots) {
     final live = _distingCubit?.state;
@@ -1381,7 +1377,7 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
       result
           .putIfAbsent(bus, () => AuxBusUsageInfo(busNumber: bus))
           .destNames
-          .add('NTX-8CV ${port.hardwareIndex}');
+          .add('NTX-8CV ${port.name}');
     }
     for (final algorithm in algorithms) {
       if (algorithm.index >= slots.length) continue;

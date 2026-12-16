@@ -123,12 +123,19 @@ class _RoutingTableViewState extends State<RoutingTableView> {
     );
     final slotCount = routing.length;
     final signals = analyzer.signals;
-    final ntxJacks = Ntx8cvBusAssignment.jacksByBus(
-      ntx8cvRouting,
-      deviceIoProfile,
+    final ntxPorts = {
+      for (final port
+          in ntx8cvRouting?.ports(deviceIoProfile) ?? const <Port>[])
+        port.busValue!: port,
+    };
+    final hasNtxRow = deviceIoProfile.hasSameBusLayout(
+      DeviceIoProfile.distingExtended,
     );
     final numBuses = math.max(
-      ntxJacks.keys.fold<int>(0, math.max),
+      ntxPorts.keys.fold<int>(
+        hasNtxRow ? deviceIoProfile.auxStart + 7 : 0,
+        math.max,
+      ),
       _computeVisibleBusCount(
         signals,
         routing,
@@ -358,12 +365,13 @@ class _RoutingTableViewState extends State<RoutingTableView> {
       ),
     );
 
-    if (ntxJacks.isNotEmpty) {
+    if (hasNtxRow) {
+      final assignmentHeight = Ntx8cvBusAssignment.height(context);
       pinnedRows.add(
         TableRow(
           children: [
             SizedBox(
-              height: Ntx8cvBusAssignment.height(context),
+              height: assignmentHeight,
               child: Visibility(
                 visible: ntx8cvRouting != null,
                 child: Padding(
@@ -385,15 +393,10 @@ class _RoutingTableViewState extends State<RoutingTableView> {
         TableRow(
           children: [
             for (int bus = 1; bus <= numBuses; bus++)
-              if (ntxJacks[bus] case final jack?)
-                Ntx8cvBusAssignment(
-                  key: ValueKey('ntx8cv_bus_$jack'),
-                  config: ntx8cvRouting,
-                  profile: deviceIoProfile,
-                  jack: jack,
-                )
+              if (ntxPorts[bus] case final port?)
+                Ntx8cvBusAssignment(port: port)
               else
-                SizedBox(height: Ntx8cvBusAssignment.height(context)),
+                SizedBox(height: assignmentHeight),
           ],
         ),
       );
