@@ -13,6 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nt_helper/core/routing/node_layout_algorithm.dart';
 import 'package:nt_helper/core/routing/ntx8cv_routing.dart';
 import 'package:nt_helper/core/routing/models/es5_hardware_node.dart';
 import 'package:nt_helper/core/routing/models/port.dart';
@@ -121,7 +122,7 @@ void main() {
     'list': const AccessibleRoutingListView(),
   }.entries) {
     testWidgets(
-      '${entry.key}: eight stable jack identities, fixed holes, no routing controls',
+      '${entry.key}: sparse channel numbers stay stable during refresh with no routing controls',
       (tester) async {
         final semantics = tester.ensureSemantics();
 
@@ -145,13 +146,13 @@ void main() {
               matching: find.byType(MovablePhysicalIONode),
             ),
           );
-          expect(physical.ports, hasLength(8));
+          expect(physical.ports.map((p) => p.name), ['1', '3', '8']);
           expect(physical.onRoutingAction, isNull);
           expect(physical.onPortLongPress, isNull);
           final inputs = tester.widgetList<PortWidget>(
             find.descendant(of: node, matching: find.byType(PortWidget)),
           );
-          expect(inputs.length, 8);
+          expect(inputs.map((widget) => widget.label), ['1', '3', '8']);
           expect(
             inputs.every(
               (p) => p.port!.effectiveRole == PortRole.expanderOutputBus,
@@ -161,12 +162,18 @@ void main() {
           anchor = node;
         } else if (entry.key == 'lanes' || entry.key == 'table') {
           for (var i = 1; i <= 8; i++) {
-            expect(find.byKey(ValueKey('ntx8cv_bus_$i')), findsOneWidget);
+            expect(
+              find.byKey(ValueKey('ntx8cv_bus_$i')),
+              [1, 3, 8].contains(i) ? findsOneWidget : findsNothing,
+            );
           }
           anchor = find.byKey(const ValueKey('ntx8cv_bus_1'));
         } else {
           for (var i = 1; i <= 8; i++) {
-            expect(find.byKey(ValueKey('ntx8cv_summary_$i')), findsOneWidget);
+            expect(
+              find.byKey(ValueKey('ntx8cv_summary_$i')),
+              [1, 3, 8].contains(i) ? findsOneWidget : findsNothing,
+            );
           }
           anchor = find.byKey(const ValueKey('ntx8cv_summary_1'));
         }
@@ -265,6 +272,54 @@ void main() {
     'table': const RoutingTableView(),
     'lanes': const BusLanesView(),
   }.entries) {
+    testWidgets(
+      '${entry.key}: one row aligns enabled NTX channels from every group to their buses',
+      (tester) async {
+        await pump(tester, entry.value);
+        final header = tester.getRect(find.text('A1').last);
+        final initial = cubit.state as RoutingEditorStateLoaded;
+        final mask =
+            BigInt.from(0x810001) | (BigInt.one << 44) | (BigInt.one << 63);
+        Ntx8cvRouting routing(bool available) => Ntx8cvRouting(
+          mode: Ntx8cvRoutingMode.cv,
+          channelEnables: mask,
+          available: available,
+        );
+        final positions = <int, Rect>{};
+        for (final available in [true, false, true]) {
+          cubit.emit(initial.copyWith(ntx8cvRouting: routing(available)));
+          await tester.pumpAndSettle();
+          expect(tester.getRect(find.text('A1').last), header);
+          expect(find.text('NTX-8CV'), findsOneWidget);
+          expect(find.byType(Ntx8cvBusAssignment), findsNWidgets(5));
+          for (final (channel, code, name) in const [
+            (1, 'A1', 'Aux 1'),
+            (17, 'A17', 'Aux 17'),
+            (24, 'A24', 'Aux 24'),
+            (45, 'I1', 'Input 1'),
+            (64, 'O8', 'Output 8'),
+          ]) {
+            final cell = find.byKey(ValueKey('ntx8cv_bus_$channel'));
+            final rect = tester.getRect(cell);
+            expect(rect, positions.putIfAbsent(channel, () => rect));
+            expect(rect.top, positions[1]!.top);
+            expect(rect.center.dx, tester.getCenter(find.text(code).last).dx);
+            expect(
+              find.descendant(of: cell, matching: find.text('$channel')),
+              findsOneWidget,
+            );
+            final status = available ? 'enabled' : 'unavailable';
+            expect(
+              find.bySemanticsLabel('NTX-8CV $channel: $name, $status'),
+              findsOneWidget,
+            );
+          }
+          expect(tester.takeException(), isNull);
+        }
+        verifyZeroInteractions(manager);
+      },
+    );
+
     for (final width in [390.0, 1200.0]) {
       for (final scale in [1.0, 2.0]) {
         testWidgets(
@@ -285,66 +340,93 @@ void main() {
             final header = entry.key == 'table'
                 ? tester.getRect(find.text('Algorithm').first)
                 : null;
-            final anchors = [
-              for (var jack = 1; jack <= 8; jack++)
-                tester.getRect(find.byKey(ValueKey('ntx8cv_bus_$jack'))),
-            ];
+            final labels = {
+              for (final i in [1, 3, 8])
+                i: tester.getRect(find.text('A$i').last),
+            };
+            final anchors = <int, Rect>{};
             expect(find.bySemanticsLabel(RegExp(r'NTX-8CV 1:')), findsNothing);
-            for (final next in [
-              const Ntx8cvRouting.unresolved(),
-              config,
-              Ntx8cvRouting(
-                mode: config.mode,
-                channelEnables: config.channelEnables,
-                available: false,
+            expect(find.byType(Ntx8cvBusAssignment), findsNothing);
+            for (final (next, channels) in <(Ntx8cvRouting?, List<int>)>[
+              (const Ntx8cvRouting.unresolved(), []),
+              (config, [1, 3, 8]),
+              (
+                Ntx8cvRouting(
+                  mode: config.mode,
+                  channelEnables: config.channelEnables,
+                  available: false,
+                ),
+                [1, 3, 8],
               ),
-              Ntx8cvRouting(
-                mode: Ntx8cvRoutingMode.audio32,
-                channelEnables: BigInt.zero,
+              (
+                Ntx8cvRouting(
+                  mode: Ntx8cvRoutingMode.audio32,
+                  channelEnables: BigInt.zero,
+                ),
+                [for (var n = 1; n <= 8; n++) n],
               ),
-              Ntx8cvRouting(
-                mode: Ntx8cvRoutingMode.audio16,
-                channelEnables: BigInt.zero,
+              (
+                Ntx8cvRouting(
+                  mode: Ntx8cvRoutingMode.audio16,
+                  channelEnables: BigInt.zero,
+                ),
+                [for (var n = 1; n <= 16; n++) n],
               ),
-              config,
-              null,
+              (
+                Ntx8cvRouting(
+                  mode: Ntx8cvRoutingMode.cv,
+                  channelEnables: BigInt.from(0xff) << 16,
+                ),
+                [for (var n = 17; n <= 24; n++) n],
+              ),
+              (
+                Ntx8cvRouting(
+                  mode: Ntx8cvRoutingMode.cv,
+                  channelEnables: BigInt.zero,
+                ),
+                [],
+              ),
+              (config, [1, 3, 8]),
+              (null, []),
             ]) {
               cubit.emit(initial.copyWith(ntx8cvRouting: next));
               await tester.pumpAndSettle();
               if (header != null) {
                 expect(tester.getRect(find.text('Algorithm').first), header);
               }
+              for (final label in labels.entries) {
+                expect(
+                  tester.getRect(find.text('A${label.key}').last),
+                  label.value,
+                );
+              }
               expect(find.byType(Ntx8cvRoutingOutputs), findsNothing);
               expect(
                 find.text('NTX-8CV'),
                 next == null ? findsNothing : findsOneWidget,
               );
-              final assignments = tester
-                  .widgetList<Ntx8cvBusAssignment>(
-                    find.byType(Ntx8cvBusAssignment),
-                  )
-                  .toList();
-              expect(
-                assignments.map((a) => a.jack),
-                orderedEquals([1, 2, 3, 4, 5, 6, 7, 8]),
+              final assignments = tester.widgetList<Ntx8cvBusAssignment>(
+                find.byType(Ntx8cvBusAssignment),
               );
-              for (var jack = 1; jack <= 8; jack++) {
-                final cell = find.byKey(ValueKey('ntx8cv_bus_$jack'));
+              expect(
+                assignments.map((a) => a.port.name),
+                channels.map((i) => '$i'),
+              );
+              for (final channel in channels) {
+                final cell = find.byKey(ValueKey('ntx8cv_bus_$channel'));
                 final rect = tester.getRect(cell);
-                expect(rect, anchors[jack - 1]);
-                if (next != null) {
-                  expect(
-                    find.descendant(of: cell, matching: find.text('$jack')),
-                    findsOneWidget,
-                  );
-                  expect(
-                    find.bySemanticsLabel(RegExp('NTX-8CV $jack: Aux $jack,')),
-                    findsOneWidget,
-                  );
-                }
-                if (jack > 1) {
-                  expect(rect.left, greaterThan(anchors[jack - 2].left));
-                }
+                expect(rect, anchors.putIfAbsent(channel, () => rect));
+                expect(rect.top, anchors[1]!.top);
+                expect(
+                  find.descendant(of: cell, matching: find.text('$channel')),
+                  findsOneWidget,
+                );
+                expect(
+                  find.bySemanticsLabel(
+                    RegExp('NTX-8CV $channel: Aux $channel,'),
+                  ),
+                  findsOneWidget,
+                );
                 expect(
                   find.descendant(
                     of: cell,
@@ -361,7 +443,7 @@ void main() {
                   findsNothing,
                 );
                 if (entry.key == 'table') {
-                  final label = tester.getRect(find.text('A$jack').last);
+                  final label = tester.getRect(find.text('A$channel').last);
                   // The cell starts immediately after the bottom AUX header row.
                   expect(rect.top, label.center.dy + 14);
                   expect(rect.center.dx, label.center.dx);
@@ -372,7 +454,7 @@ void main() {
                       .whereType<BusLanesPainter>()
                       .single;
                   final rail = painter.rails.singleWhere(
-                    (r) => r.bus == 20 + jack,
+                    (r) => r.bus == 20 + channel,
                   );
                   expect(rect.center.dx, rail.x);
                   expect(rect.top, painter.metrics.contentHeight);
@@ -413,7 +495,7 @@ void main() {
         ),
       );
       await pump(tester, entry.value);
-      expect(find.byType(Ntx8cvBusAssignment), findsNWidgets(8));
+      expect(find.byType(Ntx8cvBusAssignment), findsNWidgets(3));
       expect(find.text('NTX-8CV'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -434,7 +516,7 @@ void main() {
         });
       }
       await pump(tester, entry.value);
-      expect(find.byType(Ntx8cvBusAssignment), findsNWidgets(8));
+      expect(find.byType(Ntx8cvBusAssignment), findsNWidgets(3));
       if (dir.isNotEmpty) {
         final boundary = tester.renderObject<RenderRepaintBoundary>(
           find.byKey(const ValueKey('evidence')),
@@ -452,6 +534,178 @@ void main() {
       }
     });
   }
+
+  testWidgets(
+    'all 64 enabled channels fit when the floater was saved near the canvas edge',
+    (tester) async {
+      final initial = cubit.state as RoutingEditorStateLoaded;
+      final node = find.byKey(const ValueKey(Ntx8cvRouting.nodeId));
+      final positioned = initial.copyWith(
+        nodePositions: {
+          Ntx8cvRouting.nodeId: const NodePosition(x: 2700, y: 4650),
+        },
+      );
+      cubit.emit(positioned);
+      await pump(tester, RoutingEditorWidget(loadNtxSettings: false));
+      expect(tester.widget<Positioned>(node).top, 4650);
+      cubit.emit(
+        positioned.copyWith(
+          ntx8cvRouting: Ntx8cvRouting(
+            mode: Ntx8cvRoutingMode.cv,
+            channelEnables: (BigInt.one << 64) - BigInt.one,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: node, matching: find.byType(PortWidget)),
+        findsNWidgets(64),
+      );
+      final top = tester.widget<Positioned>(node).top!;
+      expect(top, greaterThanOrEqualTo(0));
+      expect(top + tester.getSize(node).height, lessThanOrEqualTo(5000));
+      expect(tester.takeException(), isNull);
+      verifyZeroInteractions(manager);
+    },
+  );
+
+  testWidgets(
+    'the floater lists enabled NTX channels together with no group menu',
+    (tester) async {
+      final initial = cubit.state as RoutingEditorStateLoaded;
+      final node = find.byKey(const ValueKey(Ntx8cvRouting.nodeId));
+      cubit.emit(
+        initial.copyWith(
+          nodePositions: {
+            Ntx8cvRouting.nodeId: const NodePosition(x: 2700, y: 2300),
+          },
+          ntx8cvRouting: Ntx8cvRouting(
+            mode: Ntx8cvRoutingMode.cv,
+            channelEnables: BigInt.from(0x810001) | (BigInt.one << 63),
+          ),
+        ),
+      );
+      await pump(tester, RoutingEditorWidget(loadNtxSettings: false));
+      expect(node, findsOneWidget);
+      expect(
+        find.descendant(of: node, matching: find.byIcon(Icons.arrow_drop_down)),
+        findsNothing,
+      );
+      final sockets = tester.widgetList<PortWidget>(
+        find.descendant(of: node, matching: find.byType(PortWidget)),
+      );
+      expect(sockets.map((p) => p.label), ['1', '17', '24', '64']);
+      expect(
+        find.bySemanticsLabel('NTX-8CV 17: Aux 17, enabled'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('NTX-8CV 64: Output 8, enabled'),
+        findsOneWidget,
+      );
+      verifyZeroInteractions(manager);
+    },
+  );
+
+  testWidgets(
+    'long duplicate bus names stay compact with each full channel label accessible',
+    (tester) async {
+      const name = 'Modulation from the first envelope generator';
+      final initial = cubit.state as RoutingEditorStateLoaded;
+      cubit.emit(
+        initial.copyWith(
+          deviceIoProfile: initial.deviceIoProfile.withBusNames([
+            ...List.filled(36, ''),
+            name,
+            name,
+          ]),
+          ntx8cvRouting: Ntx8cvRouting(
+            mode: Ntx8cvRoutingMode.cv,
+            channelEnables: BigInt.from(3) << 16,
+          ),
+        ),
+      );
+      await pump(tester, const AccessibleRoutingListView());
+      tester.view.physicalSize = const Size(390, 900);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      for (final ch in [17, 18]) {
+        final cell = find.byKey(ValueKey('ntx8cv_summary_$ch'));
+        expect(tester.getSize(cell).width, lessThanOrEqualTo(232));
+        final label = 'NTX-8CV $ch: $name, Aux $ch, enabled';
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+        expect(find.byTooltip(label), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.text('$ch · $name')).overflow,
+          TextOverflow.ellipsis,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'the accessible NTX row shows every enabled channel and reserves its height',
+    (tester) async {
+      final initial = cubit.state as RoutingEditorStateLoaded;
+      await pump(tester, const AccessibleRoutingListView());
+      tester.view.physicalSize = const Size(390, 900);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      final title = find.text('NTX-8CV');
+      final followingRow = find.text('Algorithms (1)');
+      final rect = tester.getRect(followingRow);
+      final positions = <int, Rect>{};
+      for (final next in [
+        Ntx8cvRouting(
+          mode: Ntx8cvRoutingMode.cv,
+          channelEnables: BigInt.from(0xff00ff),
+        ),
+        Ntx8cvRouting(
+          mode: Ntx8cvRoutingMode.cv,
+          channelEnables: BigInt.from(0xff00ff),
+          available: false,
+        ),
+        const Ntx8cvRouting.unresolved(),
+        Ntx8cvRouting(mode: Ntx8cvRoutingMode.cv, channelEnables: BigInt.zero),
+        Ntx8cvRouting(
+          mode: Ntx8cvRoutingMode.cv,
+          channelEnables: BigInt.from(0xff0000),
+        ),
+      ]) {
+        cubit.emit(initial.copyWith(ntx8cvRouting: next));
+        await tester.pumpAndSettle();
+        expect(title, findsOneWidget);
+        expect(tester.getRect(followingRow), rect);
+        final cells = find.descendant(
+          of: find.byType(Ntx8cvRoutingOutputs),
+          matching: find.byType(Container),
+        );
+        expect(
+          cells,
+          findsNWidgets(next.ports(initial.deviceIoProfile).length),
+        );
+        if (next.channelEnables == BigInt.from(0xff00ff)) {
+          for (final channel in [1, 8, 17, 24]) {
+            final cell = find.byKey(ValueKey('ntx8cv_summary_$channel'));
+            expect(cell, findsOneWidget);
+            final bounds = tester.getRect(cell);
+            expect(bounds, positions.putIfAbsent(channel, () => bounds));
+            if (next.available) {
+              expect(find.text('$channel · Aux $channel'), findsOneWidget);
+            }
+          }
+          expect(find.text('9 · Aux 9'), findsNothing);
+        }
+        expect(tester.takeException(), isNull);
+      }
+      expect(find.text('17 · Aux 17'), findsOneWidget);
+      expect(find.text('1 · Aux 1'), findsNothing);
+      verifyZeroInteractions(manager);
+    },
+  );
 
   testWidgets(
     'graph title is only NTX-8CV and width matches the existing ES-5 node',
@@ -491,7 +745,7 @@ void main() {
         tester.getSize(find.byType(MovablePhysicalIONode)).width,
         closeTo(ntxSize.width, 0.001),
       );
-      expect(config.scopeLabel, contains('channels 1–8'));
+      expect(config.scopeLabel, 'NTX-8CV');
       expect(
         config.toJson(DeviceIoProfile.distingExtended)['scope'],
         'first_channel_group',

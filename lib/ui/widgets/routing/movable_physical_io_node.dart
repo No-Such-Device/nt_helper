@@ -352,6 +352,7 @@ class _MovablePhysicalIONodeState extends State<MovablePhysicalIONode> {
       padding: const EdgeInsets.symmetric(vertical: 2.0),
       child: port.effectiveRole == PortRole.expanderOutputBus
           ? Semantics(
+              container: true,
               label: port.description,
               child: Tooltip(
                 message: port.description ?? port.name,

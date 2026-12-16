@@ -123,10 +123,19 @@ class _RoutingTableViewState extends State<RoutingTableView> {
     );
     final slotCount = routing.length;
     final signals = analyzer.signals;
+    final ntxPorts = {
+      for (final port
+          in ntx8cvRouting?.ports(deviceIoProfile) ?? const <Port>[])
+        port.busValue!: port,
+    };
+    final hasNtxRow = deviceIoProfile.hasSameBusLayout(
+      DeviceIoProfile.distingExtended,
+    );
     final numBuses = math.max(
-      deviceIoProfile.hasSameBusLayout(DeviceIoProfile.distingExtended)
-          ? deviceIoProfile.auxStart + 7
-          : 0,
+      ntxPorts.keys.fold<int>(
+        hasNtxRow ? deviceIoProfile.auxStart + 7 : 0,
+        math.max,
+      ),
       _computeVisibleBusCount(
         signals,
         routing,
@@ -356,12 +365,13 @@ class _RoutingTableViewState extends State<RoutingTableView> {
       ),
     );
 
-    if (deviceIoProfile.hasSameBusLayout(DeviceIoProfile.distingExtended)) {
+    if (hasNtxRow) {
+      final assignmentHeight = Ntx8cvBusAssignment.height(context);
       pinnedRows.add(
         TableRow(
           children: [
             SizedBox(
-              height: Ntx8cvBusAssignment.height(context),
+              height: assignmentHeight,
               child: Visibility(
                 visible: ntx8cvRouting != null,
                 child: Padding(
@@ -383,18 +393,10 @@ class _RoutingTableViewState extends State<RoutingTableView> {
         TableRow(
           children: [
             for (int bus = 1; bus <= numBuses; bus++)
-              if (bus >= deviceIoProfile.auxStart &&
-                  bus < deviceIoProfile.auxStart + 8)
-                Ntx8cvBusAssignment(
-                  key: ValueKey(
-                    'ntx8cv_bus_${bus - deviceIoProfile.auxStart + 1}',
-                  ),
-                  config: ntx8cvRouting,
-                  profile: deviceIoProfile,
-                  jack: bus - deviceIoProfile.auxStart + 1,
-                )
+              if (ntxPorts[bus] case final port?)
+                Ntx8cvBusAssignment(port: port)
               else
-                SizedBox(height: Ntx8cvBusAssignment.height(context)),
+                SizedBox(height: assignmentHeight),
           ],
         ),
       );

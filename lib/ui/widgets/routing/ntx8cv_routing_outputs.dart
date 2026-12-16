@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:nt_helper/core/routing/models/port.dart';
 import 'package:nt_helper/core/routing/ntx8cv_routing.dart';
 import 'package:nt_helper/models/device_io_profile.dart';
 
@@ -8,17 +9,15 @@ class Ntx8cvRoutingOutputs extends StatelessWidget {
     super.key,
     required this.config,
     required this.profile,
-    this.reserveOnly = false,
   });
 
-  /// Measures the same row height without creating hidden scroll targets.
-  final bool reserveOnly;
   final Ntx8cvRouting config;
   final DeviceIoProfile profile;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ports = config.ports(profile);
     return Material(
       color: theme.colorScheme.surfaceContainerLow,
       child: Padding(
@@ -28,6 +27,12 @@ class Ntx8cvRoutingOutputs extends StatelessWidget {
           children: [
             Semantics(
               header: true,
+              liveRegion: true,
+              value: !config.available
+                  ? 'Unavailable'
+                  : ports.length == 1
+                  ? '1 channel'
+                  : '${ports.length} channels',
               child: Tooltip(
                 message: config.description,
                 child: Text(
@@ -37,56 +42,72 @@ class Ntx8cvRoutingOutputs extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Builder(
-              builder: (context) {
-                final row = Row(
-                  children: [
-                    for (final port
-                        in config.ports(profile).take(reserveOnly ? 1 : 8))
-                      Semantics(
-                        label: port.description,
-                        child: Focus(
-                          child: Tooltip(
-                            message: port.description!,
-                            child: Container(
-                              key: ValueKey(
-                                'ntx8cv_summary_${port.hardwareIndex}',
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  if (ports.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Text(
+                        config.available
+                            ? 'No enabled channels'
+                            : 'Unavailable',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  for (final port in ports)
+                    Semantics(
+                      container: true,
+                      label: port.description,
+                      child: Focus(
+                        child: Tooltip(
+                          message: port.description!,
+                          child: Container(
+                            key: ValueKey(
+                              'ntx8cv_summary_${port.channelNumber! + 1}',
+                            ),
+                            constraints: const BoxConstraints(
+                              minWidth: 116,
+                              maxWidth: 232,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: theme.colorScheme.outlineVariant,
                               ),
-                              width: 116,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: theme.colorScheme.outlineVariant,
-                                ),
-                              ),
-                              child: ExcludeSemantics(
-                                child: Text(
-                                  '${port.name} · ${profile.labelForBus(port.busValue!)}${!config.available
-                                      ? ' ?'
-                                      : !port.isActive
-                                      ? ' —'
-                                      : ''}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall,
-                                ),
+                            ),
+                            child: ExcludeSemantics(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      '${port.name} · ${profile.labelForBus(port.busValue!)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ),
+                                  Visibility.maintain(
+                                    visible: !config.available,
+                                    child: Text(
+                                      ' ?',
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                         ),
                       ),
-                  ],
-                );
-                return reserveOnly
-                    ? row
-                    : SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: row,
-                      );
-              },
+                    ),
+                ],
+              ),
             ),
           ],
         ),
@@ -95,19 +116,12 @@ class Ntx8cvRoutingOutputs extends StatelessWidget {
   }
 }
 
-/// A read-only physical output aligned beneath its AUX bus label.
+/// A read-only physical output aligned beneath its bus label.
 class Ntx8cvBusAssignment extends StatelessWidget {
-  const Ntx8cvBusAssignment({
-    super.key,
-    required this.config,
-    required this.profile,
-    required this.jack,
-    this.onFocus,
-  });
+  Ntx8cvBusAssignment({required this.port, this.onFocus})
+    : super(key: ValueKey('ntx8cv_bus_${port.channelNumber! + 1}'));
 
-  final Ntx8cvRouting? config;
-  final DeviceIoProfile profile;
-  final int jack;
+  final Port port;
   final VoidCallback? onFocus;
 
   static double height(BuildContext context) {
@@ -123,53 +137,46 @@ class Ntx8cvBusAssignment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final port = (config ?? const Ntx8cvRouting.unresolved()).ports(
-      profile,
-    )[jack - 1];
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       height: height(context),
-      child: Visibility(
-        visible: config != null,
-        maintainSize: true,
-        maintainAnimation: true,
-        maintainState: true,
-        child: ExcludeFocus(
-          excluding: config == null,
-          child: Semantics(
-            label: port.description,
-            child: Focus(
-              onKeyEvent: (_, event) =>
-                  event is KeyDownEvent &&
-                      (event.logicalKey == LogicalKeyboardKey.delete ||
-                          event.logicalKey == LogicalKeyboardKey.backspace)
-                  ? KeyEventResult.handled
-                  : KeyEventResult.ignored,
-              onFocusChange: (focused) {
-                if (focused) onFocus?.call();
-              },
-              child: GestureDetector(
-                onTap: onFocus,
-                child: Tooltip(
-                  message: port.description!,
-                  child: ExcludeSemantics(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.circle_outlined,
-                          size: 14,
-                          color: port.isActive
-                              ? scheme.primary
-                              : scheme.outlineVariant,
-                        ),
-                        Text(
+      child: Semantics(
+        label: port.description,
+        child: Focus(
+          onKeyEvent: (_, event) =>
+              event is KeyDownEvent &&
+                  (event.logicalKey == LogicalKeyboardKey.delete ||
+                      event.logicalKey == LogicalKeyboardKey.backspace)
+              ? KeyEventResult.handled
+              : KeyEventResult.ignored,
+          onFocusChange: (focused) {
+            if (focused) onFocus?.call();
+          },
+          child: GestureDetector(
+            onTap: onFocus,
+            child: Tooltip(
+              message: port.description!,
+              child: ExcludeSemantics(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.circle_outlined,
+                      size: 14,
+                      color: port.isActive
+                          ? scheme.primary
+                          : scheme.outlineVariant,
+                    ),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
                           port.name,
                           style: Theme.of(context).textTheme.labelSmall,
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),

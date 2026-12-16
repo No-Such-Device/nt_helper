@@ -1,5 +1,3 @@
-import 'package:nt_helper/core/routing/ntx8cv_routing.dart';
-
 import 'ntx8cv_routing_outputs.dart';
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -182,10 +180,12 @@ class _BusLanesViewState extends State<BusLanesView> {
             }
 
             final isDark = theme.brightness == Brightness.dark;
+            final ntxPorts = state.ntx8cvRouting?.ports(state.deviceIoProfile);
             final data = _buildData(
               state.algorithms,
               state.portOutputModes,
               state.deviceIoProfile,
+              ntxPorts,
               isDark,
             );
             if (data == null) {
@@ -326,11 +326,7 @@ class _BusLanesViewState extends State<BusLanesView> {
                                           .hasSameBusLayout(
                                             DeviceIoProfile.distingExtended,
                                           ))
-                                        ..._ntxTerminals(
-                                          state.ntx8cvRouting,
-                                          state.deviceIoProfile,
-                                          data,
-                                        ),
+                                        ..._ntxTerminals(ntxPorts, data),
                                       for (final i in order)
                                         _buildBlock(
                                           context,
@@ -536,11 +532,7 @@ class _BusLanesViewState extends State<BusLanesView> {
     );
   }
 
-  List<Widget> _ntxTerminals(
-    Ntx8cvRouting? config,
-    DeviceIoProfile profile,
-    _BusLanesData data,
-  ) {
+  List<Widget> _ntxTerminals(List<Port>? ports, _BusLanesData data) {
     final m = data.metrics;
     final height = Ntx8cvBusAssignment.height(context);
     return [
@@ -550,7 +542,7 @@ class _BusLanesViewState extends State<BusLanesView> {
         width: BusLanesMetrics.gutterWidth - 12,
         height: height,
         child: Visibility(
-          visible: config != null,
+          visible: ports != null,
           child: Align(
             alignment: Alignment.centerLeft,
             child: Semantics(
@@ -564,9 +556,7 @@ class _BusLanesViewState extends State<BusLanesView> {
           ),
         ),
       ),
-      for (final port in (config ?? const Ntx8cvRouting.unresolved()).ports(
-        profile,
-      ))
+      for (final port in ports ?? const <Port>[])
         if (data.rails.where((rail) => rail.bus == port.busValue).firstOrNull
             case final rail?)
           Positioned(
@@ -575,10 +565,7 @@ class _BusLanesViewState extends State<BusLanesView> {
             width: BusLanesMetrics.railWidth,
             height: height,
             child: Ntx8cvBusAssignment(
-              key: ValueKey('ntx8cv_bus_${port.hardwareIndex}'),
-              config: config,
-              profile: profile,
-              jack: port.hardwareIndex!,
+              port: port,
               onFocus: () => setState(() => _selected = null),
             ),
           ),
@@ -1228,14 +1215,12 @@ class _BusLanesViewState extends State<BusLanesView> {
     List<RoutingAlgorithm> algorithms,
     Map<String, OutputMode> portOutputModes,
     DeviceIoProfile deviceIoProfile,
+    List<Port>? ntxPorts,
     bool isDark,
   ) {
     final slots = List<RoutingAlgorithm>.from(algorithms)
       ..sort((a, b) => a.index.compareTo(b.index));
-    if (slots.isEmpty &&
-        (context.read<RoutingEditorCubit>().state as RoutingEditorStateLoaded)
-                .ntx8cvRouting ==
-            null) {
+    if (slots.isEmpty && ntxPorts == null) {
       return null;
     }
     final n = slots.length;
@@ -1272,7 +1257,8 @@ class _BusLanesViewState extends State<BusLanesView> {
     final requested = {
       ...usedBuses,
       if (deviceIoProfile.hasSameBusLayout(DeviceIoProfile.distingExtended))
-        for (var jack = 0; jack < 8; jack++) deviceIoProfile.auxStart + jack,
+        ...deviceIoProfile.auxBuses.take(8),
+      for (final port in ntxPorts ?? const <Port>[]) port.busValue!,
       for (final algo in slots)
         for (final mapping in algo.cvModulations) mapping.bus,
     };

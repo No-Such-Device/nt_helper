@@ -539,6 +539,11 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
     setState(() => _cvInputPositions[id] = position);
   }
 
+  double _physicalNodeHeight(String id, {double fallback = 320}) =>
+      id == Ntx8cvRouting.nodeId
+      ? _nodeSizes[id]?.height ?? fallback
+      : fallback;
+
   // Fit viewport to current content center (no zoom)
   void _fitToView() {
     if (_nodePositions.isEmpty) {
@@ -563,7 +568,7 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
           ? 180
           : 340; // Physical nodes are narrower
       final double nodeHeight = isPhysical
-          ? 320
+          ? _physicalNodeHeight(id)
           : 200; // Physical nodes are taller
 
       // Update bounding box considering node dimensions
@@ -783,7 +788,7 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
             id == 'physical_outputs' ||
             id == Ntx8cvRouting.nodeId;
         final double w = isPhysical ? 180 : 340; // slightly wider algo node
-        final double h = isPhysical ? 320 : 200; // include title/ports
+        final double h = isPhysical ? _physicalNodeHeight(id) : 200;
         if (p.dx < minX) minX = p.dx;
         if (p.dy < minY) minY = p.dy;
         if (p.dx + w > maxX) maxX = p.dx + w;
@@ -866,7 +871,9 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
             id == 'physical_outputs' ||
             id == Ntx8cvRouting.nodeId;
         final double w = isPhysical ? 180 : 300;
-        final double h = isPhysical ? 300 : 180;
+        final double h = isPhysical
+            ? _physicalNodeHeight(id, fallback: 300)
+            : 180;
         if (p.dx < minX) minX = p.dx;
         if (p.dy < minY) minY = p.dy;
         if (p.dx + w > maxX) maxX = p.dx + w;
@@ -993,7 +1000,7 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
           id == 'physical_outputs' ||
           id == Ntx8cvRouting.nodeId;
       final double w = isPhysical ? 180 : 340; // slightly wider algo node
-      final double h = isPhysical ? 320 : 200; // include title/ports
+      final double h = isPhysical ? _physicalNodeHeight(id) : 200;
       if (p.dx < minX) minX = p.dx;
       if (p.dy < minY) minY = p.dy;
       if (p.dx + w > maxX) maxX = p.dx + w;
@@ -2380,10 +2387,14 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
   ) {
     const id = Ntx8cvRouting.nodeId;
     final saved = positions[id];
-    final position = saved != null
-        ? Offset(saved.x, saved.y)
-        : _nodePositions[id] ??
-              const Offset(_canvasWidth / 2 + 600, _canvasHeight / 2 + 100);
+    final maxTop = math.max(0.0, _canvasHeight - _physicalNodeHeight(id));
+    Offset visiblePosition(Offset p) => Offset(p.dx, p.dy.clamp(0.0, maxTop));
+    final position = visiblePosition(
+      saved != null
+          ? Offset(saved.x, saved.y)
+          : _nodePositions[id] ??
+                const Offset(_canvasWidth / 2 + 600, _canvasHeight / 2 + 100),
+    );
     _nodePositions[id] = position;
     return [
       Positioned(
@@ -2400,7 +2411,8 @@ class _RoutingEditorWidgetState extends State<RoutingEditorWidget>
             position: position,
             isInput: false,
             connectedPorts: _getConnectedPortIds(connections).toSet(),
-            onPositionChanged: (value) {
+            onPositionChanged: (requested) {
+              final value = visiblePosition(requested);
               setState(() => _nodePositions[id] = value);
               context.read<RoutingEditorCubit>().updateNodePosition(
                 id,

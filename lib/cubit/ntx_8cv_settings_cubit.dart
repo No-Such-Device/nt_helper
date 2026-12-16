@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:nt_helper/cubit/ntx_8cv_connection_cubit.dart';
+import 'package:nt_helper/domain/ntx_8cv/ntx_8cv_channel_group.dart';
 import 'package:nt_helper/domain/ntx_8cv/ntx_8cv_sysex.dart';
+
+export 'package:nt_helper/domain/ntx_8cv/ntx_8cv_channel_group.dart';
 
 /// The released NTX-8CV setting that selects its eight-channel block.
 const int kNtx8cvChannelGroupSettingId = 0x00;
@@ -39,30 +42,6 @@ enum Ntx8cvExpansionMode {
   static Ntx8cvExpansionMode? fromValue(int value) {
     for (final mode in values) {
       if (mode.value == value) return mode;
-    }
-    return null;
-  }
-}
-
-/// The released Channel Group values, each selecting one eight-channel block.
-enum Ntx8cvChannelGroup {
-  channels1To8(0, '1–8'),
-  channels9To16(1, '9–16'),
-  channels17To24(2, '17–24'),
-  channels25To32(3, '25–32'),
-  channels33To40(4, '33–40'),
-  channels41To48(5, '41–48'),
-  channels49To56(6, '49–56'),
-  channels57To64(7, '57–64');
-
-  const Ntx8cvChannelGroup(this.value, this.label);
-
-  final int value;
-  final String label;
-
-  static Ntx8cvChannelGroup? fromValue(int value) {
-    for (final group in values) {
-      if (group.value == value) return group;
     }
     return null;
   }

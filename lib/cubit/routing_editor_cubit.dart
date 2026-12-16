@@ -412,9 +412,10 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
             hasExtendedAuxBuses: hasExtended,
           );
 
+      final ntxPorts = ntxRouting?.ports(deviceIoProfile) ?? const <Port>[];
       discoveredConnections.addAll(
         ntx8cvConnections(
-          ports: ntxRouting?.ports(deviceIoProfile) ?? const [],
+          ports: ntxPorts,
           algorithms: algorithms.map(
             (a) => (id: a.id, index: a.index, outputs: a.outputPorts),
           ),
@@ -439,6 +440,7 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
         algorithms,
         slots,
         deviceIoProfile,
+        ntxPorts,
       );
 
       emit(
@@ -1364,17 +1366,18 @@ class RoutingEditorCubit extends Cubit<RoutingEditorState> {
     List<RoutingAlgorithm> algorithms,
     List<Slot> slots,
     DeviceIoProfile deviceIoProfile,
+    List<Port> ntxPorts,
   ) {
     final result = <int, AuxBusUsageInfo>{};
 
-    for (final port
-        in _distingCubit?.ntx8cvRouting?.ports(deviceIoProfile) ?? <Port>[]) {
+    for (final port in ntxPorts) {
       if (!port.isActive) continue;
       final bus = port.busValue!;
+      if (!deviceIoProfile.isAux(bus)) continue;
       result
           .putIfAbsent(bus, () => AuxBusUsageInfo(busNumber: bus))
           .destNames
-          .add('NTX-8CV ${port.hardwareIndex}');
+          .add('NTX-8CV ${port.name}');
     }
     for (final algorithm in algorithms) {
       if (algorithm.index >= slots.length) continue;
