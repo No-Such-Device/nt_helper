@@ -50,6 +50,7 @@ class GalleryCubit extends Cubit<GalleryState> {
 
   /// Queue of pending installs (processed one at a time)
   final List<_PendingInstall> _installQueue = [];
+  final _installResultTimers = <String, Timer>{};
   bool _isProcessingQueue = false;
 
   GalleryCubit(this._galleryService) : super(const GalleryState.initial()) {
@@ -86,6 +87,10 @@ class GalleryCubit extends Cubit<GalleryState> {
     _galleryService.cacheStorage?.removeListener(_storageChanged);
     _archiveCache.clear();
     _installQueue.clear();
+    for (final timer in _installResultTimers.values) {
+      timer.cancel();
+    }
+    _installResultTimers.clear();
     return super.close();
   }
 
@@ -329,14 +334,7 @@ class GalleryCubit extends Cubit<GalleryState> {
   /// True if any plugin is currently being installed
   bool get isInstalling {
     final currentState = state;
-    if (currentState is! GalleryLoaded) return false;
-
-    return currentState.installStatuses.values.any(
-      (s) =>
-          s.phase == PluginInstallPhase.downloading ||
-          s.phase == PluginInstallPhase.extracting ||
-          s.phase == PluginInstallPhase.installing,
-    );
+    return currentState is GalleryLoaded && currentState.pendingInstalls > 0;
   }
 
   /// Queue a single plugin for installation
@@ -596,8 +594,8 @@ class GalleryCubit extends Cubit<GalleryState> {
     emit(currentState.copyWith(expandedCollections: expanded));
   }
 
-  /// Clear a completed/failed install status
-  void clearInstallStatus(String pluginId) {
+  void _clearInstallStatus(String pluginId) {
+    _installResultTimers.remove(pluginId);
     final currentState = state;
     if (currentState is! GalleryLoaded) return;
 
@@ -610,13 +608,43 @@ class GalleryCubit extends Cubit<GalleryState> {
 
   void _updateInstallStatus(String pluginId, PluginInstallStatus status) {
     final currentState = state;
-    if (currentState is! GalleryLoaded) return;
+    if (isClosed || currentState is! GalleryLoaded) return;
+
+    _installResultTimers.remove(pluginId)?.cancel();
+    final duration = switch (status.phase) {
+      PluginInstallPhase.completed => const Duration(seconds: 2),
+      PluginInstallPhase.failed => const Duration(seconds: 4),
+      _ => null,
+    };
+    if (duration != null) {
+      _installResultTimers[pluginId] = Timer(
+        duration,
+        () => _clearInstallStatus(pluginId),
+      );
+    }
 
     final statuses = Map<String, PluginInstallStatus>.from(
       currentState.installStatuses,
     );
     statuses[pluginId] = status;
-    emit(currentState.copyWith(installStatuses: statuses));
+    var total = currentState.installBatchSize;
+    var failed = currentState.installFailures;
+    if (status.phase == PluginInstallPhase.queued) {
+      if (!_isProcessingQueue) {
+        total = 0;
+        failed = 0;
+      }
+      total++;
+    } else if (status.phase == PluginInstallPhase.failed) {
+      failed++;
+    }
+    emit(
+      currentState.copyWith(
+        installStatuses: statuses,
+        installBatchSize: total,
+        installFailures: failed,
+      ),
+    );
   }
 
   // --- Update Management Methods ---

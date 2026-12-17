@@ -17,6 +17,8 @@ class GalleryState with _$GalleryState {
     @Default({}) Map<String, PluginUpdateInfo> updateInfo,
     @Default(false) bool isRefreshing,
     @Default({}) Map<String, PluginInstallStatus> installStatuses,
+    @Default(0) int installBatchSize,
+    @Default(0) int installFailures,
     @Default({}) Map<String, CollectionExpansion> expandedCollections,
   }) = GalleryLoaded;
 
@@ -26,4 +28,14 @@ class GalleryState with _$GalleryState {
   }) = GalleryUnavailable;
 
   const factory GalleryState.error(String message) = GalleryError;
+}
+
+extension GalleryInstallProgress on GalleryLoaded {
+  int get pendingInstalls => installStatuses.values
+      .where(
+        (status) =>
+            status.phase != PluginInstallPhase.completed &&
+            status.phase != PluginInstallPhase.failed,
+      )
+      .length;
 }
