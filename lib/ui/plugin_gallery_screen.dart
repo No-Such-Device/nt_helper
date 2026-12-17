@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:nt_helper/ui/gallery/gallery_recovery_panel.dart';
@@ -124,9 +125,33 @@ class _PluginGalleryView extends StatefulWidget {
   State<_PluginGalleryView> createState() => _PluginGalleryViewState();
 }
 
+enum _PluginSection {
+  updates('Updates Available'),
+  installed('Installed'),
+  available('Available');
+
+  const _PluginSection(this.title);
+  final String title;
+}
+
+extension on GalleryLoaded {
+  String get installSummary {
+    if (installStatuses.isEmpty) return '';
+    final remaining = pendingInstalls;
+    if (remaining > 0) return 'Installing… $remaining remaining';
+    if (installFailures > 0) {
+      return installBatchSize == 1
+          ? 'Installation failed'
+          : '$installFailures of $installBatchSize failed';
+    }
+    return 'Installation complete';
+  }
+}
+
 class _PluginGalleryViewState extends State<_PluginGalleryView> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  final _collapsedSections = <_PluginSection>{};
 
   // Drag and drop state
   bool _isDragOver = false;
@@ -501,6 +526,20 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
                       .withValues(alpha: 0.6),
                 ),
               ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Text(
+                    state.installSummary,
+                    style: Theme.of(context).textTheme.bodySmall,
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
             ],
           ),
         ],
@@ -649,28 +688,27 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
     final filteredPlugins = state.filteredPlugins;
     if (filteredPlugins.isEmpty) return _buildEmptyPluginState();
 
-    // Separate into sections
-    final pluginsWithUpdates = filteredPlugins
-        .where((p) => state.updateInfo[p.id]?.hasUpdate ?? false)
-        .toList();
+    final sections = filteredPlugins.groupListsBy(
+      (plugin) => switch (state.updateInfo[plugin.id]?.hasUpdate) {
+        true => _PluginSection.updates,
+        false => _PluginSection.installed,
+        null => _PluginSection.available,
+      },
+    );
 
-    final installedPlugins = filteredPlugins
-        .where(
-          (p) =>
-              state.updateInfo[p.id] != null &&
-              !(state.updateInfo[p.id]?.hasUpdate ?? false),
-        )
-        .toList();
-
-    final availablePlugins = filteredPlugins
-        .where((p) => state.updateInfo[p.id] == null)
-        .toList();
-
-    return _buildListView(
-      state,
-      pluginsWithUpdates,
-      installedPlugins,
-      availablePlugins,
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        for (final section in _PluginSection.values)
+          if (sections[section] case final plugins?) ...[
+            _buildSectionHeader(section, plugins, state),
+            if (!_collapsedSections.contains(section)) ...[
+              const SizedBox(height: 8),
+              for (final plugin in plugins) _buildPluginListTile(plugin, state),
+              const SizedBox(height: 12),
+            ],
+          ],
+      ],
     );
   }
 
@@ -706,75 +744,75 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
     );
   }
 
-  Widget _buildSectionHeader(String title, int count, GalleryLoaded state) {
-    final showUpdateAll = title == 'Updates Available' && count > 1;
+  Widget _buildSectionHeader(
+    _PluginSection section,
+    List<GalleryPlugin> plugins,
+    GalleryLoaded state,
+  ) {
+    final expanded = !_collapsedSections.contains(section);
+    final showUpdateAll =
+        section == _PluginSection.updates && plugins.length > 1;
+    final compact = Responsive.isMobile(context);
+    final textTheme = Theme.of(context).textTheme;
+    final titleStyle = compact ? textTheme.titleMedium : textTheme.titleLarge;
+
+    void toggle() => setState(() {
+      if (expanded) {
+        _collapsedSections.add(section);
+      } else {
+        _collapsedSections.remove(section);
+      }
+    });
 
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      key: ValueKey(section),
       children: [
-        Text(
-          '$title ($count)',
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(fontWeight: FontWeight.bold),
+        Expanded(
+          child: Semantics(
+            container: true,
+            header: true,
+            button: true,
+            expanded: expanded,
+            onCollapse: expanded ? toggle : null,
+            onExpand: expanded ? null : toggle,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: toggle,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: kMinInteractiveDimension,
+                ),
+                child: Row(
+                  children: [
+                    Icon(expanded ? Icons.expand_more : Icons.chevron_right),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${section.title} (${plugins.length})',
+                        style: titleStyle?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
-        if (showUpdateAll)
+        if (showUpdateAll) ...[
+          const SizedBox(width: 8),
           FilledButton.tonalIcon(
-            onPressed:
-                state.installStatuses.values.any(
-                  (s) =>
-                      s.phase != PluginInstallPhase.completed &&
-                      s.phase != PluginInstallPhase.failed,
-                )
+            onPressed: state.pendingInstalls > 0
                 ? null
-                : () => _updateAllPlugins(state),
-            icon: const Icon(Icons.system_update, size: 18),
+                : () => plugins.forEach(_doInstallPlugin),
+            icon: compact ? null : const Icon(Icons.system_update, size: 18),
             label: const Text('Update All'),
             style: FilledButton.styleFrom(
               backgroundColor: context.appColors.warning.color,
               foregroundColor: context.appColors.warning.onColor,
             ),
           ),
-      ],
-    );
-  }
-
-  Future<void> _updateAllPlugins(GalleryLoaded state) async {
-    final pluginsToUpdate = state.filteredPlugins
-        .where((plugin) => state.updateInfo[plugin.id]?.hasUpdate ?? false)
-        .toList();
-
-    if (pluginsToUpdate.isEmpty) return;
-
-    for (final plugin in pluginsToUpdate) {
-      _doInstallPlugin(plugin);
-    }
-  }
-
-  Widget _buildListView(
-    GalleryLoaded state,
-    List<GalleryPlugin> updates,
-    List<GalleryPlugin> installed,
-    List<GalleryPlugin> available,
-  ) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (updates.isNotEmpty) ...[
-          _buildSectionHeader('Updates Available', updates.length, state),
-          const SizedBox(height: 12),
-          ...updates.map((p) => _buildPluginListTile(p, state)),
-          const SizedBox(height: 24),
-        ],
-        if (installed.isNotEmpty) ...[
-          _buildSectionHeader('Installed', installed.length, state),
-          const SizedBox(height: 12),
-          ...installed.map((p) => _buildPluginListTile(p, state)),
-          const SizedBox(height: 24),
-        ],
-        if (available.isNotEmpty) ...[
-          _buildSectionHeader('Available', available.length, state),
-          const SizedBox(height: 12),
-          ...available.map((p) => _buildPluginListTile(p, state)),
         ],
       ],
     );
@@ -842,23 +880,31 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 4),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (author != null) ...[
-                          Icon(
-                            Icons.person,
-                            size: 12,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
+                        if (author != null)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.person,
+                                size: 12,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  author.name,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            author.name,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          const SizedBox(width: 12),
-                        ],
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
@@ -878,8 +924,7 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
                                 ),
                           ),
                         ),
-                        if (category != null) ...[
-                          const SizedBox(width: 6),
+                        if (category != null)
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
@@ -895,11 +940,7 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
                               style: Theme.of(context).textTheme.labelSmall,
                             ),
                           ),
-                        ],
-                        if (updateInfo != null) ...[
-                          const SizedBox(width: 6),
-                          _buildVersionBadge(updateInfo),
-                        ],
+                        if (updateInfo != null) _buildVersionBadge(updateInfo),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -1023,20 +1064,11 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
   // --- Install Progress ---
 
   Widget _buildInstallProgress(String pluginId, PluginInstallStatus status) {
-    if (status.phase == PluginInstallPhase.completed) {
-      return _CompletionRow(
-        key: ValueKey('complete_$pluginId'),
-        onAutoDismiss: () =>
-            context.read<GalleryCubit>().clearInstallStatus(pluginId),
-      );
-    }
-
-    if (status.phase == PluginInstallPhase.failed) {
-      return _FailureRow(
-        key: ValueKey('failed_$pluginId'),
-        errorMessage: status.errorMessage,
-        onAutoDismiss: () =>
-            context.read<GalleryCubit>().clearInstallStatus(pluginId),
+    if (status.phase == PluginInstallPhase.completed ||
+        status.phase == PluginInstallPhase.failed) {
+      return _InstallResult(
+        key: ValueKey((pluginId, status.phase)),
+        status: status,
       );
     }
 
@@ -1083,7 +1115,13 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
               ),
             ),
             const SizedBox(width: 8),
-            Text(phaseText),
+            Flexible(
+              child: Text(
+                phaseText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             if (status.progress > 0) ...[
               const SizedBox(width: 8),
               Text('${(status.progress * 100).toInt()}%'),
@@ -1886,175 +1924,53 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
   }
 }
 
-/// Animated completion indicator — scales in, holds, then fades out and auto-dismisses
-class _CompletionRow extends StatefulWidget {
-  final VoidCallback onAutoDismiss;
-  const _CompletionRow({super.key, required this.onAutoDismiss});
+class _InstallResult extends StatelessWidget {
+  const _InstallResult({super.key, required this.status});
 
-  @override
-  State<_CompletionRow> createState() => _CompletionRowState();
-}
-
-class _CompletionRowState extends State<_CompletionRow>
-    with TickerProviderStateMixin {
-  late final AnimationController _enterController;
-  late final AnimationController _exitController;
-  late final Animation<double> _scaleAnimation;
-  late final Animation<double> _fadeAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-
-    // Enter: elastic scale-in of the check icon
-    _enterController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    );
-    _scaleAnimation = CurvedAnimation(
-      parent: _enterController,
-      curve: Curves.elasticOut,
-    );
-
-    // Exit: fade the whole row out
-    _exitController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-    );
-    _fadeAnimation = CurvedAnimation(
-      parent: _exitController,
-      curve: Curves.easeIn,
-    );
-
-    _enterController.forward();
-
-    // After a 1.5s hold, fade out then dismiss
-    Future.delayed(const Duration(milliseconds: 1500), () {
-      if (mounted) {
-        _exitController.forward().then((_) {
-          if (mounted) widget.onAutoDismiss();
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _enterController.dispose();
-    _exitController.dispose();
-    super.dispose();
-  }
+  final PluginInstallStatus status;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return FadeTransition(
-      opacity: ReverseAnimation(_fadeAnimation),
-      child: Row(
-        children: [
-          ScaleTransition(
-            scale: _scaleAnimation,
-            child: Icon(
-              Icons.check_circle,
-              size: 20,
-              color: theme.colorScheme.primary,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            'Installed',
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.colorScheme.primary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Animated failure indicator — shows error briefly then fades out
-class _FailureRow extends StatefulWidget {
-  final String? errorMessage;
-  final VoidCallback onAutoDismiss;
-  const _FailureRow({
-    super.key,
-    this.errorMessage,
-    required this.onAutoDismiss,
-  });
-
-  @override
-  State<_FailureRow> createState() => _FailureRowState();
-}
-
-class _FailureRowState extends State<_FailureRow>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _exitController;
-  late final Animation<double> _fadeAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _exitController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-    );
-    _fadeAnimation = CurvedAnimation(
-      parent: _exitController,
-      curve: Curves.easeIn,
-    );
-
-    // Hold longer for errors so user can read the message
-    Future.delayed(const Duration(seconds: 4), () {
-      if (mounted) {
-        _exitController.forward().then((_) {
-          if (mounted) widget.onAutoDismiss();
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _exitController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return FadeTransition(
-      opacity: ReverseAnimation(_fadeAnimation),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.error, size: 18, color: theme.colorScheme.error),
-              const SizedBox(width: 6),
-              Text(
-                'Failed',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.error,
-                ),
+    final failed = status.phase == PluginInstallPhase.failed;
+    final color = failed ? theme.colorScheme.error : theme.colorScheme.primary;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            if (failed)
+              Icon(Icons.error, size: 18, color: color)
+            else
+              TweenAnimationBuilder<double>(
+                duration: const Duration(milliseconds: 400),
+                tween: Tween(begin: 0, end: 1),
+                curve: Curves.elasticOut,
+                builder: (context, scale, child) =>
+                    Transform.scale(scale: scale, child: child),
+                child: Icon(Icons.check_circle, size: 20, color: color),
               ),
-            ],
-          ),
-          if (widget.errorMessage != null) ...[
-            const SizedBox(height: 2),
+            const SizedBox(width: 6),
             Text(
-              widget.errorMessage!,
+              failed ? 'Failed' : 'Installed',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
+                fontWeight: FontWeight.w600,
+                color: color,
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
           ],
+        ),
+        if (status.errorMessage case final message?) ...[
+          const SizedBox(height: 2),
+          Text(
+            message,
+            style: theme.textTheme.bodySmall?.copyWith(color: color),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
         ],
-      ),
+      ],
     );
   }
 }

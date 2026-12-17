@@ -132,12 +132,12 @@ return error(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  initial,TResult Function()?  loading,TResult Function( Gallery gallery,  List<GalleryPlugin> filteredPlugins,  String searchQuery,  String? selectedCategory,  GalleryPluginType? selectedType,  bool showFeaturedOnly,  bool showVerifiedOnly,  Map<String, PluginUpdateInfo> updateInfo,  bool isRefreshing,  Map<String, PluginInstallStatus> installStatuses,  Map<String, CollectionExpansion> expandedCollections)?  loaded,TResult Function( String message,  bool retrying)?  unavailable,TResult Function( String message)?  error,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  initial,TResult Function()?  loading,TResult Function( Gallery gallery,  List<GalleryPlugin> filteredPlugins,  String searchQuery,  String? selectedCategory,  GalleryPluginType? selectedType,  bool showFeaturedOnly,  bool showVerifiedOnly,  Map<String, PluginUpdateInfo> updateInfo,  bool isRefreshing,  Map<String, PluginInstallStatus> installStatuses,  int installBatchSize,  int installFailures,  Map<String, CollectionExpansion> expandedCollections)?  loaded,TResult Function( String message,  bool retrying)?  unavailable,TResult Function( String message)?  error,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case GalleryInitial() when initial != null:
 return initial();case GalleryLoading() when loading != null:
 return loading();case GalleryLoaded() when loaded != null:
-return loaded(_that.gallery,_that.filteredPlugins,_that.searchQuery,_that.selectedCategory,_that.selectedType,_that.showFeaturedOnly,_that.showVerifiedOnly,_that.updateInfo,_that.isRefreshing,_that.installStatuses,_that.expandedCollections);case GalleryUnavailable() when unavailable != null:
+return loaded(_that.gallery,_that.filteredPlugins,_that.searchQuery,_that.selectedCategory,_that.selectedType,_that.showFeaturedOnly,_that.showVerifiedOnly,_that.updateInfo,_that.isRefreshing,_that.installStatuses,_that.installBatchSize,_that.installFailures,_that.expandedCollections);case GalleryUnavailable() when unavailable != null:
 return unavailable(_that.message,_that.retrying);case GalleryError() when error != null:
 return error(_that.message);case _:
   return orElse();
@@ -157,12 +157,12 @@ return error(_that.message);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  initial,required TResult Function()  loading,required TResult Function( Gallery gallery,  List<GalleryPlugin> filteredPlugins,  String searchQuery,  String? selectedCategory,  GalleryPluginType? selectedType,  bool showFeaturedOnly,  bool showVerifiedOnly,  Map<String, PluginUpdateInfo> updateInfo,  bool isRefreshing,  Map<String, PluginInstallStatus> installStatuses,  Map<String, CollectionExpansion> expandedCollections)  loaded,required TResult Function( String message,  bool retrying)  unavailable,required TResult Function( String message)  error,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  initial,required TResult Function()  loading,required TResult Function( Gallery gallery,  List<GalleryPlugin> filteredPlugins,  String searchQuery,  String? selectedCategory,  GalleryPluginType? selectedType,  bool showFeaturedOnly,  bool showVerifiedOnly,  Map<String, PluginUpdateInfo> updateInfo,  bool isRefreshing,  Map<String, PluginInstallStatus> installStatuses,  int installBatchSize,  int installFailures,  Map<String, CollectionExpansion> expandedCollections)  loaded,required TResult Function( String message,  bool retrying)  unavailable,required TResult Function( String message)  error,}) {final _that = this;
 switch (_that) {
 case GalleryInitial():
 return initial();case GalleryLoading():
 return loading();case GalleryLoaded():
-return loaded(_that.gallery,_that.filteredPlugins,_that.searchQuery,_that.selectedCategory,_that.selectedType,_that.showFeaturedOnly,_that.showVerifiedOnly,_that.updateInfo,_that.isRefreshing,_that.installStatuses,_that.expandedCollections);case GalleryUnavailable():
+return loaded(_that.gallery,_that.filteredPlugins,_that.searchQuery,_that.selectedCategory,_that.selectedType,_that.showFeaturedOnly,_that.showVerifiedOnly,_that.updateInfo,_that.isRefreshing,_that.installStatuses,_that.installBatchSize,_that.installFailures,_that.expandedCollections);case GalleryUnavailable():
 return unavailable(_that.message,_that.retrying);case GalleryError():
 return error(_that.message);case _:
   throw StateError('Unexpected subclass');
@@ -181,12 +181,12 @@ return error(_that.message);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  initial,TResult? Function()?  loading,TResult? Function( Gallery gallery,  List<GalleryPlugin> filteredPlugins,  String searchQuery,  String? selectedCategory,  GalleryPluginType? selectedType,  bool showFeaturedOnly,  bool showVerifiedOnly,  Map<String, PluginUpdateInfo> updateInfo,  bool isRefreshing,  Map<String, PluginInstallStatus> installStatuses,  Map<String, CollectionExpansion> expandedCollections)?  loaded,TResult? Function( String message,  bool retrying)?  unavailable,TResult? Function( String message)?  error,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  initial,TResult? Function()?  loading,TResult? Function( Gallery gallery,  List<GalleryPlugin> filteredPlugins,  String searchQuery,  String? selectedCategory,  GalleryPluginType? selectedType,  bool showFeaturedOnly,  bool showVerifiedOnly,  Map<String, PluginUpdateInfo> updateInfo,  bool isRefreshing,  Map<String, PluginInstallStatus> installStatuses,  int installBatchSize,  int installFailures,  Map<String, CollectionExpansion> expandedCollections)?  loaded,TResult? Function( String message,  bool retrying)?  unavailable,TResult? Function( String message)?  error,}) {final _that = this;
 switch (_that) {
 case GalleryInitial() when initial != null:
 return initial();case GalleryLoading() when loading != null:
 return loading();case GalleryLoaded() when loaded != null:
-return loaded(_that.gallery,_that.filteredPlugins,_that.searchQuery,_that.selectedCategory,_that.selectedType,_that.showFeaturedOnly,_that.showVerifiedOnly,_that.updateInfo,_that.isRefreshing,_that.installStatuses,_that.expandedCollections);case GalleryUnavailable() when unavailable != null:
+return loaded(_that.gallery,_that.filteredPlugins,_that.searchQuery,_that.selectedCategory,_that.selectedType,_that.showFeaturedOnly,_that.showVerifiedOnly,_that.updateInfo,_that.isRefreshing,_that.installStatuses,_that.installBatchSize,_that.installFailures,_that.expandedCollections);case GalleryUnavailable() when unavailable != null:
 return unavailable(_that.message,_that.retrying);case GalleryError() when error != null:
 return error(_that.message);case _:
   return null;
@@ -264,7 +264,7 @@ String toString() {
 
 
 class GalleryLoaded implements GalleryState {
-  const GalleryLoaded({required this.gallery, required  List<GalleryPlugin> filteredPlugins, required this.searchQuery, this.selectedCategory, this.selectedType, required this.showFeaturedOnly, required this.showVerifiedOnly,  Map<String, PluginUpdateInfo> updateInfo = const {}, this.isRefreshing = false,  Map<String, PluginInstallStatus> installStatuses = const {},  Map<String, CollectionExpansion> expandedCollections = const {}}): _filteredPlugins = filteredPlugins,_updateInfo = updateInfo,_installStatuses = installStatuses,_expandedCollections = expandedCollections;
+  const GalleryLoaded({required this.gallery, required  List<GalleryPlugin> filteredPlugins, required this.searchQuery, this.selectedCategory, this.selectedType, required this.showFeaturedOnly, required this.showVerifiedOnly,  Map<String, PluginUpdateInfo> updateInfo = const {}, this.isRefreshing = false,  Map<String, PluginInstallStatus> installStatuses = const {}, this.installBatchSize = 0, this.installFailures = 0,  Map<String, CollectionExpansion> expandedCollections = const {}}): _filteredPlugins = filteredPlugins,_updateInfo = updateInfo,_installStatuses = installStatuses,_expandedCollections = expandedCollections;
 
 
  final  Gallery gallery;
@@ -295,6 +295,8 @@ class GalleryLoaded implements GalleryState {
   return EqualUnmodifiableMapView(_installStatuses);
 }
 
+@JsonKey() final  int installBatchSize;
+@JsonKey() final  int installFailures;
  final  Map<String, CollectionExpansion> _expandedCollections;
 @JsonKey() Map<String, CollectionExpansion> get expandedCollections {
   if (_expandedCollections is EqualUnmodifiableMapView) return _expandedCollections;
@@ -313,18 +315,18 @@ $GalleryLoadedCopyWith<GalleryLoaded> get copyWith => _$GalleryLoadedCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is GalleryLoaded&&(identical(other.gallery, gallery) || other.gallery == gallery)&&const DeepCollectionEquality().equals(other.filteredPlugins, _filteredPlugins)&&(identical(other.searchQuery, searchQuery) || other.searchQuery == searchQuery)&&(identical(other.selectedCategory, selectedCategory) || other.selectedCategory == selectedCategory)&&(identical(other.selectedType, selectedType) || other.selectedType == selectedType)&&(identical(other.showFeaturedOnly, showFeaturedOnly) || other.showFeaturedOnly == showFeaturedOnly)&&(identical(other.showVerifiedOnly, showVerifiedOnly) || other.showVerifiedOnly == showVerifiedOnly)&&const DeepCollectionEquality().equals(other.updateInfo, _updateInfo)&&(identical(other.isRefreshing, isRefreshing) || other.isRefreshing == isRefreshing)&&const DeepCollectionEquality().equals(other.installStatuses, _installStatuses)&&const DeepCollectionEquality().equals(other.expandedCollections, _expandedCollections));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is GalleryLoaded&&(identical(other.gallery, gallery) || other.gallery == gallery)&&const DeepCollectionEquality().equals(other.filteredPlugins, _filteredPlugins)&&(identical(other.searchQuery, searchQuery) || other.searchQuery == searchQuery)&&(identical(other.selectedCategory, selectedCategory) || other.selectedCategory == selectedCategory)&&(identical(other.selectedType, selectedType) || other.selectedType == selectedType)&&(identical(other.showFeaturedOnly, showFeaturedOnly) || other.showFeaturedOnly == showFeaturedOnly)&&(identical(other.showVerifiedOnly, showVerifiedOnly) || other.showVerifiedOnly == showVerifiedOnly)&&const DeepCollectionEquality().equals(other.updateInfo, _updateInfo)&&(identical(other.isRefreshing, isRefreshing) || other.isRefreshing == isRefreshing)&&const DeepCollectionEquality().equals(other.installStatuses, _installStatuses)&&(identical(other.installBatchSize, installBatchSize) || other.installBatchSize == installBatchSize)&&(identical(other.installFailures, installFailures) || other.installFailures == installFailures)&&const DeepCollectionEquality().equals(other.expandedCollections, _expandedCollections));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,gallery,const DeepCollectionEquality().hash(_filteredPlugins),searchQuery,selectedCategory,selectedType,showFeaturedOnly,showVerifiedOnly,const DeepCollectionEquality().hash(_updateInfo),isRefreshing,const DeepCollectionEquality().hash(_installStatuses),const DeepCollectionEquality().hash(_expandedCollections));
+    return Object.hash(runtimeType,gallery,const DeepCollectionEquality().hash(_filteredPlugins),searchQuery,selectedCategory,selectedType,showFeaturedOnly,showVerifiedOnly,const DeepCollectionEquality().hash(_updateInfo),isRefreshing,const DeepCollectionEquality().hash(_installStatuses),installBatchSize,installFailures,const DeepCollectionEquality().hash(_expandedCollections));
 }
 
 @override
 String toString() {
-    return 'GalleryState.loaded(gallery: $gallery, filteredPlugins: $filteredPlugins, searchQuery: $searchQuery, selectedCategory: $selectedCategory, selectedType: $selectedType, showFeaturedOnly: $showFeaturedOnly, showVerifiedOnly: $showVerifiedOnly, updateInfo: $updateInfo, isRefreshing: $isRefreshing, installStatuses: $installStatuses, expandedCollections: $expandedCollections)';
+    return 'GalleryState.loaded(gallery: $gallery, filteredPlugins: $filteredPlugins, searchQuery: $searchQuery, selectedCategory: $selectedCategory, selectedType: $selectedType, showFeaturedOnly: $showFeaturedOnly, showVerifiedOnly: $showVerifiedOnly, updateInfo: $updateInfo, isRefreshing: $isRefreshing, installStatuses: $installStatuses, installBatchSize: $installBatchSize, installFailures: $installFailures, expandedCollections: $expandedCollections)';
 }
 
 
@@ -335,7 +337,7 @@ abstract mixin class $GalleryLoadedCopyWith<$Res> implements $GalleryStateCopyWi
   factory $GalleryLoadedCopyWith(GalleryLoaded value, $Res Function(GalleryLoaded) _then) = _$GalleryLoadedCopyWithImpl;
 @useResult
 $Res call({
- Gallery gallery, List<GalleryPlugin> filteredPlugins, String searchQuery, String? selectedCategory, GalleryPluginType? selectedType, bool showFeaturedOnly, bool showVerifiedOnly, Map<String, PluginUpdateInfo> updateInfo, bool isRefreshing, Map<String, PluginInstallStatus> installStatuses, Map<String, CollectionExpansion> expandedCollections
+ Gallery gallery, List<GalleryPlugin> filteredPlugins, String searchQuery, String? selectedCategory, GalleryPluginType? selectedType, bool showFeaturedOnly, bool showVerifiedOnly, Map<String, PluginUpdateInfo> updateInfo, bool isRefreshing, Map<String, PluginInstallStatus> installStatuses, int installBatchSize, int installFailures, Map<String, CollectionExpansion> expandedCollections
 });
 
 
@@ -352,7 +354,7 @@ class _$GalleryLoadedCopyWithImpl<$Res>
 
 /// Create a copy of GalleryState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? gallery = null,Object? filteredPlugins = null,Object? searchQuery = null,Object? selectedCategory = freezed,Object? selectedType = freezed,Object? showFeaturedOnly = null,Object? showVerifiedOnly = null,Object? updateInfo = null,Object? isRefreshing = null,Object? installStatuses = null,Object? expandedCollections = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? gallery = null,Object? filteredPlugins = null,Object? searchQuery = null,Object? selectedCategory = freezed,Object? selectedType = freezed,Object? showFeaturedOnly = null,Object? showVerifiedOnly = null,Object? updateInfo = null,Object? isRefreshing = null,Object? installStatuses = null,Object? installBatchSize = null,Object? installFailures = null,Object? expandedCollections = null,}) {
   return _then(GalleryLoaded(
 gallery: null == gallery ? _self.gallery : gallery // ignore: cast_nullable_to_non_nullable
 as Gallery,filteredPlugins: null == filteredPlugins ? _self._filteredPlugins : filteredPlugins // ignore: cast_nullable_to_non_nullable
@@ -364,7 +366,9 @@ as bool,showVerifiedOnly: null == showVerifiedOnly ? _self.showVerifiedOnly : sh
 as bool,updateInfo: null == updateInfo ? _self._updateInfo : updateInfo // ignore: cast_nullable_to_non_nullable
 as Map<String, PluginUpdateInfo>,isRefreshing: null == isRefreshing ? _self.isRefreshing : isRefreshing // ignore: cast_nullable_to_non_nullable
 as bool,installStatuses: null == installStatuses ? _self._installStatuses : installStatuses // ignore: cast_nullable_to_non_nullable
-as Map<String, PluginInstallStatus>,expandedCollections: null == expandedCollections ? _self._expandedCollections : expandedCollections // ignore: cast_nullable_to_non_nullable
+as Map<String, PluginInstallStatus>,installBatchSize: null == installBatchSize ? _self.installBatchSize : installBatchSize // ignore: cast_nullable_to_non_nullable
+as int,installFailures: null == installFailures ? _self.installFailures : installFailures // ignore: cast_nullable_to_non_nullable
+as int,expandedCollections: null == expandedCollections ? _self._expandedCollections : expandedCollections // ignore: cast_nullable_to_non_nullable
 as Map<String, CollectionExpansion>,
   ));
 }
