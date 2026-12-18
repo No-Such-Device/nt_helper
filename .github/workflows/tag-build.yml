@@ -13,8 +13,8 @@ on:
         type: string
 
 env:
-  FLUTTER_VERSION: "3.50.1"
-  # Native UVC retains its AGP 8 toolchain; Flutter 3.50 uses NDK r28c.
+  FLUTTER_VERSION: "3.52.0-0.1.pre"
+  # Native UVC retains its AGP 8 toolchain; Flutter uses NDK r28c.
   ANDROID_NDK_VERSION: "27.0.12077973"
   FLUTTER_ANDROID_NDK_VERSION: "28.2.13676358"
   UVCCAMERA_REF: "ca9e82ed151c3175498a4897cc6a05d81cd6246e"
@@ -106,7 +106,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: beta
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Install Android NDK
@@ -200,7 +200,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: beta
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Install Android NDK
@@ -309,7 +309,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: beta
           flutter-version: ${{ env.FLUTTER_VERSION }}
           architecture: x64
 
@@ -448,7 +448,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: beta
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Verify runner dependencies
@@ -523,7 +523,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: beta
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Install dependencies
@@ -646,7 +646,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: beta
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Install dependencies
@@ -892,7 +892,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: beta
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
       - name: Flutter Doctor (debug)
