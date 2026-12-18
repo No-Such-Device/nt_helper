@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  FLUTTER_VERSION: '3.50.1'
+  FLUTTER_VERSION: '3.52.0-0.1.pre'
 
 jobs:
   test:
@@ -34,7 +34,7 @@ jobs:
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: beta
           flutter-version: ${{ env.FLUTTER_VERSION }}
           # Default keys include OS, architecture, Flutter version/hash, and
           # (for pub packages) pubspec.lock. Cache downloads, not build outputs.
