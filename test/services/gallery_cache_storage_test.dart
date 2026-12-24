@@ -2,10 +2,46 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:nt_helper/services/gallery_cache_storage.dart';
 import 'package:path/path.dart' as p;
 
 import '../support/gallery_cache_fixture.dart';
+
+class _DeniedDirectory extends Mock implements Directory {}
+
+class _DeniedFile extends Mock implements File {}
+
+/// Reproduces macOS denying Documents: metadata stays visible, contents do not.
+final class _DeniedDocuments extends IOOverrides {
+  _DeniedDocuments(this.documentsPath) {
+    const denied = OSError('Operation not permitted', 1);
+    when(() => directory.path).thenReturn(documentsPath);
+    when(() => directory.existsSync()).thenReturn(true);
+    when(() => directory.listSync()).thenThrow(
+      PathAccessException(documentsPath, denied, 'Directory listing failed'),
+    );
+    when(() => cacheFile.path).thenReturn(cachePath);
+    when(() => cacheFile.parent).thenReturn(directory);
+    when(() => cacheFile.readAsBytes()).thenAnswer(
+      (_) async =>
+          throw PathAccessException(cachePath, denied, 'Cannot open file'),
+    );
+  }
+
+  final String documentsPath;
+  late final cachePath = p.join(documentsPath, 'gallery_cache.json');
+  final directory = _DeniedDirectory();
+  final cacheFile = _DeniedFile();
+
+  @override
+  Directory createDirectory(String path) =>
+      path == documentsPath ? directory : super.createDirectory(path);
+
+  @override
+  File createFile(String path) =>
+      path == cachePath ? cacheFile : super.createFile(path);
+}
 
 void main() {
   late Directory root;
@@ -173,6 +209,35 @@ void main() {
       storage.dispose();
     },
   );
+
+  for (final legacyExists in [false, true]) {
+    test(
+      'denied Documents access ${legacyExists ? 'with' : 'without'} a legacy cache leaves the gallery available',
+      () async {
+        final legacy = File(p.join(docs.path, 'gallery_cache.json'));
+        if (legacyExists) legacy.writeAsStringSync(cache('Unreadable'));
+        final denied = _DeniedDocuments(docs.path);
+        final storage = GalleryCacheStorage(
+          directory: app,
+          documentsProvider: () async => docs,
+        );
+        await IOOverrides.runWithIOOverrides(storage.prepare, denied);
+        verify(
+          () => legacyExists
+              ? denied.cacheFile.readAsBytes()
+              : denied.directory.listSync(),
+        ).called(greaterThan(0));
+        expect(storage.ready, isTrue);
+        expect(storage.failure, isNull);
+        expect(storage.file.existsSync(), isFalse);
+        if (legacyExists) {
+          expect(legacy.readAsStringSync(), contains('Unreadable'));
+        }
+        storage.dispose();
+      },
+      tags: ['regression'],
+    );
+  }
 
   test(
     'uncertain legacy caches and symlink destinations stay retained and unavailable',
