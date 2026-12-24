@@ -386,6 +386,28 @@ class BundleTests(Case):
         self.assertEqual({i.certificate.name for i in signing.read_bundle(bundle, "pw-123")}, set(NAMES.values()))
 
 
+    @unittest.skipUnless(platform.system() == "Darwin", "uses the macOS keychain tools")
+    def test_unusable_certificate_is_explained_without_secrets(self):
+        mac = signing.Mac()
+        bundle = mac.pack(list(self.ready.values()), "pw-123")
+        with self.assertRaisesRegex(signing.SigningError, "codesign failed") as raised:
+            mac.trial_sign(bundle, "pw-123")
+        message = str(raised.exception)
+        for expected in ("GitHub was not changed", "Test CA", "notBefore=", "CSSMERR_TP_NOT_TRUSTED"):
+            self.assertIn(expected, message)
+        self.assertNotIn("pw-123", message)
+
+    def test_unreadable_keychain_password_is_not_mistaken_for_a_missing_one(self):
+        for code, stdout in ((0, b"secret\n"), (44, b"")):
+            done = subprocess.CompletedProcess([], code, stdout, b"")
+            with mock.patch.object(signing.subprocess, "run", return_value=done):
+                self.assertEqual(signing.Mac().saved_password(), stdout.decode().strip() or None)
+        denied = subprocess.CompletedProcess([], 36, b"", b"")
+        with mock.patch.object(signing.subprocess, "run", return_value=denied):
+            with self.assertRaisesRegex(signing.SigningError, "security error 36"):
+                signing.Mac().saved_password()
+
+
 class AppleAPITests(Case):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

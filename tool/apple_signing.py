@@ -496,7 +496,13 @@ class Mac:
     def saved_password(self) -> str | None:
         result = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", self.SERVICE,
                                  "-a", TEAM, "-w"], capture_output=True, timeout=120)
-        return result.stdout.decode().strip() if result.returncode == 0 else None
+        if result.returncode == 0:
+            return result.stdout.decode().strip()
+        if result.returncode == 44:  # errSecItemNotFound
+            return None
+        raise SigningError(f"Could not read '{self.SERVICE}' from your login keychain (security error "
+                           f"{result.returncode}). Unlock the keychain, run this in Terminal, and allow access "
+                           "if macOS asks.")
 
     def save_password(self, password: str) -> None:
         security("add-generic-password", "-U", "-s", self.SERVICE, "-a", TEAM, "-w", password)
@@ -545,20 +551,42 @@ class Mac:
             for role in ROLES:
                 certificate = next(i.certificate for i in read_bundle(bundle, password)
                                    if role.matches(i.certificate.name))
-                if role.key == "installer":
-                    self._trial_package(temp, keychain, certificate)
-                else:
-                    program = temp / f"trial-{role.key}"
-                    shutil.copyfile("/usr/bin/true", program)
-                    run(["/usr/bin/codesign", "--force", "--options", "runtime", "--timestamp=none",
-                         "--sign", certificate.name, "--keychain", keychain, str(program)])
-                    run(["/usr/bin/codesign", "--verify", "--strict", str(program)])
-                    signed = subprocess.run(["/usr/bin/codesign", "-dvv", str(program)],
-                                            capture_output=True, timeout=120).stderr.decode()
-                    if f"Authority={certificate.name}" not in signed:
-                        raise SigningError(f"Trial signing did not use {certificate.name}")
+                try:
+                    if role.key == "installer":
+                        self._trial_package(temp, keychain, certificate)
+                    else:
+                        self._trial_program(temp / f"trial-{role.key}", keychain, certificate)
+                except SigningError as error:
+                    raise SigningError(f"{error}\n\nGitHub was not changed. Details:\n"
+                                       f"{self._describe(temp, keychain, certificate)}") from None
                 print(f"  Signed with {certificate.name}")
         self._with_keychain(sign)
+
+    @staticmethod
+    def _describe(temp: Path, keychain: str, certificate: Certificate) -> str:
+        """Public facts that explain why macOS would not use a certificate."""
+        leaf = temp / "leaf.pem"
+        leaf.write_text(certificate.pem)
+        text = openssl("x509", "-noout", "-issuer", "-dates", data=certificate.pem.encode()).stdout.decode()
+        verdict = subprocess.run(["/usr/bin/security", "verify-cert", "-c", str(leaf), "-p", "codeSign", "-L"],
+                                 stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+        matching = subprocess.run(["/usr/bin/security", "find-identity", "-p", "codesigning", keychain],
+                                  stdin=subprocess.DEVNULL, capture_output=True, timeout=120).stdout.decode()
+        lines = [f"now={now():%b %d %H:%M:%S %Y} GMT", *text.splitlines(),
+                 "macOS: " + " ".join((verdict.stdout + verdict.stderr).decode(errors="replace").split()),
+                 *matching.splitlines()]
+        return "\n".join(f"  {line.strip()}" for line in lines if line.strip())
+
+    @staticmethod
+    def _trial_program(program: Path, keychain: str, certificate: Certificate) -> None:
+        shutil.copyfile("/usr/bin/true", program)
+        run(["/usr/bin/codesign", "--force", "--options", "runtime", "--timestamp=none",
+             "--sign", certificate.name, "--keychain", keychain, str(program)])
+        run(["/usr/bin/codesign", "--verify", "--strict", str(program)])
+        signed = subprocess.run(["/usr/bin/codesign", "-dvv", str(program)],
+                                capture_output=True, timeout=120).stderr.decode()
+        if f"Authority={certificate.name}" not in signed:
+            raise SigningError(f"Trial signing did not use {certificate.name}")
 
     @staticmethod
     def _trial_package(temp: Path, keychain: str, certificate: Certificate) -> None:
