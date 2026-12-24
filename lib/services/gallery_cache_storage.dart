@@ -80,9 +80,16 @@ class GalleryCacheStorage extends ChangeNotifier {
         Directory(p.join(documents.path, 'nt_helper')),
       ]) {
         final source = File(p.join(location.path, 'gallery_cache.json'));
-        if (!_hasCache(source)) continue;
-        await checkpoint?.call('gallery:read');
-        final bytes = await source.readAsBytes();
+        final List<int> bytes;
+        try {
+          if (!_hasCache(source)) continue;
+          await checkpoint?.call('gallery:read');
+          bytes = await source.readAsBytes();
+        } on PathAccessException {
+          // macOS privacy settings can deny Documents indefinitely. The old
+          // cache only saves a download, so carry on without it.
+          continue;
+        }
         final data = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
         Gallery.fromJson(data['gallery'] as Map<String, dynamic>);
         if (candidate != null && !listEquals(candidate, bytes)) {
