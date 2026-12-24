@@ -1,0 +1,63 @@
+name: Apple signing check
+
+on:
+  schedule:
+    - cron: '17 14 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: apple-signing-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check certificates and profiles
+    if: github.repository == 'No-Such-Device/nt_helper' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check signing secrets
+        id: check
+        env:
+          APPLE_CERTIFICATES: ${{ secrets.APPLE_CERTIFICATES }}
+          APPLE_CERTIFICATES_PASSWORD: ${{ secrets.APPLE_CERTIFICATES_PASSWORD }}
+          APP_STORE_MOBILEPROVISION: ${{ secrets.APP_STORE_MOBILEPROVISION }}
+          MAC_APP_STORE_PROVISIONPROFILE: ${{ secrets.MAC_APP_STORE_PROVISIONPROFILE }}
+          NT_FLASH_PROVISIONPROFILE: ${{ secrets.NT_FLASH_PROVISIONPROFILE }}
+        run: |
+          status=0
+          python3 tool/apple_signing.py check --report "$RUNNER_TEMP/report.md" || status=$?
+          case "$status" in
+            0) echo "healthy=true" >> "$GITHUB_OUTPUT" ;;
+            10) echo "healthy=false" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$status" ;;
+          esac
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open, update or close the renewal issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEALTHY: ${{ steps.check.outputs.healthy }}
+          TITLE: Apple signing files need renewal
+        run: |
+          set -euo pipefail
+          number=$(gh issue list --state open --author 'app/github-actions' --limit 200 --json number,title \
+            --jq '[.[] | select(.title == env.TITLE) | .number] | first // empty')
+          if [ "$HEALTHY" = true ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment 'The signing files are healthy again.'
+            fi
+          elif [ -n "$number" ]; then
+            gh issue edit "$number" --body-file "$RUNNER_TEMP/report.md"
+          else
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/report.md"
+          fi

@@ -567,9 +567,11 @@ jobs:
         run: flutter build macos
 
       - name: Codesign the macOS App
+        env:
+          KEYCHAIN_PATH: ${{ runner.temp }}/nt-helper-${{ github.run_id }}-${{ github.job }}.keychain
         run: |
           codesign --deep --force --verbose --options runtime \
-            --sign "Developer ID Application: Neal Sanche (KN424RZG26)" \
+            --sign "Developer ID Application: Neal Sanche (KN424RZG26)" --keychain "$KEYCHAIN_PATH" \
             --entitlements macos/Runner/Release.entitlements \
             build/macos/Build/Products/Release/nt_helper.app
 
@@ -788,10 +790,12 @@ jobs:
           find build/macos/Build/Products/Release/nt_helper.app/Contents/Helpers -type f
 
       - name: Codesign nt-flash helper bundle
+        env:
+          KEYCHAIN_PATH: ${{ runner.temp }}/nt-helper-${{ github.run_id }}-${{ github.job }}.keychain
         run: |
           # Sign the helper bundle FIRST with its own identifier and entitlements
           codesign --force --verbose --options runtime \
-            --sign "Apple Distribution: Neal Sanche (KN424RZG26)" \
+            --sign "Apple Distribution: Neal Sanche (KN424RZG26)" --keychain "$KEYCHAIN_PATH" \
             --entitlements macos/Runner/nt-flash.entitlements \
             --identifier "dev.nosuch.ntHelper.nt-flash" \
             "build/macos/Build/Products/Release/nt_helper.app/Contents/Helpers/nt-flash.app"
@@ -801,6 +805,8 @@ jobs:
           codesign -d -vvv "build/macos/Build/Products/Release/nt_helper.app/Contents/Helpers/nt-flash.app" 2>&1 | grep -E "Identifier|TeamIdentifier|Authority"
 
       - name: Codesign the macOS App for App Store
+        env:
+          KEYCHAIN_PATH: ${{ runner.temp }}/nt-helper-${{ github.run_id }}-${{ github.job }}.keychain
         run: |
           # Sign WITHOUT --deep to preserve the helper's signature
           # Sign frameworks and other nested code first
@@ -810,16 +816,16 @@ jobs:
           find "$FRAMEWORKS_DIR" -type f -name "*.dylib" -print0 | while IFS= read -r -d '' dylib; do
             echo "Signing embedded dylib: $dylib"
             codesign --force --verbose --options runtime \
-              --sign "Apple Distribution: Neal Sanche (KN424RZG26)" "$dylib"
+              --sign "Apple Distribution: Neal Sanche (KN424RZG26)" --keychain "$KEYCHAIN_PATH" "$dylib"
           done
 
           find "$FRAMEWORKS_DIR" -type d -name "*.framework" -exec \
             codesign --force --verbose --options runtime \
-              --sign "Apple Distribution: Neal Sanche (KN424RZG26)" {} \;
+              --sign "Apple Distribution: Neal Sanche (KN424RZG26)" --keychain "$KEYCHAIN_PATH" {} \;
           
           # Sign the main app (not deep - preserves helper signature)
           codesign --force --verbose --options runtime \
-            --sign "Apple Distribution: Neal Sanche (KN424RZG26)" \
+            --sign "Apple Distribution: Neal Sanche (KN424RZG26)" --keychain "$KEYCHAIN_PATH" \
             --entitlements macos/Runner/AppStore.entitlements \
             "$APP_BUNDLE"
           
@@ -830,11 +836,13 @@ jobs:
           codesign -d -vvv "$APP_BUNDLE/Contents/Helpers/nt-flash.app" 2>&1 | grep -E "Identifier|TeamIdentifier"
 
       - name: Create installer package (.pkg)
+        env:
+          KEYCHAIN_PATH: ${{ runner.temp }}/nt-helper-${{ github.run_id }}-${{ github.job }}.keychain
         run: |
           # Create a signed installer package for App Store submission
           productbuild \
             --component build/macos/Build/Products/Release/nt_helper.app /Applications \
-            --sign "3rd Party Mac Developer Installer: Neal Sanche (KN424RZG26)" \
+            --sign "3rd Party Mac Developer Installer: Neal Sanche (KN424RZG26)" --keychain "$KEYCHAIN_PATH" \
             build/macos/Build/Products/Release/nt_helper.pkg
 
       - name: List build output (debug)

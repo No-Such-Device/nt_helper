@@ -7,30 +7,11 @@ This guide explains how to set up the GitHub Actions workflow to deploy the macO
 - Apple Developer account with App Store Connect access
 - Access to the GitHub repository secrets
 
-## Step 1: Create Certificates
+## Step 1: Certificates, Profiles and Signing Secrets
 
-You need two certificates in your `.p12` file (the existing `APPLE_CERTIFICATES` secret):
-
-1. **Apple Distribution** - For signing the app (you may already have this from iOS)
-2. **3rd Party Mac Developer Installer** - For signing the `.pkg` installer
-
-### Creating the Installer Certificate
-
-1. Go to [Apple Developer Certificates](https://developer.apple.com/account/resources/certificates/list)
-2. Click "+" to create a new certificate
-3. Select **"Mac Installer Distribution"** (also called "3rd Party Mac Developer Installer")
-4. Follow the CSR instructions
-5. Download the certificate and install it in Keychain Access
-
-### Exporting the Combined .p12
-
-1. Open **Keychain Access**
-2. Select both certificates:
-   - "Apple Distribution: Neal Sanche (KN424RZG26)"
-   - "3rd Party Mac Developer Installer: Neal Sanche (KN424RZG26)"
-3. Right-click → "Export 2 items..."
-4. Save as `.p12` with a password
-5. This replaces your existing `APPLE_CERTIFICATES` secret
+`tool/apple_signing.py` creates the certificates and provisioning profiles and
+updates the GitHub secrets. Follow [Apple signing](apple-signing.md) after the
+App IDs in Step 2 exist.
 
 ## Step 2: Create App ID
 
@@ -38,22 +19,12 @@ You need two certificates in your `.p12` file (the existing `APPLE_CERTIFICATES`
 2. Click "+" → "App IDs" → "App"
 3. Platform: **macOS**
 4. Description: `nt_helper macOS`
-5. Bundle ID: `dev.nosuch.ntHelper` (Explicit)
+5. Bundle ID: `dev.nosuch.macos.ntHelper` (Explicit)
 6. Capabilities: Enable only what you need:
    - No special capabilities needed for camera (uses standard AVFoundation)
 7. Click "Continue" and "Register"
 
-## Step 3: Create Mac App Store Provisioning Profile
-
-1. Go to [Profiles](https://developer.apple.com/account/resources/profiles/list)
-2. Click "+"
-3. Select **"Mac App Store Connect"** (under Distribution)
-4. Select your macOS App ID (`dev.nosuch.ntHelper`)
-5. Select your **Apple Distribution** certificate
-6. Name it: `nt_helper Mac App Store`
-7. Click "Generate" and download the `.provisionprofile` file
-
-## Step 4: Create App in App Store Connect
+## Step 3: Create App in App Store Connect
 
 Before uploading, you need to create the app in App Store Connect:
 
@@ -62,45 +33,11 @@ Before uploading, you need to create the app in App Store Connect:
 3. Platforms: **macOS**
 4. Name: `nt_helper` (or your preferred display name)
 5. Primary Language: English (or your preference)
-6. Bundle ID: Select `dev.nosuch.ntHelper`
+6. Bundle ID: Select `dev.nosuch.macos.ntHelper`
 7. SKU: `nt_helper_macos` (any unique identifier)
 8. User Access: Full Access (or your preference)
 
-## Step 5: Add GitHub Secrets
-
-### New Secret Required
-
-| Secret Name | Description | How to Create |
-|-------------|-------------|---------------|
-| `MAC_APP_STORE_PROVISIONPROFILE` | Base64-encoded provisioning profile | See below |
-
-### Encoding the Provisioning Profile
-
-```bash
-# Encode the provisioning profile to base64
-base64 -i ~/Downloads/nt_helper_Mac_App_Store.provisionprofile | pbcopy
-
-# The base64 string is now in your clipboard
-```
-
-Then add it to GitHub:
-1. Go to your repository → Settings → Secrets and variables → Actions
-2. Click "New repository secret"
-3. Name: `MAC_APP_STORE_PROVISIONPROFILE`
-4. Value: Paste the base64 string
-
-### Updating Existing Secret (if needed)
-
-If you created a new combined `.p12` with the installer certificate:
-
-```bash
-# Encode the new .p12 file
-base64 -i ~/path/to/new_certificates.p12 | pbcopy
-```
-
-Update the `APPLE_CERTIFICATES` secret with this new value.
-
-## Step 6: Verify Existing Secrets
+## Step 4: Verify Existing Secrets
 
 These secrets should already exist from iOS deployment:
 
@@ -138,12 +75,12 @@ create tags or bypass branch protection.
 ## Troubleshooting
 
 ### "No signing identity found"
-- Ensure your `.p12` contains both "Apple Distribution" and "3rd Party Mac Developer Installer" certificates
-- Verify the certificate names match exactly in the workflow
+- Run the "Apple signing check" workflow to see which certificate is missing, expired or revoked
+- Renew it with `python3 tool/apple_signing.py renew`; see [Apple signing](apple-signing.md)
 
 ### "Provisioning profile doesn't match"
-- Ensure the bundle ID in the profile matches `dev.nosuch.ntHelper`
-- Regenerate the profile if the certificate was recreated
+- Ensure the bundle ID in the profile matches `dev.nosuch.macos.ntHelper`
+- Run `python3 tool/apple_signing.py renew`, which rebuilds profiles that do not match the certificate
 
 ### "App not found in App Store Connect"
 - Create the app in App Store Connect before the first upload
