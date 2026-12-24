@@ -72,7 +72,8 @@ The tool keeps its own encrypted bundle in
 login keychain as "nt_helper Apple signing bundle". It does not add certificates
 to the login keychain: the release runner searches that keychain too, and two
 certificates with the same name can make signing fail. For the same reason, the
-release workflow signs only from its own temporary keychain.
+release workflow signs only from its own temporary keychain. During the signing
+test the tool adds its temporary keychain to the search list, then removes it.
 
 To move to another Mac, copy that folder and the keychain item, or start again
 with the first-run steps.

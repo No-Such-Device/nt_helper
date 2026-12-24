@@ -386,12 +386,29 @@ class BundleTests(Case):
         self.assertEqual({i.certificate.name for i in signing.read_bundle(bundle, "pw-123")}, set(NAMES.values()))
 
 
+    def test_search_list_change_removes_only_its_own_entry(self):
+        mac, current = signing.Mac(), ["/login.keychain-db"]
+
+        def security(*args):
+            if "-s" in args:
+                current[:] = args[args.index("-s") + 1:]
+            return "".join(f'    "{path}"\n' for path in current)
+        with mock.patch.object(signing, "security", security), self.assertRaises(KeyboardInterrupt):
+            with mac._searchable("/tmp/trial.keychain"):
+                self.assertEqual(current, ["/tmp/trial.keychain", "/login.keychain-db"])
+                current.insert(0, "/ci/release-job.keychain")
+                raise KeyboardInterrupt
+        self.assertEqual(current, ["/ci/release-job.keychain", "/login.keychain-db"])
+
     @unittest.skipUnless(platform.system() == "Darwin", "uses the macOS keychain tools")
     def test_unusable_certificate_is_explained_without_secrets(self):
         mac = signing.Mac()
+        before = mac.search_list()
         bundle = mac.pack(list(self.ready.values()), "pw-123")
-        with self.assertRaisesRegex(signing.SigningError, "codesign failed") as raised:
+        # Found on the search list, then refused because Apple did not issue it.
+        with self.assertRaisesRegex(signing.SigningError, "errSecInternalComponent") as raised:
             mac.trial_sign(bundle, "pw-123")
+        self.assertEqual(mac.search_list(), before)
         message = str(raised.exception)
         for expected in ("GitHub was not changed", "Test CA", "notBefore=", "CSSMERR_TP_NOT_TRUSTED"):
             self.assertIn(expected, message)

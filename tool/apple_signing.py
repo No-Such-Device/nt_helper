@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import getpass
 import hashlib
 import json
@@ -489,7 +490,7 @@ def security(*args: str) -> str:
 
 
 class Mac:
-    """Keychain and signing operations. None change the keychain search list."""
+    """Keychain and signing operations. Only trial_sign touches the search list, briefly."""
 
     SERVICE = "nt_helper Apple signing bundle"
 
@@ -509,9 +510,26 @@ class Mac:
         if self.saved_password() != password:
             raise SigningError("Could not save the bundle password in your login keychain")
 
+    @staticmethod
+    def search_list() -> list[str]:
+        return re.findall(r'"(.+?)"', security("list-keychains", "-d", "user"))
+
+    @contextlib.contextmanager
+    def _searchable(self, keychain: str):
+        """codesign finds identities only in keychains on the search list."""
+        name = Path(keychain).name
+        security("list-keychains", "-d", "user", "-s", keychain, *self.search_list())
+        try:
+            yield
+        finally:
+            # Remove only this entry: a release job may have changed the list meanwhile.
+            security("list-keychains", "-d", "user", "-s",
+                     *(path for path in self.search_list() if Path(path).name != name))
+
     def _with_keychain(self, action):
         with tempfile.TemporaryDirectory(prefix="nt-signing-") as temp:
-            keychain, password = str(Path(temp, "signing.keychain-db")), secrets.token_hex(16)
+            keychain = str(Path(temp, f"nt-signing-{secrets.token_hex(8)}.keychain"))
+            password = secrets.token_hex(16)
             security("create-keychain", "-p", password, keychain)
             try:
                 security("set-keychain-settings", keychain)
@@ -552,10 +570,11 @@ class Mac:
                 certificate = next(i.certificate for i in read_bundle(bundle, password)
                                    if role.matches(i.certificate.name))
                 try:
-                    if role.key == "installer":
-                        self._trial_package(temp, keychain, certificate)
-                    else:
-                        self._trial_program(temp / f"trial-{role.key}", keychain, certificate)
+                    with self._searchable(keychain):
+                        if role.key == "installer":
+                            self._trial_package(temp, keychain, certificate)
+                        else:
+                            self._trial_program(temp / f"trial-{role.key}", keychain, certificate)
                 except SigningError as error:
                     raise SigningError(f"{error}\n\nGitHub was not changed. Details:\n"
                                        f"{self._describe(temp, keychain, certificate)}") from None
