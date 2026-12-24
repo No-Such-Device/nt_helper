@@ -156,6 +156,15 @@ macOS ZIP, Windows ZIP, and Windows installer. Download and inspect any affected
 package when the release changes packaging, signing, native libraries, or the
 installer. Finish with a clean worktree whose `HEAD` matches `origin/main`.
 
+### Apple signing files
+
+`tool/apple_signing.py renew` replaces the certificates, provisioning profiles
+and the five GitHub signing secrets. The weekly `apple-signing-check.yml`
+workflow opens an issue 30 days before anything expires, or when Apple revokes a
+certificate. Before tagging, confirm there is no open "Apple signing files need
+renewal" issue. Never edit the signing secrets by hand; see
+[Apple signing](docs/apple-signing.md).
+
 ### Windows self-hosted release runner
 
 The Windows job targets `[self-hosted, Windows, X64]`, the runner `dev-Windows`
