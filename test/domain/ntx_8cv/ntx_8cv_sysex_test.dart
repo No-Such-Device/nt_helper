@@ -270,6 +270,42 @@ void main() {
       });
     });
   });
+
+  group('Ntx8cvDeviceInformation firmware text', () {
+    Ntx8cvDeviceInformation information(List<String> fields) =>
+        Ntx8cvDeviceInformation(
+          deviceId: 0,
+          textFields: fields,
+          rawBytes: Uint8List(0),
+        );
+
+    test(
+      'separates the version from its label, build date and later lines',
+      () {
+        final reported = information([
+          'Firmware: v1.1.0 Sep  4 2026 09:14:29\r\nplaceholder',
+        ]);
+
+        expect(reported.firmwareVersion, 'v1.1.0');
+        expect(reported.firmwareDescription, 'v1.1.0 Sep 4 2026 09:14:29');
+      },
+    );
+
+    test('keeps text without a version number', () {
+      expect(information(['custom build']).firmwareVersion, 'custom build');
+    });
+
+    test('reports nothing when the text is missing or blank', () {
+      for (final fields in const [
+        <String>[],
+        [''],
+        ['Firmware: '],
+      ]) {
+        expect(information(fields).firmwareVersion, isNull);
+        expect(information(fields).firmwareDescription, isNull);
+      }
+    });
+  });
 }
 
 Future<void> _flushMicrotasks() async {

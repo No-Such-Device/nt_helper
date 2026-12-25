@@ -30,6 +30,23 @@ abstract final class Ntx8cvSysExFixtures {
     0xF7,
   ]);
 
+  /// The first line is the text an NTX-8CV running 1.1.0 reports. The second
+  /// line is a placeholder for the further text it sends after that.
+  static final Uint8List releasedDeviceInformationResponse = Uint8List.fromList(
+    [
+      0xF0,
+      0x00,
+      0x21,
+      0x27,
+      0x6A,
+      0x00,
+      0x32,
+      ...'Firmware: v1.1.0 Sep  4 2026 09:14:29\nplaceholder'.codeUnits,
+      0x00,
+      0xF7,
+    ],
+  );
+
   static final Uint8List readChannelGroupSetting = Uint8List.fromList([
     0xF0,
     0x00,

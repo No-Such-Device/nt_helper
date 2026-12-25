@@ -634,7 +634,8 @@ class _ConnectionSection extends StatelessWidget {
             const Text('Select its MIDI input and output, then connect.'),
             const SizedBox(height: 4),
             _FirmwareVersionText(
-              firmwareText: state.deviceInformation?.firmwareText,
+              version: state.deviceInformation?.firmwareVersion,
+              description: state.deviceInformation?.firmwareDescription,
             ),
             const SizedBox(height: 16),
             if (isNarrow)
@@ -704,29 +705,29 @@ class _ConnectionStatusChip extends StatelessWidget {
 }
 
 class _FirmwareVersionText extends StatelessWidget {
-  const _FirmwareVersionText({required this.firmwareText});
+  const _FirmwareVersionText({
+    required this.version,
+    required this.description,
+  });
 
-  final String? firmwareText;
+  final String? version;
+  final String? description;
 
   @override
   Widget build(BuildContext context) {
-    final version = firmwareText?.trim() ?? '';
-    final isKnown = version.isNotEmpty;
     final text = Semantics(
       key: const Key('ntx8cv-firmware-version'),
       container: true,
-      label: isKnown
-          ? 'NTX-8CV firmware version: $version'
-          : 'NTX-8CV firmware version: not available',
+      label: 'NTX-8CV firmware version: ${version ?? 'not available'}',
       excludeSemantics: true,
       child: Text(
-        'Firmware: ${isKnown ? version : '—'}',
+        'Firmware: ${version ?? '—'}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
     );
     return Tooltip(
-      message: isKnown ? version : 'Connect to read the firmware version',
+      message: description ?? 'Connect to read the firmware version',
       excludeFromSemantics: true,
       child: text,
     );
@@ -796,22 +797,23 @@ class _StableMessageSlot extends StatelessWidget {
           ),
           if (reserveRetrySpace || retryKey != null) ...[
             const SizedBox(width: 12),
-            SizedBox(
-              width: 116,
-              child: retryKey == null
-                  ? null
-                  : OutlinedButton.icon(
-                      key: retryKey,
-                      onPressed: onRetry,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 32),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      icon: const Icon(Icons.refresh, size: 18),
-                      label: const Text('Retry send'),
-                    ),
+            Visibility(
+              visible: retryKey != null,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: OutlinedButton.icon(
+                key: retryKey,
+                onPressed: retryKey == null ? null : onRetry,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('Retry send', maxLines: 1, softWrap: false),
+              ),
             ),
           ],
         ],
@@ -1241,17 +1243,18 @@ class Ntx8cvSettingsSection extends StatelessWidget {
                 label:
                     'Reboot only the currently selected, identity-verified '
                     'NTX-8CV',
-                child: SizedBox(
-                  width: 184,
-                  child: FilledButton.icon(
-                    key: const Key('ntx8cv-reboot'),
-                    onPressed: canReboot
-                        ? () {
-                            unawaited(onReboot());
-                          }
-                        : null,
-                    icon: const Icon(Icons.restart_alt),
-                    label: const Text('Reboot NTX-8CV'),
+                child: FilledButton.icon(
+                  key: const Key('ntx8cv-reboot'),
+                  onPressed: canReboot
+                      ? () {
+                          unawaited(onReboot());
+                        }
+                      : null,
+                  icon: const Icon(Icons.restart_alt),
+                  label: const Text(
+                    'Reboot NTX-8CV',
+                    maxLines: 1,
+                    softWrap: false,
                   ),
                 ),
               ),
