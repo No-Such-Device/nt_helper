@@ -236,6 +236,8 @@ bool _connectionPresentationChanged(
       previous.isBusy != current.isBusy ||
       previous.canConnect != current.canConnect ||
       previous.isConnected != current.isConnected ||
+      previous.deviceInformation?.firmwareText !=
+          current.deviceInformation?.firmwareText ||
       (!current.isBusy && previous.statusMessage != current.statusMessage);
 }
 
@@ -630,6 +632,10 @@ class _ConnectionSection extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text('Select its MIDI input and output, then connect.'),
+            const SizedBox(height: 4),
+            _FirmwareVersionText(
+              firmwareText: state.deviceInformation?.firmwareText,
+            ),
             const SizedBox(height: 16),
             if (isNarrow)
               _NarrowConnectionControls(controls: controls)
@@ -693,6 +699,36 @@ class _ConnectionStatusChip extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _FirmwareVersionText extends StatelessWidget {
+  const _FirmwareVersionText({required this.firmwareText});
+
+  final String? firmwareText;
+
+  @override
+  Widget build(BuildContext context) {
+    final version = firmwareText?.trim() ?? '';
+    final isKnown = version.isNotEmpty;
+    final text = Semantics(
+      key: const Key('ntx8cv-firmware-version'),
+      container: true,
+      label: isKnown
+          ? 'NTX-8CV firmware version: $version'
+          : 'NTX-8CV firmware version: not available',
+      excludeSemantics: true,
+      child: Text(
+        'Firmware: ${isKnown ? version : '—'}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+    return Tooltip(
+      message: isKnown ? version : 'Connect to read the firmware version',
+      excludeFromSemantics: true,
+      child: text,
     );
   }
 }
@@ -792,6 +828,7 @@ class _HiddenLayoutText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RichText(
     text: TextSpan(style: DefaultTextStyle.of(context).style, text: text),
+    textScaler: MediaQuery.textScalerOf(context),
   );
 }
 
@@ -890,32 +927,43 @@ class _ConnectionControls {
 
   Widget button() {
     if (state.isConnected) {
-      return SizedBox(
-        width: 140,
-        child: FilledButton.icon(
-          key: const Key('ntx8cv-connect-button'),
-          onPressed: () {
-            unawaited(onDisconnect());
-          },
-          icon: const Icon(Icons.link_off),
-          label: const Text('Disconnect'),
-        ),
+      return FilledButton.icon(
+        key: const Key('ntx8cv-connect-button'),
+        onPressed: () {
+          unawaited(onDisconnect());
+        },
+        icon: const Icon(Icons.link_off),
+        label: const _ConnectionButtonLabel('Disconnect'),
       );
     }
-    return SizedBox(
-      width: 140,
-      child: FilledButton.icon(
-        key: const Key('ntx8cv-connect-button'),
-        onPressed: state.canConnect && !state.isReacquiringAfterReboot
-            ? () {
-                unawaited(onConnect());
-              }
-            : null,
-        icon: Icon(state.isBusy ? Icons.sync : Icons.link),
-        label: const Text('Connect'),
-      ),
+    return FilledButton.icon(
+      key: const Key('ntx8cv-connect-button'),
+      onPressed: state.canConnect && !state.isReacquiringAfterReboot
+          ? () {
+              unawaited(onConnect());
+            }
+          : null,
+      icon: Icon(state.isBusy ? Icons.sync : Icons.link),
+      label: const _ConnectionButtonLabel('Connect'),
     );
   }
+}
+
+class _ConnectionButtonLabel extends StatelessWidget {
+  const _ConnectionButtonLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      const ExcludeSemantics(
+        child: Opacity(opacity: 0, child: _HiddenLayoutText('Disconnect')),
+      ),
+      Text(text, maxLines: 1, softWrap: false),
+    ],
+  );
 }
 
 class _MidiEndpointField extends StatelessWidget {

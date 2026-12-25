@@ -24,7 +24,8 @@ not enter the bootloader or update firmware during this validation.
    select the input and output manually.
 2. Connect. Confirm that the page reaches **Connected** only after device
    information arrives, then records device-confirmed values for ES-5, Channel
-   Group, and (when supported) Mode.
+   Group, and (when supported) Mode. Confirm that **Firmware** shows the
+   module's version while connected and `—` after disconnecting.
 3. Change the persistent device ID to another valid value, reconnect, and
    confirm that the chosen ID is retained. Restore the actual device ID before
    continuing.
