@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -276,6 +277,127 @@ void main() {
       );
     }, tags: ['regression']);
 
+    for (final width in const [1280.0, 500.0]) {
+      testWidgets('shows firmware only while connected without moving controls '
+          'at width $width', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await _setScreenSize(tester, Size(width, 900));
+        final midiConnection = _FakeNtx8cvMidiConnection()
+          ..devices = [_ntx8cvDevice(name: 'NTX-8CV')];
+        final cubit = Ntx8cvConnectionCubit(
+          midiConnection: midiConnection,
+          store: _MemoryNtx8cvConnectionStore(),
+          sessionTimeout: const Duration(milliseconds: 10),
+        );
+        addTearDown(() async {
+          await cubit.close();
+          await midiConnection.dispose();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(home: Ntx8cvScreen(connectionCubit: cubit)),
+        );
+        await tester.pumpAndSettle();
+
+        final firmware = find.byKey(const Key('ntx8cv-firmware-version'));
+        final input = find.byKey(const Key('ntx8cv-midi-input'));
+        final card = find.byType(Card).first;
+        final firmwareRect = tester.getRect(firmware);
+        final inputRect = tester.getRect(input);
+        final cardRect = tester.getRect(card);
+
+        void expectFirmware(String text, String label) {
+          expect(
+            find.descendant(of: firmware, matching: find.text(text)),
+            findsOneWidget,
+          );
+          expect(tester.getSemantics(firmware).label, label);
+          expect(tester.getRect(firmware).top, firmwareRect.top);
+          expect(tester.getRect(firmware).height, firmwareRect.height);
+          expect(tester.getRect(input), inputRect);
+          expect(tester.getRect(card), cardRect);
+        }
+
+        expectFirmware(
+          'Firmware: —',
+          'NTX-8CV firmware version: not available',
+        );
+
+        await cubit.connect();
+        await tester.pumpAndSettle();
+        expectFirmware('Firmware: v1.1.0', 'NTX-8CV firmware version: v1.1.0');
+
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Tooltip &&
+                widget.message == 'v1.1.0 Sep 4 2026 09:14:29',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.runAsync(cubit.disconnect);
+        await tester.pumpAndSettle();
+        expectFirmware(
+          'Firmware: —',
+          'NTX-8CV firmware version: not available',
+        );
+        expect(tester.takeException(), isNull);
+        semantics.dispose();
+      });
+    }
+
+    for (final textScale in const [1.0, 1.5]) {
+      testWidgets('keeps button labels on one line at text scale $textScale', (
+        tester,
+      ) async {
+        await _setScreenSize(tester, const Size(1280, 900));
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final midiConnection = _FakeNtx8cvMidiConnection()
+          ..devices = [_ntx8cvDevice(name: 'NTX-8CV')];
+        final cubit = Ntx8cvConnectionCubit(
+          midiConnection: midiConnection,
+          store: _MemoryNtx8cvConnectionStore(),
+          sessionTimeout: const Duration(milliseconds: 10),
+        );
+        addTearDown(() async {
+          await cubit.close();
+          await midiConnection.dispose();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(home: Ntx8cvScreen(connectionCubit: cubit)),
+        );
+        await tester.pumpAndSettle();
+
+        final button = find.byKey(const Key('ntx8cv-connect-button'));
+        final disconnectedRect = tester.getRect(button);
+        void expectOneLine(String label) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(label).first,
+          );
+          expect(
+            paragraph.size.width,
+            greaterThanOrEqualTo(
+              paragraph.getMaxIntrinsicWidth(double.infinity),
+            ),
+          );
+        }
+
+        expectOneLine('Connect');
+        expectOneLine('Reboot NTX-8CV');
+        expectOneLine('Retry send');
+
+        await cubit.connect();
+        await tester.pumpAndSettle();
+
+        expectOneLine('Disconnect');
+        expect(tester.getRect(button), disconnectedRect);
+        expect(tester.takeException(), isNull);
+      }, tags: ['regression']);
+    }
+
     testWidgets('opens directly from the Expanders overflow item', (
       tester,
     ) async {
@@ -413,7 +535,7 @@ class _FakeNtx8cvMidiTransport implements Ntx8cvMidiTransport {
     if (_closed) return;
     beforeReceive?.call();
     final response = switch ((packet[6], packet.length > 7 ? packet[7] : -1)) {
-      (0x22, _) => Ntx8cvSysExFixtures.deviceInformationResponse,
+      (0x22, _) => Ntx8cvSysExFixtures.releasedDeviceInformationResponse,
       (0x31, 0x00) => Ntx8cvSysExFixtures.channelGroupResponse,
       (0x31, 0x01) => Ntx8cvSysExFixtures.es5DisabledResponse,
       (0x31, 0x1B) => Ntx8cvSysExFixtures.modeSettingResponse,

@@ -158,6 +158,28 @@ class Ntx8cvDeviceInformation extends Ntx8cvIncomingMessage {
   final List<String> textFields;
 
   String? get firmwareText => textFields.isEmpty ? null : textFields.first;
+
+  /// The first line of [firmwareText] without its "Firmware:" label, such as
+  /// `v1.1.0 Sep 4 2026 09:14:29`.
+  String? get firmwareDescription {
+    final description = firmwareText
+        ?.trim()
+        .split(RegExp(r'[\r\n]'))
+        .first
+        .replaceFirst(RegExp(r'^firmware:\s*', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return description == null || description.isEmpty ? null : description;
+  }
+
+  /// The version number alone, or the whole description if it has none.
+  String? get firmwareVersion {
+    final description = firmwareDescription;
+    if (description == null) return null;
+    return RegExp(r'\bv?\d+(?:\.\d+)+\S*').stringMatch(description) ??
+        description;
+  }
+
   String? get serialText => textFields.length < 2 ? null : textFields[1];
 }
 
