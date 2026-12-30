@@ -19,6 +19,9 @@ class GalleryState with _$GalleryState {
     @Default({}) Map<String, PluginInstallStatus> installStatuses,
     @Default(0) int installBatchSize,
     @Default(0) int installFailures,
+    @Default(0) int batchPresetsInstalled,
+    @Default(0) int batchPresetsSkipped,
+    @Default(0) int batchPresetsFailed,
     @Default({}) Map<String, CollectionExpansion> expandedCollections,
   }) = GalleryLoaded;
 

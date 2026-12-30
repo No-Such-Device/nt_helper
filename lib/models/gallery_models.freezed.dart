@@ -84,7 +84,7 @@ as GalleryMaintainer,
 @override
 @pragma('vm:prefer-inline')
 $GalleryMaintainerCopyWith<$Res> get maintainer {
-
+  
   return $GalleryMaintainerCopyWith<$Res>(_self.maintainer, (value) {
     return _then(_self.copyWith(maintainer: value));
   });
@@ -293,7 +293,7 @@ as GalleryMaintainer,
 @override
 @pragma('vm:prefer-inline')
 $GalleryMaintainerCopyWith<$Res> get maintainer {
-
+  
   return $GalleryMaintainerCopyWith<$Res>(_self.maintainer, (value) {
     return _then(_self.copyWith(maintainer: value));
   });
@@ -3418,7 +3418,7 @@ as DateTime?,
 @override
 @pragma('vm:prefer-inline')
 $PluginRepositoryCopyWith<$Res> get repository {
-
+  
   return $PluginRepositoryCopyWith<$Res>(_self.repository, (value) {
     return _then(_self.copyWith(repository: value));
   });
@@ -3427,7 +3427,7 @@ $PluginRepositoryCopyWith<$Res> get repository {
 @override
 @pragma('vm:prefer-inline')
 $PluginReleasesCopyWith<$Res> get releases {
-
+  
   return $PluginReleasesCopyWith<$Res>(_self.releases, (value) {
     return _then(_self.copyWith(releases: value));
   });
@@ -3436,7 +3436,7 @@ $PluginReleasesCopyWith<$Res> get releases {
 @override
 @pragma('vm:prefer-inline')
 $PluginInstallationCopyWith<$Res> get installation {
-
+  
   return $PluginInstallationCopyWith<$Res>(_self.installation, (value) {
     return _then(_self.copyWith(installation: value));
   });
@@ -3737,7 +3737,7 @@ as DateTime?,
 @override
 @pragma('vm:prefer-inline')
 $PluginRepositoryCopyWith<$Res> get repository {
-
+  
   return $PluginRepositoryCopyWith<$Res>(_self.repository, (value) {
     return _then(_self.copyWith(repository: value));
   });
@@ -3746,7 +3746,7 @@ $PluginRepositoryCopyWith<$Res> get repository {
 @override
 @pragma('vm:prefer-inline')
 $PluginReleasesCopyWith<$Res> get releases {
-
+  
   return $PluginReleasesCopyWith<$Res>(_self.releases, (value) {
     return _then(_self.copyWith(releases: value));
   });
@@ -3755,7 +3755,7 @@ $PluginReleasesCopyWith<$Res> get releases {
 @override
 @pragma('vm:prefer-inline')
 $PluginInstallationCopyWith<$Res> get installation {
-
+  
   return $PluginInstallationCopyWith<$Res>(_self.installation, (value) {
     return _then(_self.copyWith(installation: value));
   });
@@ -3873,7 +3873,7 @@ as List<GalleryPlugin>,
 @override
 @pragma('vm:prefer-inline')
 $GalleryMetadataCopyWith<$Res> get metadata {
-
+  
   return $GalleryMetadataCopyWith<$Res>(_self.metadata, (value) {
     return _then(_self.copyWith(metadata: value));
   });
@@ -4106,7 +4106,7 @@ as List<GalleryPlugin>,
 @override
 @pragma('vm:prefer-inline')
 $GalleryMetadataCopyWith<$Res> get metadata {
-
+  
   return $GalleryMetadataCopyWith<$Res>(_self.metadata, (value) {
     return _then(_self.copyWith(metadata: value));
   });
@@ -4116,7 +4116,7 @@ $GalleryMetadataCopyWith<$Res> get metadata {
 /// @nodoc
 mixin _$PluginInstallStatus {
 
- PluginInstallPhase get phase; double get progress; String? get errorMessage;
+ PluginInstallPhase get phase; double get progress; String? get errorMessage; String? get summaryMessage;
 /// Create a copy of PluginInstallStatus
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -4128,20 +4128,20 @@ $PluginInstallStatusCopyWith<PluginInstallStatus> get copyWith => _$PluginInstal
 @override
 bool operator ==(Object other) {
   final _this = this as PluginInstallStatus;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginInstallStatus&&(identical(other.phase, _this.phase) || other.phase == _this.phase)&&(identical(other.progress, _this.progress) || other.progress == _this.progress)&&(identical(other.errorMessage, _this.errorMessage) || other.errorMessage == _this.errorMessage));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PluginInstallStatus&&(identical(other.phase, _this.phase) || other.phase == _this.phase)&&(identical(other.progress, _this.progress) || other.progress == _this.progress)&&(identical(other.errorMessage, _this.errorMessage) || other.errorMessage == _this.errorMessage)&&(identical(other.summaryMessage, _this.summaryMessage) || other.summaryMessage == _this.summaryMessage));
 }
 
 
 @override
 int get hashCode {
   final _this = this as PluginInstallStatus;
-  return Object.hash(runtimeType,_this.phase,_this.progress,_this.errorMessage);
+  return Object.hash(runtimeType,_this.phase,_this.progress,_this.errorMessage,_this.summaryMessage);
 }
 
 @override
 String toString() {
   final _this = this as PluginInstallStatus;
-  return 'PluginInstallStatus(phase: ${_this.phase}, progress: ${_this.progress}, errorMessage: ${_this.errorMessage})';
+  return 'PluginInstallStatus(phase: ${_this.phase}, progress: ${_this.progress}, errorMessage: ${_this.errorMessage}, summaryMessage: ${_this.summaryMessage})';
 }
 
 
@@ -4152,7 +4152,7 @@ abstract mixin class $PluginInstallStatusCopyWith<$Res>  {
   factory $PluginInstallStatusCopyWith(PluginInstallStatus value, $Res Function(PluginInstallStatus) _then) = _$PluginInstallStatusCopyWithImpl;
 @useResult
 $Res call({
- PluginInstallPhase phase, double progress, String? errorMessage
+ PluginInstallPhase phase, double progress, String? errorMessage, String? summaryMessage
 });
 
 
@@ -4169,11 +4169,12 @@ class _$PluginInstallStatusCopyWithImpl<$Res>
 
 /// Create a copy of PluginInstallStatus
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? phase = null,Object? progress = null,Object? errorMessage = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? phase = null,Object? progress = null,Object? errorMessage = freezed,Object? summaryMessage = freezed,}) {
   return _then(PluginInstallStatus(
 phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
 as PluginInstallPhase,progress: null == progress ? _self.progress : progress // ignore: cast_nullable_to_non_nullable
 as double,errorMessage: freezed == errorMessage ? _self.errorMessage : errorMessage // ignore: cast_nullable_to_non_nullable
+as String?,summaryMessage: freezed == summaryMessage ? _self.summaryMessage : summaryMessage // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -4256,10 +4257,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( PluginInstallPhase phase,  double progress,  String? errorMessage)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( PluginInstallPhase phase,  double progress,  String? errorMessage,  String? summaryMessage)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PluginInstallStatus() when $default != null:
-return $default(_that.phase,_that.progress,_that.errorMessage);case _:
+return $default(_that.phase,_that.progress,_that.errorMessage,_that.summaryMessage);case _:
   return orElse();
 
 }
@@ -4277,10 +4278,10 @@ return $default(_that.phase,_that.progress,_that.errorMessage);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( PluginInstallPhase phase,  double progress,  String? errorMessage)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( PluginInstallPhase phase,  double progress,  String? errorMessage,  String? summaryMessage)  $default,) {final _that = this;
 switch (_that) {
 case _PluginInstallStatus():
-return $default(_that.phase,_that.progress,_that.errorMessage);}
+return $default(_that.phase,_that.progress,_that.errorMessage,_that.summaryMessage);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -4294,10 +4295,10 @@ return $default(_that.phase,_that.progress,_that.errorMessage);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( PluginInstallPhase phase,  double progress,  String? errorMessage)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( PluginInstallPhase phase,  double progress,  String? errorMessage,  String? summaryMessage)?  $default,) {final _that = this;
 switch (_that) {
 case _PluginInstallStatus() when $default != null:
-return $default(_that.phase,_that.progress,_that.errorMessage);case _:
+return $default(_that.phase,_that.progress,_that.errorMessage,_that.summaryMessage);case _:
   return null;
 
 }
@@ -4309,12 +4310,13 @@ return $default(_that.phase,_that.progress,_that.errorMessage);case _:
 
 
 class _PluginInstallStatus implements PluginInstallStatus {
-  const _PluginInstallStatus({required this.phase, this.progress = 0.0, this.errorMessage});
-
+  const _PluginInstallStatus({required this.phase, this.progress = 0.0, this.errorMessage, this.summaryMessage});
+  
 
 @override final  PluginInstallPhase phase;
 @override@JsonKey() final  double progress;
 @override final  String? errorMessage;
+@override final  String? summaryMessage;
 
 /// Create a copy of PluginInstallStatus
 /// with the given fields replaced by the non-null parameter values.
@@ -4326,18 +4328,18 @@ _$PluginInstallStatusCopyWith<_PluginInstallStatus> get copyWith => __$PluginIns
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PluginInstallStatus&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.progress, progress) || other.progress == progress)&&(identical(other.errorMessage, errorMessage) || other.errorMessage == errorMessage));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PluginInstallStatus&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.progress, progress) || other.progress == progress)&&(identical(other.errorMessage, errorMessage) || other.errorMessage == errorMessage)&&(identical(other.summaryMessage, summaryMessage) || other.summaryMessage == summaryMessage));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,phase,progress,errorMessage);
+    return Object.hash(runtimeType,phase,progress,errorMessage,summaryMessage);
 }
 
 @override
 String toString() {
-    return 'PluginInstallStatus(phase: $phase, progress: $progress, errorMessage: $errorMessage)';
+    return 'PluginInstallStatus(phase: $phase, progress: $progress, errorMessage: $errorMessage, summaryMessage: $summaryMessage)';
 }
 
 
@@ -4348,7 +4350,7 @@ abstract mixin class _$PluginInstallStatusCopyWith<$Res> implements $PluginInsta
   factory _$PluginInstallStatusCopyWith(_PluginInstallStatus value, $Res Function(_PluginInstallStatus) _then) = __$PluginInstallStatusCopyWithImpl;
 @override @useResult
 $Res call({
- PluginInstallPhase phase, double progress, String? errorMessage
+ PluginInstallPhase phase, double progress, String? errorMessage, String? summaryMessage
 });
 
 
@@ -4365,11 +4367,12 @@ class __$PluginInstallStatusCopyWithImpl<$Res>
 
 /// Create a copy of PluginInstallStatus
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? phase = null,Object? progress = null,Object? errorMessage = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? phase = null,Object? progress = null,Object? errorMessage = freezed,Object? summaryMessage = freezed,}) {
   return _then(_PluginInstallStatus(
 phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
 as PluginInstallPhase,progress: null == progress ? _self.progress : progress // ignore: cast_nullable_to_non_nullable
 as double,errorMessage: freezed == errorMessage ? _self.errorMessage : errorMessage // ignore: cast_nullable_to_non_nullable
+as String?,summaryMessage: freezed == summaryMessage ? _self.summaryMessage : summaryMessage // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -4574,7 +4577,7 @@ return $default(_that.plugins,_that.isLoading,_that.error);case _:
 
 class _CollectionExpansion implements CollectionExpansion {
   const _CollectionExpansion({required  List<CollectionPlugin> plugins, this.isLoading = false, this.error}): _plugins = plugins;
-
+  
 
  final  List<CollectionPlugin> _plugins;
 @override List<CollectionPlugin> get plugins {
@@ -5002,7 +5005,7 @@ as List<CollectionPlugin>,
 @override
 @pragma('vm:prefer-inline')
 $GalleryPluginCopyWith<$Res> get plugin {
-
+  
   return $GalleryPluginCopyWith<$Res>(_self.plugin, (value) {
     return _then(_self.copyWith(plugin: value));
   });
@@ -5225,7 +5228,7 @@ as List<CollectionPlugin>,
 @override
 @pragma('vm:prefer-inline')
 $GalleryPluginCopyWith<$Res> get plugin {
-
+  
   return $GalleryPluginCopyWith<$Res>(_self.plugin, (value) {
     return _then(_self.copyWith(plugin: value));
   });
