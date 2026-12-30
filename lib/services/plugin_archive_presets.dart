@@ -185,6 +185,22 @@ typedef PresetInstallCallback = Future<bool> Function(
   Function(double)? onProgress,
 });
 
+/// Thrown when uploading a preset file fails after exhausting internal upload
+/// retries and attempting best-effort cleanup of any partial file.
+///
+/// Outer callers must not retry this exception by re-running conflict checks,
+/// because a partial file could remain if cleanup failed while the device was
+/// unreachable.
+class PresetUploadFailedException implements Exception {
+  const PresetUploadFailedException(this.targetPath, this.cause);
+
+  final String targetPath;
+  final Object cause;
+
+  @override
+  String toString() => 'Failed to upload preset $targetPath: $cause';
+}
+
 /// Callback for prompting the user to select a preset root folder when a plugin
 /// zip has no standard `presets/` folder but contains candidate subdirectories
 /// holding `.json` files.

@@ -62,6 +62,7 @@ import 'package:nt_helper/models/performance_page_item.dart';
 import 'package:nt_helper/cubit/preset_load_completion.dart';
 import 'package:nt_helper/services/elf_guid_extractor.dart';
 import 'package:nt_helper/services/firmware_version_service.dart';
+import 'package:nt_helper/services/plugin_archive_presets.dart';
 import 'package:nt_helper/ui/parameter_editor_registry.dart';
 import 'package:nt_helper/services/settings_service.dart';
 import 'package:nt_helper/services/startup_log_service.dart';

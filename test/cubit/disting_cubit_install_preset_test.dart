@@ -11,6 +11,7 @@ import 'package:nt_helper/domain/i_disting_midi_manager.dart';
 import 'package:nt_helper/domain/sd_card_operation.dart';
 import 'package:nt_helper/models/firmware_version.dart';
 import 'package:nt_helper/models/sd_card_file_system.dart';
+import 'package:nt_helper/services/plugin_archive_presets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_helpers/mock_midi_command.dart';
@@ -73,6 +74,8 @@ void main() {
     when(() => mockDisting.requestWake()).thenAnswer((_) async {});
     when(() => mockDisting.requestDirectoryCreate(any()))
         .thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
+    when(() => mockDisting.requestFileDelete(any()))
+        .thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
     when(
       () => mockDisting.requestFileUploadChunk(
         any(),
@@ -82,7 +85,11 @@ void main() {
       ),
     ).thenAnswer((_) async => SdCardStatus(success: true, message: 'ok'));
 
-    cubit = DistingCubit(mockDatabase, midiCommand: MockMidiCommand());
+    cubit = DistingCubit(
+      mockDatabase,
+      midiCommand: MockMidiCommand(),
+      pacingDelay: (_) async {},
+    );
     cubit.emit(syncedState());
   });
 
@@ -270,4 +277,120 @@ void main() {
       throwsException,
     );
   });
+
+  test('retries a mid-upload chunk failure without re-checking conflicts or deleting', () async {
+    final presetData = Uint8List.fromList(
+      List.generate(1100, (index) => 0x20 + (index % 60)),
+    );
+    when(() => mockDisting.requestDirectoryListing('/presets/MyPlugin'))
+        .thenAnswer((_) async => DirectoryListing(entries: const []));
+
+    var failedPosition512 = false;
+    when(
+      () => mockDisting.requestFileUploadChunk(
+        '/presets/MyPlugin/demo.json',
+        any(),
+        any(),
+        createAlways: any(named: 'createAlways'),
+      ),
+    ).thenAnswer((invocation) async {
+      final position = invocation.positionalArguments[2] as int;
+      if (position == 512 && !failedPosition512) {
+        failedPosition512 = true;
+        return SdCardStatus(success: false, message: 'Transient error');
+      }
+      return SdCardStatus(success: true, message: 'ok');
+    });
+
+    final installed = await cubit.installPresetFile(
+      '/presets/MyPlugin/demo.json',
+      presetData,
+    );
+
+    expect(installed, isTrue);
+    expect(failedPosition512, isTrue);
+    verify(() => mockDisting.requestDirectoryListing('/presets/MyPlugin'))
+        .called(1);
+    verifyNever(() => mockDisting.requestFileDelete(any()));
+  });
+
+  test('deletes partial file and throws PresetUploadFailedException when all upload retries fail', () async {
+    final presetData = Uint8List.fromList(
+      List.generate(1100, (index) => 0x20 + (index % 60)),
+    );
+    when(() => mockDisting.requestDirectoryListing('/presets/MyPlugin'))
+        .thenAnswer((_) async => DirectoryListing(entries: const []));
+    when(
+      () => mockDisting.requestFileUploadChunk(
+        '/presets/MyPlugin/demo.json',
+        any(),
+        512,
+        createAlways: false,
+      ),
+    ).thenAnswer(
+      (_) async => SdCardStatus(success: false, message: 'Persistent error'),
+    );
+
+    await expectLater(
+      cubit.installPresetFile('/presets/MyPlugin/demo.json', presetData),
+      throwsA(isA<PresetUploadFailedException>()),
+    );
+
+    verify(() => mockDisting.requestDirectoryListing('/presets/MyPlugin'))
+        .called(1);
+    verify(() => mockDisting.requestFileDelete('/presets/MyPlugin/demo.json'))
+        .called(1);
+  });
+
+  test(
+    'still throws PresetUploadFailedException when best-effort delete fails',
+    () async {
+      final presetData = Uint8List.fromList(
+        List.generate(1100, (index) => 0x20 + (index % 60)),
+      );
+      when(() => mockDisting.requestDirectoryListing('/presets/MyPlugin'))
+          .thenAnswer((_) async => DirectoryListing(entries: const []));
+      when(
+        () => mockDisting.requestFileUploadChunk(
+          '/presets/MyPlugin/demo.json',
+          any(),
+          512,
+          createAlways: false,
+        ),
+      ).thenThrow(StateError('USB lost'));
+      when(() => mockDisting.requestFileDelete('/presets/MyPlugin/demo.json'))
+          .thenThrow(StateError('USB lost'));
+
+      await expectLater(
+        cubit.installPresetFile('/presets/MyPlugin/demo.json', presetData),
+        throwsA(isA<PresetUploadFailedException>()),
+      );
+
+      verify(() => mockDisting.requestFileDelete('/presets/MyPlugin/demo.json'))
+          .called(1);
+    },
+  );
+
+  test(
+    'refuses to upload or delete when root directory listing returns null',
+    () async {
+      when(() => mockDisting.requestDirectoryListing('/'))
+          .thenAnswer((_) async => null);
+
+      await expectLater(
+        cubit.installPresetFile('/demo.json', Uint8List.fromList([1, 2, 3])),
+        throwsException,
+      );
+
+      verifyNever(
+        () => mockDisting.requestFileUploadChunk(
+          any(),
+          any(),
+          any(),
+          createAlways: any(named: 'createAlways'),
+        ),
+      );
+      verifyNever(() => mockDisting.requestFileDelete(any()));
+    },
+  );
 }

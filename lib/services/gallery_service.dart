@@ -1471,8 +1471,10 @@ class GalleryService {
       } catch (e) {
         lastException = e is Exception ? e : Exception(e.toString());
 
-        // Don't retry on non-retryable directory conflicts or on the last attempt
-        if (e.toString().contains('a directory exists at path')) {
+        // Don't retry on non-retryable directory conflicts, already-retried
+        // preset upload failures, or on the last attempt.
+        if (e is PresetUploadFailedException ||
+            e.toString().contains('a directory exists at path')) {
           rethrow;
         }
         if (attempt < maxRetries) {

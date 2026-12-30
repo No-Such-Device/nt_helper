@@ -617,6 +617,12 @@ class _PluginDelegate {
   /// Returns `true` if the file was written, or `false` if skipped because an
   /// existing file already occupies [targetPath]. Creates missing parent
   /// directories recursively (tolerating already-existing folders).
+  ///
+  /// Once the conflict check confirms no file existed beforehand, transient
+  /// chunk upload errors are retried without re-running the conflict check so a
+  /// partial file from this install is never misclassified as a pre-existing
+  /// conflict. If all upload attempts fail, best-effort deletion of the partial
+  /// file is attempted before throwing [PresetUploadFailedException].
   Future<bool> installPresetFile(
     String targetPath,
     Uint8List fileData, {
@@ -677,10 +683,50 @@ class _PluginDelegate {
         disting,
         skipInitialListing: true,
       );
+    } else {
+      throw Exception(
+        'Cannot verify existing presets in root directory before installing $absolutePath',
+      );
     }
 
-    await _uploadFileData(absolutePath, fileData, onProgress: onProgress);
-    return true;
+    const maxUploadRetries = 2;
+    Object? lastUploadError;
+    for (int attempt = 0; attempt <= maxUploadRetries; attempt++) {
+      try {
+        if (attempt > 0) {
+          await _cubit._pacingDelay(Duration(milliseconds: 200 * attempt));
+          final retryState = _cubit.state;
+          if (retryState is! DistingStateSynchronized ||
+              retryState.offline ||
+              retryState.demo ||
+              !identical(retryState.disting, disting)) {
+            break;
+          }
+          await disting.requestWake();
+        }
+        await _uploadFileData(absolutePath, fileData, onProgress: onProgress);
+        return true;
+      } catch (e) {
+        lastUploadError = e;
+      }
+    }
+
+    final cleanupState = _cubit.state;
+    if (cleanupState is DistingStateSynchronized &&
+        !cleanupState.offline &&
+        !cleanupState.demo &&
+        identical(cleanupState.disting, disting)) {
+      try {
+        await disting.requestFileDelete(absolutePath);
+      } catch (_) {
+        // Best-effort cleanup; ignore errors if the device is unreachable.
+      }
+    }
+
+    throw PresetUploadFailedException(
+      absolutePath,
+      lastUploadError ?? Exception('Preset upload failed'),
+    );
   }
 
   /// Install a sample file to a specific path on the SD card, if it doesn't already exist.
