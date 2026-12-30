@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -443,5 +444,161 @@ void main() {
 
       await tester.pump(const Duration(seconds: 6));
     },
+  );
+
+  testWidgets(
+    'local plugin install preserves list scroll position before, during, and after overlay',
+    (tester) async {
+      final localZip = Uint8List.fromList(
+        _zip({'local.lua': utf8.encode('-- lua')}),
+      );
+      final fixture = await _pumpGallery(
+        tester,
+        archives: {
+          for (var i = 0; i < 40; i++)
+            'Plugin $i': _zip({'p$i.lua': utf8.encode('-- lua')}),
+        },
+        pickLocalPluginFile: () async =>
+            (name: 'LocalPlugin.zip', bytes: localZip),
+      );
+
+      final installCompleter = Completer<PluginCleanupOutcome>();
+      when(
+        () => fixture.disting.installPlugin(
+          any(),
+          any(),
+          onProgress: any(named: 'onProgress'),
+          galleryPluginId: any(named: 'galleryPluginId'),
+          galleryPluginVersion: any(named: 'galleryPluginVersion'),
+        ),
+      ).thenAnswer((_) => installCompleter.future);
+
+      double scrollOffset() => tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position
+          .pixels;
+
+      await tester.drag(find.byType(ListView), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      final offsetBefore = scrollOffset();
+      expect(offsetBefore, greaterThan(400));
+
+      await tester.tap(find.byTooltip('Install from File'));
+      await tester.pump();
+
+      expect(find.text('Installing "LocalPlugin.zip"...'), findsOneWidget);
+      expect(scrollOffset(), offsetBefore);
+
+      installCompleter.complete(const PluginCleanupSkipped());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Installing "LocalPlugin.zip"...'), findsNothing);
+      expect(find.text('Installed LocalPlugin.zip'), findsOneWidget);
+      expect(scrollOffset(), offsetBefore);
+
+      await tester.pump(const Duration(seconds: 6));
+      expect(scrollOffset(), offsetBefore);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.android,
+    }),
+  );
+
+  testWidgets(
+    'local zip install preserves list scroll position across fallback preset folder picker',
+    (tester) async {
+      final nonStandardZip = Uint8List.fromList(
+        _zip({
+          'local.lua': utf8.encode('-- lua'),
+          'MyBank/demo.json': utf8.encode('{}'),
+        }),
+      );
+      final fixture = await _pumpGallery(
+        tester,
+        archives: {
+          for (var i = 0; i < 40; i++)
+            'Plugin $i': _zip({'p$i.lua': utf8.encode('-- lua')}),
+        },
+        pickLocalPluginFile: () async =>
+            (name: 'NonStandard.zip', bytes: nonStandardZip),
+      );
+
+      final pluginCompleter = Completer<PluginCleanupOutcome>();
+      final presetCompleter = Completer<bool>();
+      when(
+        () => fixture.disting.installPlugin(
+          any(),
+          any(),
+          onProgress: any(named: 'onProgress'),
+          galleryPluginId: any(named: 'galleryPluginId'),
+          galleryPluginVersion: any(named: 'galleryPluginVersion'),
+        ),
+      ).thenAnswer((_) => pluginCompleter.future);
+      when(
+        () => fixture.disting.installPresetFile(
+          any(),
+          any(),
+          onProgress: any(named: 'onProgress'),
+        ),
+      ).thenAnswer((_) => presetCompleter.future);
+
+      double scrollOffset() => tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position
+          .pixels;
+
+      await tester.drag(find.byType(ListView), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      final offsetBefore = scrollOffset();
+      expect(offsetBefore, greaterThan(400));
+
+      await tester.tap(find.byTooltip('Install from File'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PresetFolderPickerDialog), findsOneWidget);
+      expect(find.text('Installing "NonStandard.zip"...'), findsNothing);
+      expect(scrollOffset(), offsetBefore);
+
+      await tester.tap(find.text('Install Presets'));
+      await tester.pump();
+
+      expect(find.text('Installing "NonStandard.zip"...'), findsOneWidget);
+      expect(scrollOffset(), offsetBefore);
+
+      pluginCompleter.complete(const PluginCleanupSkipped());
+      await tester.pump();
+
+      expect(find.text('Installing "NonStandard.zip"...'), findsOneWidget);
+      expect(scrollOffset(), offsetBefore);
+
+      presetCompleter.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PresetFolderPickerDialog), findsNothing);
+      expect(find.text('Installing "NonStandard.zip"...'), findsNothing);
+      expect(
+        find.text('Installed NonStandard.zip · Installed 1 preset'),
+        findsOneWidget,
+      );
+      expect(scrollOffset(), offsetBefore);
+
+      await tester.pump(const Duration(seconds: 6));
+      expect(scrollOffset(), offsetBefore);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.android,
+    }),
   );
 }

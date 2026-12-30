@@ -236,27 +236,27 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
         }
       },
       builder: (context, state) {
-        Widget content = Scaffold(
-          appBar: _buildAppBar(state),
-          body: _buildBody(state),
-        );
-
-        if (_isInstallingFile) {
-          content = Stack(children: [content, _buildInstallOverlay()]);
-        }
-
-        // Add drag and drop on desktop
-        if (!kIsWeb &&
+        final isDesktop =
+            !kIsWeb &&
             (defaultTargetPlatform == TargetPlatform.windows ||
                 defaultTargetPlatform == TargetPlatform.macOS ||
-                defaultTargetPlatform == TargetPlatform.linux)) {
+                defaultTargetPlatform == TargetPlatform.linux);
+
+        final content = Stack(
+          children: [
+            Scaffold(appBar: _buildAppBar(state), body: _buildBody(state)),
+            if (isDesktop && _isDragOver) _buildDragOverlay(),
+            if (_isInstallingFile) _buildInstallOverlay(),
+          ],
+        );
+
+        // Add drag and drop on desktop
+        if (isDesktop) {
           return DropTarget(
             onDragDone: _handleDragDone,
             onDragEntered: _handleDragEntered,
             onDragExited: _handleDragExited,
-            child: Stack(
-              children: [content, if (_isDragOver) _buildDragOverlay()],
-            ),
+            child: content,
           );
         }
 
