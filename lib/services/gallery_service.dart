@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:nt_helper/models/gallery_models.dart';
 import 'package:nt_helper/models/plugin_cleanup_outcome.dart';
 import 'package:nt_helper/models/plugin_install_report.dart';
+import 'package:nt_helper/services/plugin_archive_presets.dart';
 import 'package:nt_helper/services/settings_service.dart';
 import 'package:nt_helper/services/gallery_cache_storage.dart';
 import 'package:nt_helper/services/plugin_metadata_extractor.dart';
@@ -19,6 +20,8 @@ import 'package:path/path.dart' as path;
 import 'package:nt_helper/utils/app_directory.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:nt_helper/utils/build_config.dart';
+
+export 'package:nt_helper/services/plugin_archive_presets.dart';
 
 /// GraphQL queries for the gallery
 const int _galleryPluginPageSize = 50;
@@ -84,16 +87,57 @@ class ExtractedArchiveContents {
   /// Bundled files from samples/ and wavetables/ (legacy sample API name).
   final List<MapEntry<String, List<int>>> sampleFiles;
 
+  /// Bundled preset `.json` files matched automatically from a standard
+  /// `presets/` directory.
+  final List<PresetArchiveEntry> presetFiles;
+
+  /// Candidate preset root folders when no standard `presets/` directory was
+  /// found, for prompting the user.
+  final List<PresetFolderCandidate> presetFolderCandidates;
+
   const ExtractedArchiveContents({
     required this.pluginFiles,
     required this.sampleFiles,
+    this.presetFiles = const [],
+    this.presetFolderCandidates = const [],
   });
 
   /// Whether this archive contains bundled sample or wavetable files.
   bool get hasSamples => sampleFiles.isNotEmpty;
 
+  /// Whether this archive contains auto-matched standard preset files.
+  bool get hasPresets => presetFiles.isNotEmpty;
+
+  /// Whether the user must pick a preset root folder (or skip presets).
+  bool get needsPresetFolderSelection =>
+      presetFiles.isEmpty && presetFolderCandidates.isNotEmpty;
+
   /// Total number of files in the archive
-  int get totalFileCount => pluginFiles.length + sampleFiles.length;
+  int get totalFileCount =>
+      pluginFiles.length + sampleFiles.length + presetFiles.length;
+}
+
+/// Outcome of installing a local plugin `.zip` archive via
+/// [GalleryService.installLocalPluginZip].
+class PluginZipInstallResult {
+  /// Number of plugin files uploaded from the archive.
+  final int installedPluginCount;
+
+  /// Non-skipped root-duplicate cleanup outcomes reported by the installer.
+  final List<PluginCleanupOutcome> cleanupOutcomes;
+
+  /// Outcome of installing bundled samples/wavetables, if any were processed.
+  final SampleInstallationResult? sampleResult;
+
+  /// Outcome of installing bundled presets, if any were processed.
+  final PresetInstallationResult? presetResult;
+
+  const PluginZipInstallResult({
+    required this.installedPluginCount,
+    this.cleanupOutcomes = const [],
+    this.sampleResult,
+    this.presetResult,
+  });
 }
 
 /// Result of installing bundled samples and wavetables for a plugin.
@@ -157,6 +201,8 @@ class GalleryService {
   final AppDatabase? _database;
   final Duration _graphqlRequestTimeout;
   final List<Duration> _graphqlRetryDelays;
+  @visibleForTesting
+  final Duration fileInstallRetryBaseDelay;
   PluginUpdateChecker? _updateChecker;
   Gallery? _cachedGallery;
 
@@ -182,6 +228,7 @@ class GalleryService {
     this._cacheStorage,
     this._graphqlRequestTimeout = _defaultGraphqlRequestTimeout,
     List<Duration> graphqlRetryDelays = _defaultGraphqlRetryDelays,
+    this.fileInstallRetryBaseDelay = const Duration(milliseconds: 200),
   }) : _graphqlRetryDelays = List.unmodifiable(graphqlRetryDelays) {
     // Initialize update checker if database is available
     if (_database != null) {
@@ -387,6 +434,15 @@ class GalleryService {
     QueuedPlugin? queuedPlugin,
   }) {
     return _extractArchive(archiveBytes, plugin, queuedPlugin: queuedPlugin);
+  }
+
+  /// Extract local plugin zip archive contents for testing purposes.
+  @visibleForTesting
+  Future<ExtractedArchiveContents> extractLocalArchiveForTesting(
+    List<int> archiveBytes,
+    String archiveName,
+  ) {
+    return _extractPluginArchive(archiveBytes, archiveLabel: archiveName);
   }
 
   /// Check if a file path is a sample file (for testing purposes)
@@ -835,10 +891,13 @@ class GalleryService {
     })
     distingInstallPlugin,
     SampleInstallCallback? distingInstallSample,
+    PresetInstallCallback? distingInstallPreset,
+    PresetFolderPickerCallback? selectPresetFolder,
     Function(PluginInstallPhase phase, double progress)? onProgress,
     List<int>? cachedArchiveBytes,
     List<CollectionPlugin>? selectedPlugins,
     void Function(PluginCleanupOutcome outcome)? onCleanupOutcome,
+    void Function(PresetInstallationResult result)? onPresetInstallComplete,
   }) async {
     final version = plugin.getVersionTag('latest');
 
@@ -868,8 +927,6 @@ class GalleryService {
     if (fileExtension == '.zip' || cachedArchiveBytes != null) {
       onProgress?.call(PluginInstallPhase.extracting, 0.5);
 
-      // Build a temporary QueuedPlugin-like filter using selectedPlugins
-      // We pass selectedPlugins directly to _extractArchive via a synthetic QueuedPlugin
       QueuedPlugin? filterPlugin;
       if (selectedPlugins != null && selectedPlugins.isNotEmpty) {
         filterPlugin = QueuedPlugin(
@@ -892,12 +949,19 @@ class GalleryService {
       throw GalleryException('Unsupported file type: $fileExtension');
     }
 
+    final presetsToInstall = extractedContents == null
+        ? const <PresetArchiveEntry>[]
+        : await _resolvePresetsToInstall(
+            extractedContents,
+            archiveName: plugin.name,
+            hasPresetInstaller: distingInstallPreset != null,
+            selectPresetFolder: selectPresetFolder,
+          );
+
     // Install
     onProgress?.call(PluginInstallPhase.installing, 0.6);
     final cleanupOutcomes = await _installFilesViaDisting(
       filesToInstall,
-      plugin,
-      version,
       distingInstallPlugin,
       (uploadProgress) {
         onProgress?.call(
@@ -905,28 +969,97 @@ class GalleryService {
           0.6 + (uploadProgress * 0.2),
         );
       },
+      galleryPluginId: plugin.id,
+      resolvedVersion: version,
     );
     cleanupOutcomes.forEach(onCleanupOutcome ?? (_) {});
 
-    // Install samples if present
-    SampleInstallationResult? sampleResult;
-    if (extractedContents != null &&
-        extractedContents.hasSamples &&
-        distingInstallSample != null) {
-      sampleResult = await _installSampleFiles(
-        extractedContents.sampleFiles,
-        distingInstallSample,
-        (sampleProgress) {
-          onProgress?.call(
-            PluginInstallPhase.installing,
-            0.8 + (sampleProgress * 0.2),
-          );
-        },
-      );
+    final bundled = await _installBundledAssets(
+      sampleFiles: extractedContents?.sampleFiles ?? const [],
+      presetFiles: presetsToInstall,
+      distingInstallSample: distingInstallSample,
+      distingInstallPreset: distingInstallPreset,
+      onProgress: (bundledProgress) {
+        onProgress?.call(
+          PluginInstallPhase.installing,
+          0.8 + (bundledProgress * 0.2),
+        );
+      },
+    );
+
+    if (bundled.presetResult != null && bundled.presetResult!.isNotEmpty) {
+      onPresetInstallComplete?.call(bundled.presetResult!);
     }
 
     onProgress?.call(PluginInstallPhase.completed, 1.0);
-    return sampleResult;
+    return bundled.sampleResult;
+  }
+
+  /// Installs a local plugin `.zip` archive using the same extraction, sample,
+  /// wavetable, and preset installation pipeline as gallery archives.
+  Future<PluginZipInstallResult> installLocalPluginZip(
+    List<int> archiveBytes,
+    String archiveName, {
+    required Function(
+      String fileName,
+      Uint8List fileData, {
+      Function(double)? onProgress,
+      String? galleryPluginId,
+      String? galleryPluginVersion,
+    })
+    distingInstallPlugin,
+    SampleInstallCallback? distingInstallSample,
+    PresetInstallCallback? distingInstallPreset,
+    PresetFolderPickerCallback? selectPresetFolder,
+    Function(PluginInstallPhase phase, double progress)? onProgress,
+    void Function(PluginCleanupOutcome outcome)? onCleanupOutcome,
+  }) async {
+    onProgress?.call(PluginInstallPhase.extracting, 0.0);
+    final extractedContents = await _extractPluginArchive(
+      archiveBytes,
+      archiveLabel: archiveName,
+    );
+
+    final presetsToInstall = await _resolvePresetsToInstall(
+      extractedContents,
+      archiveName: archiveName,
+      hasPresetInstaller: distingInstallPreset != null,
+      selectPresetFolder: selectPresetFolder,
+    );
+
+    onProgress?.call(PluginInstallPhase.installing, 0.2);
+    final cleanupOutcomes = await _installFilesViaDisting(
+      extractedContents.pluginFiles,
+      distingInstallPlugin,
+      (uploadProgress) {
+        onProgress?.call(
+          PluginInstallPhase.installing,
+          0.2 + (uploadProgress * 0.5),
+        );
+      },
+    );
+    cleanupOutcomes.forEach(onCleanupOutcome ?? (_) {});
+
+    final bundled = await _installBundledAssets(
+      sampleFiles: extractedContents.sampleFiles,
+      presetFiles: presetsToInstall,
+      distingInstallSample: distingInstallSample,
+      distingInstallPreset: distingInstallPreset,
+      onProgress: (bundledProgress) {
+        onProgress?.call(
+          PluginInstallPhase.installing,
+          0.7 + (bundledProgress * 0.3),
+        );
+      },
+    );
+
+    onProgress?.call(PluginInstallPhase.completed, 1.0);
+    return PluginZipInstallResult(
+      installedPluginCount: extractedContents.pluginFiles.length,
+      cleanupOutcomes: cleanupOutcomes,
+      sampleResult: bundled.sampleResult,
+      presetResult: bundled.presetResult,
+    );
   }
 
   /// Install all plugins in the queue using Disting upload functionality
@@ -945,11 +1078,14 @@ class GalleryService {
     })
     distingInstallPlugin,
     SampleInstallCallback? distingInstallSample,
+    PresetInstallCallback? distingInstallPreset,
+    PresetFolderPickerCallback? selectPresetFolder,
     Function(QueuedPlugin)? onPluginStart,
     Function(QueuedPlugin, double)? onProgress,
     Function(QueuedPlugin)? onPluginComplete,
     Function(QueuedPlugin, String)? onPluginError,
     Function(QueuedPlugin, SampleInstallationResult)? onSampleInstallComplete,
+    Function(QueuedPlugin, PresetInstallationResult)? onPresetInstallComplete,
     Function(QueuedPlugin, PluginCleanupOutcome)? onCleanupOutcome,
   }) async {
     final pluginsToInstall = _installQueue
@@ -960,13 +1096,12 @@ class GalleryService {
       try {
         onPluginStart?.call(queuedPlugin);
 
-        // Track installation details for database recording
-        SampleInstallationResult? sampleResult;
-
-        sampleResult = await _installSinglePluginViaDisting(
+        final outcomes = await _installSinglePluginViaDisting(
           queuedPlugin,
           distingInstallPlugin,
           distingInstallSample: distingInstallSample,
+          distingInstallPreset: distingInstallPreset,
+          selectPresetFolder: selectPresetFolder,
           onProgress: onProgress,
           onInstallationDetails: (files, bytes) {
             // Installation details tracked
@@ -976,9 +1111,14 @@ class GalleryService {
               : (outcome) => onCleanupOutcome(queuedPlugin, outcome),
         );
 
-        // Notify about sample installation results
+        final sampleResult = outcomes.sampleResult;
         if (sampleResult != null && sampleResult.totalSamples > 0) {
           onSampleInstallComplete?.call(queuedPlugin, sampleResult);
+        }
+
+        final presetResult = outcomes.presetResult;
+        if (presetResult != null && presetResult.isNotEmpty) {
+          onPresetInstallComplete?.call(queuedPlugin, presetResult);
         }
 
         _updateQueuedPlugin(
@@ -1012,10 +1152,14 @@ class GalleryService {
     }
   }
 
-  /// Install a single plugin using Disting upload functionality
-  ///
-  /// Returns [SampleInstallationResult] if samples were processed, null otherwise.
-  Future<SampleInstallationResult?> _installSinglePluginViaDisting(
+  /// Install a single plugin using Disting upload functionality.
+  Future<
+    ({
+      SampleInstallationResult? sampleResult,
+      PresetInstallationResult? presetResult,
+    })
+  >
+  _installSinglePluginViaDisting(
     QueuedPlugin queuedPlugin,
     Function(
       String fileName,
@@ -1026,6 +1170,8 @@ class GalleryService {
     })
     distingInstallPlugin, {
     SampleInstallCallback? distingInstallSample,
+    PresetInstallCallback? distingInstallPreset,
+    PresetFolderPickerCallback? selectPresetFolder,
     Function(QueuedPlugin, double)? onProgress,
     Function(int, int)? onInstallationDetails,
     void Function(PluginCleanupOutcome outcome)? onCleanupOutcome,
@@ -1046,7 +1192,7 @@ class GalleryService {
       _updateQueuedPlugin(
         plugin.id,
         progress: progress * 0.5,
-      ); // 50% for download (reduced to make room for samples)
+      ); // 50% for download (reduced to make room for samples/presets)
       onProgress?.call(queuedPlugin, progress * 0.5);
     });
 
@@ -1075,14 +1221,21 @@ class GalleryService {
       filesToInstall = extractedContents.pluginFiles;
     } else if (_isRawPluginFile(fileExtension)) {
       // Handle raw plugin files (.o, .lua, .3pot)
-
-      // Create a single file entry for installation
       filesToInstall = [MapEntry(fileName, fileBytes)];
     } else {
       throw GalleryException(
         'Unsupported file type: $fileExtension. Supported types are: .zip, .o, .lua, .3pot',
       );
     }
+
+    final presetsToInstall = extractedContents == null
+        ? const <PresetArchiveEntry>[]
+        : await _resolvePresetsToInstall(
+            extractedContents,
+            archiveName: plugin.name,
+            hasPresetInstaller: distingInstallPreset != null,
+            selectPresetFolder: selectPresetFolder,
+          );
 
     // Update status to installing
     _updateQueuedPlugin(
@@ -1094,8 +1247,6 @@ class GalleryService {
     // Install plugin files using Disting upload functionality
     final cleanupOutcomes = await _installFilesViaDisting(
       filesToInstall,
-      plugin,
-      version,
       distingInstallPlugin,
       (uploadProgress) {
         // Plugin files take 60-80% of progress
@@ -1103,25 +1254,22 @@ class GalleryService {
         _updateQueuedPlugin(plugin.id, progress: totalProgress);
         onProgress?.call(queuedPlugin, totalProgress);
       },
+      galleryPluginId: plugin.id,
+      resolvedVersion: version,
     );
     cleanupOutcomes.forEach(onCleanupOutcome ?? (_) {});
 
-    // Install sample files if present and callback is provided
-    SampleInstallationResult? sampleResult;
-    if (extractedContents != null &&
-        extractedContents.hasSamples &&
-        distingInstallSample != null) {
-      sampleResult = await _installSampleFiles(
-        extractedContents.sampleFiles,
-        distingInstallSample,
-        (sampleProgress) {
-          // Sample files take 80-100% of progress
-          final totalProgress = 0.8 + (sampleProgress * 0.2);
-          _updateQueuedPlugin(plugin.id, progress: totalProgress);
-          onProgress?.call(queuedPlugin, totalProgress);
-        },
-      );
-    }
+    final bundled = await _installBundledAssets(
+      sampleFiles: extractedContents?.sampleFiles ?? const [],
+      presetFiles: presetsToInstall,
+      distingInstallSample: distingInstallSample,
+      distingInstallPreset: distingInstallPreset,
+      onProgress: (bundledProgress) {
+        final totalProgress = 0.8 + (bundledProgress * 0.2);
+        _updateQueuedPlugin(plugin.id, progress: totalProgress);
+        onProgress?.call(queuedPlugin, totalProgress);
+      },
+    );
 
     // Update progress to complete
     _updateQueuedPlugin(plugin.id, progress: 1.0);
@@ -1132,7 +1280,118 @@ class GalleryService {
       onInstallationDetails(filesToInstall.length, totalBytes);
     }
 
-    return sampleResult;
+    return bundled;
+  }
+
+  Future<List<PresetArchiveEntry>> _resolvePresetsToInstall(
+    ExtractedArchiveContents extractedContents, {
+    required String archiveName,
+    required bool hasPresetInstaller,
+    PresetFolderPickerCallback? selectPresetFolder,
+  }) async {
+    if (!hasPresetInstaller) return const [];
+    if (extractedContents.hasPresets) {
+      return extractedContents.presetFiles;
+    }
+    if (extractedContents.needsPresetFolderSelection &&
+        selectPresetFolder != null) {
+      final selected = await selectPresetFolder(
+        archiveName,
+        extractedContents.presetFolderCandidates,
+      );
+      return selected?.presets ?? const [];
+    }
+    return const [];
+  }
+
+  Future<
+    ({
+      SampleInstallationResult? sampleResult,
+      PresetInstallationResult? presetResult,
+    })
+  >
+  _installBundledAssets({
+    required List<MapEntry<String, List<int>>> sampleFiles,
+    required List<PresetArchiveEntry> presetFiles,
+    required SampleInstallCallback? distingInstallSample,
+    required PresetInstallCallback? distingInstallPreset,
+    required Function(double)? onProgress,
+  }) async {
+    final runSamples = sampleFiles.isNotEmpty && distingInstallSample != null;
+    final runPresets = presetFiles.isNotEmpty && distingInstallPreset != null;
+
+    SampleInstallationResult? sampleResult;
+    PresetInstallationResult? presetResult;
+
+    if (runSamples) {
+      sampleResult = await _installSampleFiles(
+        sampleFiles,
+        distingInstallSample,
+        (sampleProgress) {
+          onProgress?.call(runPresets ? sampleProgress * 0.5 : sampleProgress);
+        },
+      );
+    }
+
+    if (runPresets) {
+      presetResult = await _installPresetFiles(
+        presetFiles,
+        distingInstallPreset,
+        (presetProgress) {
+          onProgress?.call(
+            runSamples ? 0.5 + (presetProgress * 0.5) : presetProgress,
+          );
+        },
+      );
+    }
+
+    return (sampleResult: sampleResult, presetResult: presetResult);
+  }
+
+  /// Install bundled preset `.json` files to `/presets/` on the SD card,
+  /// skipping existing files per-file and continuing past individual failures.
+  Future<PresetInstallationResult> _installPresetFiles(
+    List<PresetArchiveEntry> presetFiles,
+    PresetInstallCallback installPreset,
+    Function(double)? onProgress,
+  ) async {
+    final installedPresets = <String>[];
+    final skippedPresets = <String>[];
+    final failedPresets = <String, String>{};
+
+    int filesProcessed = 0;
+
+    for (final preset in presetFiles) {
+      try {
+        final wasInstalled = await _installSampleWithRetry(
+          preset.targetPath,
+          preset.data,
+          installPreset,
+          onProgress: (fileProgress) {
+            final overallProgress =
+                (filesProcessed + fileProgress) / presetFiles.length;
+            onProgress?.call(overallProgress);
+          },
+        );
+
+        if (wasInstalled) {
+          installedPresets.add(preset.targetPath);
+        } else {
+          skippedPresets.add(preset.targetPath);
+        }
+      } catch (e) {
+        failedPresets[preset.targetPath] = e.toString();
+      }
+
+      filesProcessed++;
+      onProgress?.call(filesProcessed / presetFiles.length);
+    }
+
+    return PresetInstallationResult(
+      installedPresets: installedPresets,
+      skippedPresets: skippedPresets,
+      failedPresets: failedPresets,
+    );
   }
 
   /// Install sample files to the SD card
@@ -1212,10 +1471,14 @@ class GalleryService {
       } catch (e) {
         lastException = e is Exception ? e : Exception(e.toString());
 
-        // Don't retry on the last attempt
+        // Don't retry on non-retryable directory conflicts or on the last attempt
+        if (e.toString().contains('a directory exists at path')) {
+          rethrow;
+        }
         if (attempt < maxRetries) {
-          // Exponential backoff: 200ms, 400ms
-          await Future.delayed(Duration(milliseconds: 200 * (attempt + 1)));
+          if (fileInstallRetryBaseDelay > Duration.zero) {
+            await Future.delayed(fileInstallRetryBaseDelay * (attempt + 1));
+          }
         }
       }
     }
@@ -1344,22 +1607,38 @@ class GalleryService {
         lowerPath.startsWith('/wavetables/');
   }
 
-  /// Extract plugins and bundled samples/wavetables using the same path checks.
+  /// Extract plugins, bundled samples/wavetables, and bundled presets.
   Future<ExtractedArchiveContents> _extractArchive(
     List<int> archiveBytes,
     GalleryPlugin plugin, {
+    QueuedPlugin? queuedPlugin,
+  }) {
+    return _extractPluginArchive(
+      archiveBytes,
+      archiveLabel: plugin.name,
+      plugin: plugin,
+      queuedPlugin: queuedPlugin,
+    );
+  }
+
+  /// Shared archive extraction for gallery archives and local plugin `.zip`s.
+  Future<ExtractedArchiveContents> _extractPluginArchive(
+    List<int> archiveBytes, {
+    required String archiveLabel,
+    GalleryPlugin? plugin,
     QueuedPlugin? queuedPlugin,
   }) async {
     final archive = ZipDecoder().decodeBytes(archiveBytes);
     final pluginFiles = <MapEntry<String, List<int>>>[];
     final sampleFiles = <MapEntry<String, List<int>>>[];
     final companions = <MapEntry<String, List<int>>>[];
-    final installation = plugin.installation;
+    final nonSampleEntries = <MapEntry<String, List<int>>>[];
+    final installation = plugin?.installation;
 
     // Compile regex pattern for file filtering if extractPattern is provided
     RegExp? extractRegex;
-    if (installation.extractPattern != null &&
-        installation.extractPattern!.isNotEmpty) {
+    if (installation?.extractPattern != null &&
+        installation!.extractPattern!.isNotEmpty) {
       try {
         extractRegex = RegExp(installation.extractPattern!);
       } catch (e) {
@@ -1373,21 +1652,51 @@ class GalleryService {
       String filePath = PluginInstallationPath.normalize(file.name);
       final originalFilePath = filePath;
 
+      if (PluginArchivePresets.isMacOsMetadataPath(originalFilePath)) {
+        continue;
+      }
+
       // Bundled data bypasses plugin/source filters, retaining its SD-root path.
       if (_isSampleFile(originalFilePath)) {
         sampleFiles.add(MapEntry(originalFilePath, file.content as List<int>));
         continue;
       }
 
+      final bytes = file.content as List<int>;
+      nonSampleEntries.add(MapEntry(originalFilePath, bytes));
+
+      // Presets and other JSON files are never installed as plugin binaries.
+      if (PluginArchivePresets.isJsonFile(originalFilePath)) {
+        continue;
+      }
+
+      if (plugin == null) {
+        // Local plugin zip: unwrap leading wrapper folders before `programs/`.
+        filePath = _unwrapProgramsPrefix(filePath);
+        if (PluginInstallationPath.isHelperCompanion(filePath)) {
+          companions.add(MapEntry(filePath, bytes));
+          continue;
+        }
+        if (filePath.isEmpty) continue;
+        final ext = path.extension(filePath).toLowerCase();
+        if (!_isRawPluginFile(ext)) continue;
+        if (filePath.contains('/include/') ||
+            filePath.contains('/make_plugins/')) {
+          continue;
+        }
+        pluginFiles.add(MapEntry(filePath, bytes));
+        continue;
+      }
+
       // SD-root companions are dependencies and bypass algorithm-only filters.
       if (PluginInstallationPath.isHelperCompanion(filePath)) {
-        companions.add(MapEntry(filePath, file.content as List<int>));
+        companions.add(MapEntry(filePath, bytes));
         continue;
       }
 
       // For directory-based installations, filter by source directory
-      if (installation.sourceDirectoryPath != null &&
-          installation.sourceDirectoryPath!.isNotEmpty) {
+      if (installation?.sourceDirectoryPath != null &&
+          installation!.sourceDirectoryPath!.isNotEmpty) {
         final sourceDir = installation.sourceDirectoryPath!;
 
         // Check if file is within the source directory
@@ -1404,17 +1713,19 @@ class GalleryService {
       }
 
       if (PluginInstallationPath.isHelperCompanion(filePath)) {
-        companions.add(MapEntry(filePath, file.content as List<int>));
+        companions.add(MapEntry(filePath, bytes));
         continue;
       }
 
       // Skip empty paths
       if (filePath.isEmpty) continue;
 
+      final ext = path.extension(filePath).toLowerCase();
       // C++ release archives can contain licenses, checksums, and other
       // supporting files that do not belong in /programs/plug-ins.
-      if (plugin.type == GalleryPluginType.cpp &&
-          path.extension(filePath).toLowerCase() != '.o') {
+      if (plugin.type == GalleryPluginType.cpp) {
+        if (ext != '.o') continue;
+      } else if (!_isRawPluginFile(ext)) {
         continue;
       }
 
@@ -1444,19 +1755,47 @@ class GalleryService {
         }
       }
 
-      pluginFiles.add(MapEntry(filePath, file.content as List<int>));
+      pluginFiles.add(MapEntry(filePath, bytes));
     }
 
     if (pluginFiles.isEmpty) {
+      final patternInfo = installation != null
+          ? ' Extract pattern: ${installation.extractPattern ?? "none"}'
+          : '';
       throw GalleryException(
-        'No plugin files found in archive for ${plugin.name}. Extract pattern: ${installation.extractPattern ?? "none"}',
+        'No plugin files found in archive for $archiveLabel.$patternInfo',
       );
     }
+
+    final presetDiscovery = PluginArchivePresets.discoverFromEntries(
+      nonSampleEntries,
+    );
 
     return ExtractedArchiveContents(
       pluginFiles: [...companions, ...pluginFiles],
       sampleFiles: sampleFiles,
+      presetFiles: presetDiscovery.standardPresets,
+      presetFolderCandidates: presetDiscovery.folderCandidates,
     );
+  }
+
+  /// Strips a leading release-wrapper prefix when an archive wraps a canonical
+  /// `programs/<subdir>/...` path (e.g. `MyPlugin-v1.0/programs/plug-ins/a.o`
+  /// -> `programs/plug-ins/a.o`).
+  static String _unwrapProgramsPrefix(String normalizedPath) {
+    final segments = normalizedPath.split('/');
+    for (var i = 1; i < segments.length - 2; i++) {
+      if (segments[i].toLowerCase() == 'programs' &&
+          const {
+            'plug-ins',
+            'lua',
+            'three_pot',
+            'helper',
+          }.contains(segments[i + 1].toLowerCase())) {
+        return segments.sublist(i).join('/');
+      }
+    }
+    return normalizedPath;
   }
 
   /// Install extracted files using Disting upload functionality
@@ -1465,8 +1804,6 @@ class GalleryService {
   /// [distingInstallPlugin] for the uploads that actually succeeded.
   Future<List<PluginCleanupOutcome>> _installFilesViaDisting(
     List<MapEntry<String, List<int>>> files,
-    GalleryPlugin plugin,
-    String resolvedVersion,
     Function(
       String fileName,
       Uint8List fileData, {
@@ -1475,8 +1812,10 @@ class GalleryService {
       String? galleryPluginVersion,
     })
     distingInstallPlugin,
-    Function(double)? onProgress,
-  ) async {
+    Function(double)? onProgress, {
+    String? galleryPluginId,
+    String? resolvedVersion,
+  }) async {
     int filesProcessed = 0;
     final cleanupOutcomes = <PluginCleanupOutcome>[];
     void recordOutcome(Object? result) {
@@ -1502,7 +1841,7 @@ class GalleryService {
                     (filesProcessed + fileProgress) / files.length;
                 onProgress?.call(overallProgress);
               },
-              galleryPluginId: plugin.id,
+              galleryPluginId: galleryPluginId,
               galleryPluginVersion: resolvedVersion,
             );
 
@@ -1533,7 +1872,7 @@ class GalleryService {
                 (filesProcessed + fileProgress) / files.length;
             onProgress?.call(overallProgress);
           },
-          galleryPluginId: plugin.id,
+          galleryPluginId: galleryPluginId,
           galleryPluginVersion: resolvedVersion,
         );
 
