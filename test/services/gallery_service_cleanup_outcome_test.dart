@@ -355,10 +355,13 @@ void main() {
         any(),
         distingInstallPlugin: any(named: 'distingInstallPlugin'),
         distingInstallSample: any(named: 'distingInstallSample'),
+        distingInstallPreset: any(named: 'distingInstallPreset'),
+        selectPresetFolder: any(named: 'selectPresetFolder'),
         onProgress: any(named: 'onProgress'),
         cachedArchiveBytes: any(named: 'cachedArchiveBytes'),
         selectedPlugins: any(named: 'selectedPlugins'),
         onCleanupOutcome: any(named: 'onCleanupOutcome'),
+        onPresetInstallComplete: any(named: 'onPresetInstallComplete'),
       ),
     ).thenAnswer((invocation) async {
       final report =

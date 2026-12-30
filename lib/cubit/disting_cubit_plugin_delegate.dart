@@ -438,19 +438,22 @@ class _PluginDelegate {
   /// Handles parent directory creation as well.
   Future<void> _ensureDirectoryExists(
     String directoryPath,
-    IDistingMidiManager disting,
-  ) async {
-    try {
-      final listing = await disting.requestDirectoryListing(directoryPath);
+    IDistingMidiManager disting, {
+    bool skipInitialListing = false,
+  }) async {
+    if (!skipInitialListing) {
+      try {
+        final listing = await disting.requestDirectoryListing(directoryPath);
 
-      // A successful listing means the directory exists, even when it is empty.
-      // The NT rejects attempts to create an existing empty directory.
-      if (listing != null) {
-        return;
-      }
-    } on SdCardOperationException catch (error) {
-      if (error.operation != SdCardOperation.directoryListing) {
-        rethrow;
+        // A successful listing means the directory exists, even when it is empty.
+        // The NT rejects attempts to create an existing empty directory.
+        if (listing != null) {
+          return;
+        }
+      } on SdCardOperationException catch (error) {
+        if (error.operation != SdCardOperation.directoryListing) {
+          rethrow;
+        }
       }
     }
 
@@ -567,7 +570,21 @@ class _PluginDelegate {
       await _ensureDirectoryExists(parentPath, disting);
     }
 
-    // Upload in 512-byte chunks (matching existing implementation)
+    await _uploadFileData(absolutePath, fileData, onProgress: onProgress);
+  }
+
+  /// Uploads [fileData] to [absolutePath] in 512-byte SysEx chunks.
+  Future<void> _uploadFileData(
+    String absolutePath,
+    Uint8List fileData, {
+    Function(double)? onProgress,
+  }) async {
+    if (fileData.isEmpty) {
+      await _uploadChunk(absolutePath, Uint8List(0), 0);
+      onProgress?.call(1.0);
+      return;
+    }
+
     const chunkSize = 512;
     int uploadPos = 0;
 
@@ -582,11 +599,9 @@ class _PluginDelegate {
         await _uploadChunk(absolutePath, chunk, uploadPos);
         uploadPos += currentChunkSize;
 
-        // Report progress
         final progress = uploadPos / fileData.length;
         onProgress?.call(progress);
 
-        // Small delay between chunks
         if (uploadPos < fileData.length) {
           await _cubit._pacingDelay(const Duration(milliseconds: 50));
         }
@@ -594,6 +609,124 @@ class _PluginDelegate {
         throw Exception("Upload failed at position $uploadPos: $e");
       }
     }
+  }
+
+  /// Installs a preset `.json` file to [targetPath] on the SD card if and only
+  /// if no file already exists at that path (case-insensitive for FAT32).
+  ///
+  /// Returns `true` if the file was written, or `false` if skipped because an
+  /// existing file already occupies [targetPath]. Creates missing parent
+  /// directories recursively (tolerating already-existing folders).
+  ///
+  /// Once the conflict check confirms no file existed beforehand, transient
+  /// chunk upload errors are retried without re-running the conflict check so a
+  /// partial file from this install is never misclassified as a pre-existing
+  /// conflict. If all upload attempts fail, best-effort deletion of the partial
+  /// file is attempted before throwing [PresetUploadFailedException].
+  Future<bool> installPresetFile(
+    String targetPath,
+    Uint8List fileData, {
+    Function(double)? onProgress,
+  }) async {
+    final currentState = _cubit.state;
+    if (currentState is! DistingStateSynchronized ||
+        currentState.offline ||
+        currentState.demo) {
+      throw StateError("Cannot install preset: Connect a live Disting NT.");
+    }
+
+    if (!FirmwareVersion(currentState.distingVersion).hasSdCardSupport) {
+      throw Exception("Firmware does not support SD card operations.");
+    }
+
+    final absolutePath = targetPath.startsWith('/')
+        ? targetPath
+        : '/$targetPath';
+    final lastSlash = absolutePath.lastIndexOf('/');
+    final parentPath = lastSlash > 0
+        ? absolutePath.substring(0, lastSlash)
+        : '';
+    final filename = absolutePath.substring(lastSlash + 1);
+    if (filename.isEmpty) {
+      throw ArgumentError.value(targetPath, 'targetPath', 'Missing filename');
+    }
+
+    final disting = _cubit.requireDisting();
+    await disting.requestWake();
+
+    final listingPath = parentPath.isEmpty ? '/' : parentPath;
+    DirectoryListing? listing;
+    try {
+      listing = await disting.requestDirectoryListing(listingPath);
+    } on SdCardOperationException catch (error) {
+      if (error.operation != SdCardOperation.directoryListing) {
+        rethrow;
+      }
+      listing = null;
+    }
+
+    if (listing != null) {
+      final lowerName = filename.toLowerCase();
+      for (final entry in listing.entries) {
+        if (entry.name.toLowerCase() == lowerName) {
+          if (entry.isDirectory) {
+            throw Exception(
+              'Cannot install preset: a directory exists at path $absolutePath',
+            );
+          }
+          return false;
+        }
+      }
+    } else if (parentPath.isNotEmpty) {
+      await _ensureDirectoryExists(
+        parentPath,
+        disting,
+        skipInitialListing: true,
+      );
+    } else {
+      throw Exception(
+        'Cannot verify existing presets in root directory before installing $absolutePath',
+      );
+    }
+
+    const maxUploadRetries = 2;
+    Object? lastUploadError;
+    for (int attempt = 0; attempt <= maxUploadRetries; attempt++) {
+      try {
+        if (attempt > 0) {
+          await _cubit._pacingDelay(Duration(milliseconds: 200 * attempt));
+          final retryState = _cubit.state;
+          if (retryState is! DistingStateSynchronized ||
+              retryState.offline ||
+              retryState.demo ||
+              !identical(retryState.disting, disting)) {
+            break;
+          }
+          await disting.requestWake();
+        }
+        await _uploadFileData(absolutePath, fileData, onProgress: onProgress);
+        return true;
+      } catch (e) {
+        lastUploadError = e;
+      }
+    }
+
+    final cleanupState = _cubit.state;
+    if (cleanupState is DistingStateSynchronized &&
+        !cleanupState.offline &&
+        !cleanupState.demo &&
+        identical(cleanupState.disting, disting)) {
+      try {
+        await disting.requestFileDelete(absolutePath);
+      } catch (_) {
+        // Best-effort cleanup; ignore errors if the device is unreachable.
+      }
+    }
+
+    throw PresetUploadFailedException(
+      absolutePath,
+      lastUploadError ?? Exception('Preset upload failed'),
+    );
   }
 
   /// Install a sample file to a specific path on the SD card, if it doesn't already exist.

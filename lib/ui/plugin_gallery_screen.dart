@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
@@ -26,6 +27,13 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:nt_helper/utils/responsive.dart';
 import 'package:nt_helper/models/plugin_cleanup_outcome.dart';
 import 'package:nt_helper/ui/widgets/plugin_cleanup_notice.dart';
+import 'package:nt_helper/ui/widgets/preset_folder_picker_dialog.dart';
+
+/// Selected local plugin file (name and raw bytes) for testing/DI of file picker.
+typedef LocalPluginFileSelection = ({String name, Uint8List bytes});
+
+/// Callback to pick a local plugin file (`.o`, `.lua`, `.3pot`, or `.zip`).
+typedef LocalPluginFilePicker = Future<LocalPluginFileSelection?> Function();
 
 bool _isDevicePluginAlgorithm(AlgorithmInfo algorithm) {
   if (algorithm.isPlugin) return true;
@@ -69,12 +77,14 @@ class PluginGalleryScreen extends StatelessWidget {
   final DistingCubit distingCubit;
   final AppDatabase database;
   final GalleryService? galleryService;
+  final LocalPluginFilePicker? pickLocalPluginFile;
 
   const PluginGalleryScreen({
     super.key,
     required this.distingCubit,
     required this.database,
     this.galleryService,
+    this.pickLocalPluginFile,
   });
 
   @override
@@ -105,6 +115,7 @@ class PluginGalleryScreen extends StatelessWidget {
         distingCubit: distingCubit,
         database: database,
         galleryService: galleryService,
+        pickLocalPluginFile: pickLocalPluginFile,
       ),
     );
   }
@@ -114,11 +125,13 @@ class _PluginGalleryView extends StatefulWidget {
   final DistingCubit distingCubit;
   final AppDatabase database;
   final GalleryService galleryService;
+  final LocalPluginFilePicker? pickLocalPluginFile;
 
   const _PluginGalleryView({
     required this.distingCubit,
     required this.database,
     required this.galleryService,
+    this.pickLocalPluginFile,
   });
 
   @override
@@ -139,12 +152,20 @@ extension on GalleryLoaded {
     if (installStatuses.isEmpty) return '';
     final remaining = pendingInstalls;
     if (remaining > 0) return 'Installing… $remaining remaining';
+    final presetSummary = formatPresetCountsSummary(
+      installed: batchPresetsInstalled,
+      skipped: batchPresetsSkipped,
+      failed: batchPresetsFailed,
+    );
     if (installFailures > 0) {
-      return installBatchSize == 1
+      final base = installBatchSize == 1
           ? 'Installation failed'
           : '$installFailures of $installBatchSize failed';
+      return presetSummary == null ? base : '$base · $presetSummary';
     }
-    return 'Installation complete';
+    return presetSummary == null
+        ? 'Installation complete'
+        : 'Installation complete · $presetSummary';
   }
 }
 
@@ -153,9 +174,12 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
   final FocusNode _searchFocusNode = FocusNode();
   final _collapsedSections = <_PluginSection>{};
 
-  // Drag and drop state
+  // Drag and drop / local install state
   bool _isDragOver = false;
   bool _isInstallingFile = false;
+  String? _installingFileName;
+  String? _localInstallSummary;
+  Timer? _localInstallSummaryTimer;
 
   @override
   void initState() {
@@ -173,6 +197,7 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
 
   @override
   void dispose() {
+    _localInstallSummaryTimer?.cancel();
     _searchController.dispose();
     _searchFocusNode.dispose();
     widget.galleryService.dispose();
@@ -211,27 +236,27 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
         }
       },
       builder: (context, state) {
-        Widget content = Scaffold(
-          appBar: _buildAppBar(state),
-          body: _buildBody(state),
+        final isDesktop =
+            !kIsWeb &&
+            (defaultTargetPlatform == TargetPlatform.windows ||
+                defaultTargetPlatform == TargetPlatform.macOS ||
+                defaultTargetPlatform == TargetPlatform.linux);
+
+        final content = Stack(
+          children: [
+            Scaffold(appBar: _buildAppBar(state), body: _buildBody(state)),
+            if (isDesktop && _isDragOver) _buildDragOverlay(),
+            if (_isInstallingFile) _buildInstallOverlay(),
+          ],
         );
 
         // Add drag and drop on desktop
-        if (!kIsWeb &&
-            (defaultTargetPlatform == TargetPlatform.windows ||
-                defaultTargetPlatform == TargetPlatform.macOS ||
-                defaultTargetPlatform == TargetPlatform.linux)) {
+        if (isDesktop) {
           return DropTarget(
             onDragDone: _handleDragDone,
             onDragEntered: _handleDragEntered,
             onDragExited: _handleDragExited,
-            child: Stack(
-              children: [
-                content,
-                if (_isDragOver) _buildDragOverlay(),
-                if (_isInstallingFile) _buildInstallOverlay(),
-              ],
-            ),
+            child: content,
           );
         }
 
@@ -528,16 +553,26 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Semantics(
-                  container: true,
-                  liveRegion: true,
-                  child: Text(
-                    state.installSummary,
-                    style: Theme.of(context).textTheme.bodySmall,
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                child: Builder(
+                  builder: (context) {
+                    final summaryText = state.installSummary.isNotEmpty
+                        ? state.installSummary
+                        : (_localInstallSummary ?? '');
+                    final textWidget = Text(
+                      summaryText,
+                      style: Theme.of(context).textTheme.bodySmall,
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    );
+                    return Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: summaryText.isEmpty
+                          ? textWidget
+                          : Tooltip(message: summaryText, child: textWidget),
+                    );
+                  },
                 ),
               ),
             ],
@@ -975,13 +1010,19 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
                                   if (plugin.formattedLatestVersion.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(right: 8),
-                                      child: Text(
-                                        plugin.formattedLatestVersion,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
+                                    Flexible(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 8,
+                                        ),
+                                        child: Text(
+                                          plugin.formattedLatestVersion,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
                                     ),
                                   if (plugin.hasReadmeDocumentation)
@@ -1165,6 +1206,61 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
 
   // --- Install Actions ---
 
+  Future<PresetFolderCandidate?> _pickPresetFolder(
+    String archiveName,
+    List<PresetFolderCandidate> candidates,
+  ) async {
+    if (!mounted) return null;
+    final wasOverlayVisible = _isInstallingFile;
+    if (wasOverlayVisible) {
+      setState(() => _isInstallingFile = false);
+    }
+    try {
+      return await PresetFolderPickerDialog.show(
+        context,
+        archiveName: archiveName,
+        candidates: candidates,
+      );
+    } finally {
+      if (wasOverlayVisible && mounted) {
+        setState(() => _isInstallingFile = true);
+      }
+    }
+  }
+
+  void _showPresetFailureSnackBar(PresetInstallationResult result) {
+    if (!mounted || !result.hasFailures) return;
+    final noun = result.failedCount == 1 ? 'preset' : 'presets';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Failed to install ${result.failedCount} $noun. '
+          'Existing presets were left untouched.',
+        ),
+        backgroundColor: Theme.of(context).colorScheme.error,
+      ),
+    );
+  }
+
+  void _setLocalInstallSummary(
+    String message, {
+    Duration duration = const Duration(seconds: 5),
+  }) {
+    if (!mounted) return;
+    _localInstallSummaryTimer?.cancel();
+    setState(() => _localInstallSummary = message);
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      message,
+      TextDirection.ltr,
+    );
+    _localInstallSummaryTimer = Timer(duration, () {
+      if (mounted) {
+        setState(() => _localInstallSummary = null);
+      }
+    });
+  }
+
   void _doInstallPlugin(GalleryPlugin plugin) {
     final galleryCubit = context.read<GalleryCubit>();
     final distingCubit = context.read<DistingCubit>();
@@ -1192,6 +1288,14 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
           onProgress: onProgress,
         );
       },
+      distingInstallPreset: (targetPath, fileData, {onProgress}) async {
+        return await distingCubit.installPresetFile(
+          targetPath,
+          fileData,
+          onProgress: onProgress,
+        );
+      },
+      selectPresetFolder: _pickPresetFolder,
       onComplete: () {
         if (mounted) {
           galleryCubit.refreshUpdates(
@@ -1201,6 +1305,7 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
         }
       },
       onCleanupOutcome: _showCleanupOutcome,
+      onPresetInstallComplete: _showPresetFailureSnackBar,
       onError: (error) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1245,6 +1350,14 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
           onProgress: onProgress,
         );
       },
+      distingInstallPreset: (targetPath, fileData, {onProgress}) async {
+        return await distingCubit.installPresetFile(
+          targetPath,
+          fileData,
+          onProgress: onProgress,
+        );
+      },
+      selectPresetFolder: _pickPresetFolder,
       onComplete: () {
         if (mounted) {
           galleryCubit.refreshUpdates(
@@ -1254,6 +1367,7 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
         }
       },
       onCleanupOutcome: _showCleanupOutcome,
+      onPresetInstallComplete: _showPresetFailureSnackBar,
       onError: (error) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1283,68 +1397,13 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
     final theme = Theme.of(context);
 
     try {
-      if (!kIsWeb &&
+      final isDesktop =
+          !kIsWeb &&
           (defaultTargetPlatform == TargetPlatform.windows ||
               defaultTargetPlatform == TargetPlatform.macOS ||
-              defaultTargetPlatform == TargetPlatform.linux)) {
-        final file = await FilePicker.pickFile(
-          type: FileType.custom,
-          allowedExtensions: ['lua', '3pot', 'o'],
-        );
+              defaultTargetPlatform == TargetPlatform.linux);
 
-        if (file != null) {
-          final fileName = file.name;
-
-          final fileBytes = await file.readAsBytes();
-
-          if (mounted) {
-            showDialog(
-              context: context,
-              barrierDismissible: false,
-              builder: (context) => AlertDialog(
-                title: const Text('Installing Plugin'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Installing "$fileName"...'),
-                    const SizedBox(height: 16),
-                    const LinearProgressIndicator(),
-                    const SizedBox(height: 8),
-                    const Text('This may take a few moments'),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          try {
-            final cleanupOutcome = await widget.distingCubit.installPlugin(
-              fileName,
-              fileBytes,
-              onProgress: (progress) {},
-            );
-
-            if (mounted) {
-              Navigator.of(context).pop();
-              _showCleanupOutcome(cleanupOutcome);
-              context.read<GalleryCubit>().refreshUpdates(
-                devicePluginGuids: _getDevicePluginGuids(),
-                devicePluginPaths: _getDevicePluginPaths(),
-              );
-            }
-          } catch (e) {
-            if (mounted) {
-              Navigator.of(context).pop();
-              scaffoldMessenger.showSnackBar(
-                SnackBar(
-                  content: Text('Failed to install "$fileName": $e'),
-                  backgroundColor: theme.colorScheme.error,
-                ),
-              );
-            }
-          }
-        }
-      } else {
+      if (!isDesktop && widget.pickLocalPluginFile == null) {
         scaffoldMessenger.showSnackBar(
           const SnackBar(
             content: Text(
@@ -1352,14 +1411,130 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
             ),
           ),
         );
+        return;
+      }
+
+      final LocalPluginFileSelection? selection;
+      if (widget.pickLocalPluginFile != null) {
+        selection = await widget.pickLocalPluginFile!();
+      } else {
+        final file = await FilePicker.pickFile(
+          type: FileType.custom,
+          allowedExtensions: ['lua', '3pot', 'o', 'zip'],
+        );
+        if (file == null) return;
+        selection = (name: file.name, bytes: await file.readAsBytes());
+      }
+
+      if (selection == null || !mounted) return;
+      await _installLocalPluginBytes(selection.name, selection.bytes);
+    } catch (e) {
+      if (mounted) {
+        scaffoldMessenger.showSnackBar(
+          SnackBar(
+            content: Text('Error selecting file: $e'),
+            backgroundColor: theme.colorScheme.error,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _installLocalPluginBytes(
+    String fileName,
+    Uint8List fileBytes,
+  ) async {
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final theme = Theme.of(context);
+    final galleryCubit = context.read<GalleryCubit>();
+
+    setState(() {
+      _isInstallingFile = true;
+      _installingFileName = fileName;
+    });
+
+    try {
+      if (fileName.toLowerCase().endsWith('.zip')) {
+        final result = await widget.galleryService.installLocalPluginZip(
+          fileBytes,
+          fileName,
+          distingInstallPlugin:
+              (
+                name,
+                data, {
+                onProgress,
+                galleryPluginId,
+                galleryPluginVersion,
+              }) => widget.distingCubit.installPlugin(
+                name,
+                data,
+                onProgress: onProgress,
+                galleryPluginId: galleryPluginId,
+                galleryPluginVersion: galleryPluginVersion,
+              ),
+          distingInstallSample: (targetPath, data, {onProgress}) => widget
+              .distingCubit
+              .installSampleFile(targetPath, data, onProgress: onProgress),
+          distingInstallPreset: (targetPath, data, {onProgress}) => widget
+              .distingCubit
+              .installPresetFile(targetPath, data, onProgress: onProgress),
+          selectPresetFolder: _pickPresetFolder,
+          onCleanupOutcome: _showCleanupOutcome,
+        );
+
+        if (!mounted) return;
+        setState(() {
+          _isInstallingFile = false;
+          _installingFileName = null;
+        });
+
+        final presetResult = result.presetResult;
+        final presetSummary = presetResult?.formatSummary();
+        final statusMessage = presetSummary == null
+            ? 'Installed $fileName'
+            : 'Installed $fileName · $presetSummary';
+        _setLocalInstallSummary(statusMessage);
+        if (presetResult != null && presetResult.hasFailures) {
+          _showPresetFailureSnackBar(presetResult);
+        }
+      } else {
+        final cleanupOutcome = await widget.distingCubit.installPlugin(
+          fileName,
+          fileBytes,
+          onProgress: (progress) {},
+        );
+
+        if (!mounted) return;
+        setState(() {
+          _isInstallingFile = false;
+          _installingFileName = null;
+        });
+        _showCleanupOutcome(cleanupOutcome);
+        _setLocalInstallSummary(
+          'Installed $fileName',
+          duration: const Duration(seconds: 3),
+        );
+      }
+
+      if (mounted) {
+        galleryCubit.refreshUpdates(
+          devicePluginGuids: _getDevicePluginGuids(),
+          devicePluginPaths: _getDevicePluginPaths(),
+        );
       }
     } catch (e) {
-      scaffoldMessenger.showSnackBar(
-        SnackBar(
-          content: Text('Error selecting file: $e'),
-          backgroundColor: theme.colorScheme.error,
-        ),
-      );
+      if (mounted) {
+        setState(() {
+          _isInstallingFile = false;
+          _installingFileName = null;
+        });
+        scaffoldMessenger.showSnackBar(
+          SnackBar(
+            content: Text('Failed to install "$fileName": $e'),
+            backgroundColor: theme.colorScheme.error,
+          ),
+        );
+      }
     }
   }
 
@@ -1739,7 +1914,7 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
   void _handleDragDone(DropDoneDetails details) {
     setState(() => _isDragOver = false);
 
-    final allowedExtensions = {'.lua', '.3pot', '.o'};
+    final allowedExtensions = {'.lua', '.3pot', '.o', '.zip'};
     final validFiles = details.files.where((file) {
       final extension = file.path.toLowerCase().split('.').last;
       return allowedExtensions.contains('.$extension');
@@ -1748,7 +1923,9 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
     if (validFiles.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Please drop valid plugin files (.lua, .3pot, or .o)'),
+          content: const Text(
+            'Please drop valid plugin files (.lua, .3pot, .o, or .zip)',
+          ),
           backgroundColor: context.appColors.warning.color,
         ),
       );
@@ -1758,7 +1935,7 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
     if (validFiles.length > 1) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Please drop only one file at a time'),
+          content: const Text('Please drop only one file at a time'),
           backgroundColor: context.appColors.warning.color,
         ),
       );
@@ -1769,31 +1946,11 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
   }
 
   Future<void> _installDroppedFile(XFile file) async {
-    setState(() => _isInstallingFile = true);
-
     try {
       final fileBytes = await file.readAsBytes();
-      final fileName = file.name;
-
       if (!mounted) return;
-      final cleanupOutcome = await context.read<DistingCubit>().installPlugin(
-        fileName,
-        fileBytes,
-        onProgress: (progress) {},
-      );
-
-      setState(() => _isInstallingFile = false);
-      _showCleanupOutcome(cleanupOutcome);
-
-      if (!mounted) return;
-      if (mounted) {
-        context.read<GalleryCubit>().refreshUpdates(
-          devicePluginGuids: _getDevicePluginGuids(),
-          devicePluginPaths: _getDevicePluginPaths(),
-        );
-      }
+      await _installLocalPluginBytes(file.name, fileBytes);
     } catch (e) {
-      setState(() => _isInstallingFile = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1846,7 +2003,7 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Supports .lua, .3pot, and .o files',
+                'Supports .lua, .3pot, .o, and .zip files',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: Theme.of(context).colorScheme.onSurface
                       .withValues(alpha: 0.7),
@@ -1861,6 +2018,9 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
   }
 
   Widget _buildInstallOverlay() {
+    final label = _installingFileName == null
+        ? 'Installing plugin...'
+        : 'Installing "$_installingFileName"...';
     return Container(
       color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
       child: Center(
@@ -1884,8 +2044,9 @@ class _PluginGalleryViewState extends State<_PluginGalleryView> {
               const CircularProgressIndicator(),
               const SizedBox(height: 16),
               Text(
-                'Installing plugin...',
+                label,
                 style: Theme.of(context).textTheme.titleMedium,
+                textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
@@ -1968,6 +2129,19 @@ class _InstallResult extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(color: color),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
+          ),
+        ] else if (status.summaryMessage case final summary?) ...[
+          const SizedBox(height: 2),
+          Tooltip(
+            message: summary,
+            child: Text(
+              summary,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ],

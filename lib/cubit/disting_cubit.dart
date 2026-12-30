@@ -57,10 +57,12 @@ import 'package:nt_helper/models/memory_usage.dart';
 import 'package:nt_helper/models/remote_action.dart';
 import 'package:nt_helper/models/module_settings.dart';
 import 'package:nt_helper/models/remote_control_state.dart';
+import 'package:nt_helper/models/sd_card_file_system.dart';
 import 'package:nt_helper/models/performance_page_item.dart';
 import 'package:nt_helper/cubit/preset_load_completion.dart';
 import 'package:nt_helper/services/elf_guid_extractor.dart';
 import 'package:nt_helper/services/firmware_version_service.dart';
+import 'package:nt_helper/services/plugin_archive_presets.dart';
 import 'package:nt_helper/ui/parameter_editor_registry.dart';
 import 'package:nt_helper/services/settings_service.dart';
 import 'package:nt_helper/services/startup_log_service.dart';
@@ -1288,6 +1290,23 @@ class DistingCubit extends _DistingCubitBase
     Function(double)? onProgress,
   }) async {
     return _pluginDelegate.installSampleFile(
+      targetPath,
+      fileData,
+      onProgress: onProgress,
+    );
+  }
+
+  /// Installs a bundled preset `.json` file to [targetPath] on the SD card if
+  /// no file already exists at that path (case-insensitive for FAT32).
+  ///
+  /// Returns `true` if the file was written, or `false` if skipped due to an
+  /// existing file. Throws on device/SD errors or directory-at-path conflicts.
+  Future<bool> installPresetFile(
+    String targetPath,
+    Uint8List fileData, {
+    Function(double)? onProgress,
+  }) async {
+    return _pluginDelegate.installPresetFile(
       targetPath,
       fileData,
       onProgress: onProgress,

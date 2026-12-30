@@ -26,18 +26,24 @@ class _PendingInstall {
   })
   distingInstallPlugin;
   final SampleInstallCallback? distingInstallSample;
+  final PresetInstallCallback? distingInstallPreset;
+  final PresetFolderPickerCallback? selectPresetFolder;
   final VoidCallback? onComplete;
   final Function(String)? onError;
   final void Function(PluginCleanupOutcome)? onCleanupOutcome;
+  final void Function(PresetInstallationResult)? onPresetInstallComplete;
   final List<CollectionPlugin>? selectedPlugins;
 
   _PendingInstall({
     required this.plugin,
     required this.distingInstallPlugin,
     this.distingInstallSample,
+    this.distingInstallPreset,
+    this.selectPresetFolder,
     this.onComplete,
     this.onError,
     this.onCleanupOutcome,
+    this.onPresetInstallComplete,
     this.selectedPlugins,
   });
 }
@@ -110,9 +116,7 @@ class GalleryCubit extends Cubit<GalleryState> {
           (storage != null && !storage.ready)) {
         emit(
           GalleryState.unavailable(
-            current is GalleryUnavailable
-                ? current.message
-                : 'Gallery cache transfer is in progress. Originals and interrupted work are retained.',
+            current is GalleryUnavailable ? current.message : 'Gallery cache transfer is in progress. Originals and interrupted work are retained.',
             retrying: true,
           ),
         );
@@ -349,9 +353,12 @@ class GalleryCubit extends Cubit<GalleryState> {
     })
     distingInstallPlugin,
     SampleInstallCallback? distingInstallSample,
+    PresetInstallCallback? distingInstallPreset,
+    PresetFolderPickerCallback? selectPresetFolder,
     VoidCallback? onComplete,
     Function(String error)? onError,
     void Function(PluginCleanupOutcome outcome)? onCleanupOutcome,
+    void Function(PresetInstallationResult outcome)? onPresetInstallComplete,
   }) {
     final currentState = state;
     if (currentState is! GalleryLoaded) return;
@@ -361,9 +368,12 @@ class GalleryCubit extends Cubit<GalleryState> {
         plugin: plugin,
         distingInstallPlugin: distingInstallPlugin,
         distingInstallSample: distingInstallSample,
+        distingInstallPreset: distingInstallPreset,
+        selectPresetFolder: selectPresetFolder,
         onComplete: onComplete,
         onError: onError,
         onCleanupOutcome: onCleanupOutcome,
+        onPresetInstallComplete: onPresetInstallComplete,
       ),
     );
 
@@ -388,9 +398,12 @@ class GalleryCubit extends Cubit<GalleryState> {
     })
     distingInstallPlugin,
     SampleInstallCallback? distingInstallSample,
+    PresetInstallCallback? distingInstallPreset,
+    PresetFolderPickerCallback? selectPresetFolder,
     VoidCallback? onComplete,
     Function(String error)? onError,
     void Function(PluginCleanupOutcome outcome)? onCleanupOutcome,
+    void Function(PresetInstallationResult outcome)? onPresetInstallComplete,
   }) {
     final currentState = state;
     if (currentState is! GalleryLoaded) return;
@@ -404,9 +417,12 @@ class GalleryCubit extends Cubit<GalleryState> {
         plugin: plugin,
         distingInstallPlugin: distingInstallPlugin,
         distingInstallSample: distingInstallSample,
+        distingInstallPreset: distingInstallPreset,
+        selectPresetFolder: selectPresetFolder,
         onComplete: onComplete,
         onError: onError,
         onCleanupOutcome: onCleanupOutcome,
+        onPresetInstallComplete: onPresetInstallComplete,
         selectedPlugins: selected,
       ),
     );
@@ -434,15 +450,23 @@ class GalleryCubit extends Cubit<GalleryState> {
 
       try {
         final cachedBytes = _archiveCache[pluginId];
+        PresetInstallationResult? presetResult;
 
         await _galleryService.installPlugin(
           pending.plugin,
           distingInstallPlugin: pending.distingInstallPlugin,
           distingInstallSample: pending.distingInstallSample,
+          distingInstallPreset: pending.distingInstallPreset,
+          selectPresetFolder: pending.selectPresetFolder,
           cachedArchiveBytes: cachedBytes,
           selectedPlugins: pending.selectedPlugins,
           onCleanupOutcome: pending.onCleanupOutcome,
+          onPresetInstallComplete: (result) {
+            presetResult = result;
+            pending.onPresetInstallComplete?.call(result);
+          },
           onProgress: (phase, progress) {
+            if (phase == PluginInstallPhase.completed) return;
             _updateInstallStatus(
               pluginId,
               PluginInstallStatus(phase: phase, progress: progress),
@@ -452,10 +476,12 @@ class GalleryCubit extends Cubit<GalleryState> {
 
         _updateInstallStatus(
           pluginId,
-          const PluginInstallStatus(
+          PluginInstallStatus(
             phase: PluginInstallPhase.completed,
             progress: 1.0,
+            summaryMessage: presetResult?.formatSummary(),
           ),
+          presetResult: presetResult,
         );
         pending.onComplete?.call();
       } catch (e) {
@@ -606,13 +632,58 @@ class GalleryCubit extends Cubit<GalleryState> {
     emit(currentState.copyWith(installStatuses: statuses));
   }
 
-  void _updateInstallStatus(String pluginId, PluginInstallStatus status) {
+  void _updateInstallStatus(
+    String pluginId,
+    PluginInstallStatus status, {
+    PresetInstallationResult? presetResult,
+  }) {
     final currentState = state;
     if (isClosed || currentState is! GalleryLoaded) return;
 
+    final statuses = Map<String, PluginInstallStatus>.from(
+      currentState.installStatuses,
+    );
+    statuses[pluginId] = status;
+    var total = currentState.installBatchSize;
+    var failed = currentState.installFailures;
+    var presetsInstalled = currentState.batchPresetsInstalled;
+    var presetsSkipped = currentState.batchPresetsSkipped;
+    var presetsFailed = currentState.batchPresetsFailed;
+
+    if (status.phase == PluginInstallPhase.queued) {
+      if (!_isProcessingQueue) {
+        total = 0;
+        failed = 0;
+        presetsInstalled = 0;
+        presetsSkipped = 0;
+        presetsFailed = 0;
+      }
+      total++;
+    } else if (status.phase == PluginInstallPhase.failed) {
+      failed++;
+    } else if (status.phase == PluginInstallPhase.completed &&
+        presetResult != null) {
+      presetsInstalled += presetResult.installedCount;
+      presetsSkipped += presetResult.skippedCount;
+      presetsFailed += presetResult.failedCount;
+    }
+
+    final hasBatchPresets =
+        presetsInstalled > 0 || presetsSkipped > 0 || presetsFailed > 0;
+    final remaining = statuses.values
+        .where(
+          (s) =>
+              s.phase != PluginInstallPhase.completed &&
+              s.phase != PluginInstallPhase.failed,
+        )
+        .length;
+
     _installResultTimers.remove(pluginId)?.cancel();
     final duration = switch (status.phase) {
-      PluginInstallPhase.completed => const Duration(seconds: 2),
+      PluginInstallPhase.completed =>
+        (status.summaryMessage != null || (hasBatchPresets && remaining == 0))
+            ? const Duration(seconds: 5)
+            : const Duration(seconds: 2),
       PluginInstallPhase.failed => const Duration(seconds: 4),
       _ => null,
     };
@@ -623,26 +694,14 @@ class GalleryCubit extends Cubit<GalleryState> {
       );
     }
 
-    final statuses = Map<String, PluginInstallStatus>.from(
-      currentState.installStatuses,
-    );
-    statuses[pluginId] = status;
-    var total = currentState.installBatchSize;
-    var failed = currentState.installFailures;
-    if (status.phase == PluginInstallPhase.queued) {
-      if (!_isProcessingQueue) {
-        total = 0;
-        failed = 0;
-      }
-      total++;
-    } else if (status.phase == PluginInstallPhase.failed) {
-      failed++;
-    }
     emit(
       currentState.copyWith(
         installStatuses: statuses,
         installBatchSize: total,
         installFailures: failed,
+        batchPresetsInstalled: presetsInstalled,
+        batchPresetsSkipped: presetsSkipped,
+        batchPresetsFailed: presetsFailed,
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+
 import '../services/plugin_metadata_extractor.dart';
 
 part 'gallery_models.freezed.dart';
@@ -258,6 +259,7 @@ sealed class PluginInstallStatus with _$PluginInstallStatus {
     required PluginInstallPhase phase,
     @Default(0.0) double progress,
     String? errorMessage,
+    String? summaryMessage,
   }) = _PluginInstallStatus;
 }
 

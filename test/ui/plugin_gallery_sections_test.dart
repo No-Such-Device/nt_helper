@@ -71,10 +71,13 @@ class _GalleryService extends GalleryService {
     GalleryPlugin plugin, {
     required distingInstallPlugin,
     distingInstallSample,
+    distingInstallPreset,
+    selectPresetFolder,
     onProgress,
     cachedArchiveBytes,
     selectedPlugins,
     onCleanupOutcome,
+    onPresetInstallComplete,
   }) async {
     installs.add(plugin.id);
     if (failures.contains(plugin.id)) throw Exception('Download failed');
